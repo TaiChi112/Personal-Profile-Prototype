@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Lightbulb } from "lucide-react";
+import { Lightbulb, Maximize2, ZoomIn, ZoomOut } from "lucide-react";
 import { calculateComplexityMetrics } from "../engine/complexityEngine";
 import type { EdgeType, StateNode } from "../engine/types";
 import { WORKFLOW_PRESETS } from "../store/presets";
@@ -42,6 +42,7 @@ export function StateCanvasSvg() {
 
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [draggingNodeId, setDraggingNodeId] = useState<string | null>(null);
+  const [zoomScale, setZoomScale] = useState<number>(1);
 
   // Simulation playback timer
   useEffect(() => {
@@ -52,11 +53,11 @@ export function StateCanvasSvg() {
     return () => clearInterval(timer);
   }, [state.simMode]);
 
-  // Global mouse move / up listeners for SVG node dragging
+  // Unified pointer move / up listeners supporting mouse + mobile touch drag
   useEffect(() => {
     if (!draggingNodeId) return;
 
-    const handleMouseMove = (e: MouseEvent) => {
+    const handlePointerMove = (e: PointerEvent) => {
       const svg = svgRef.current;
       if (!svg) return;
       const ctm = svg.getScreenCTM();
@@ -69,17 +70,24 @@ export function StateCanvasSvg() {
       state.moveNode(draggingNodeId, cursorPt.x, cursorPt.y);
     };
 
-    const handleMouseUp = () => {
+    const handlePointerUp = () => {
       setDraggingNodeId(null);
     };
 
-    window.addEventListener("mousemove", handleMouseMove);
-    window.addEventListener("mouseup", handleMouseUp);
+    window.addEventListener("pointermove", handlePointerMove);
+    window.addEventListener("pointerup", handlePointerUp);
+    window.addEventListener("pointercancel", handlePointerUp);
     return () => {
-      window.removeEventListener("mousemove", handleMouseMove);
-      window.removeEventListener("mouseup", handleMouseUp);
+      window.removeEventListener("pointermove", handlePointerMove);
+      window.removeEventListener("pointerup", handlePointerUp);
+      window.removeEventListener("pointercancel", handlePointerUp);
     };
   }, [draggingNodeId, state.moveNode]);
+
+  const viewWidth = Math.round(1000 / zoomScale);
+  const viewHeight = Math.round(620 / zoomScale);
+  const viewX = Math.round((1000 - viewWidth) / 2);
+  const viewY = Math.round((620 - viewHeight) / 2);
 
   const nodeMap = useMemo(() => {
     const map: Record<string, StateNode> = {};
@@ -166,12 +174,50 @@ export function StateCanvasSvg() {
         </span>
       </div>
 
+      {/* Canvas Zoom Controls (Browser + Touch Safe >= 44px on Mobile) */}
+      <div className="absolute bottom-3 right-3 sm:right-4 z-10 flex items-center gap-1.5 bg-slate-900/90 border border-slate-700 rounded-xl p-1 shadow-lg">
+        <button
+          type="button"
+          data-testid="canvas-zoom-out"
+          aria-label="Zoom out diagram"
+          onClick={() =>
+            setZoomScale((z) => Math.max(0.75, Number((z - 0.15).toFixed(2))))
+          }
+          className="min-h-[44px] min-w-[44px] lg:min-h-[32px] lg:min-w-[32px] flex items-center justify-center rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 transition cursor-pointer"
+        >
+          <ZoomOut className="w-4 h-4" />
+        </button>
+        <span className="text-[11px] font-mono text-slate-300 px-1.5 select-none">
+          {Math.round(zoomScale * 100)}%
+        </span>
+        <button
+          type="button"
+          data-testid="canvas-zoom-in"
+          aria-label="Zoom in diagram"
+          onClick={() =>
+            setZoomScale((z) => Math.min(1.6, Number((z + 0.15).toFixed(2))))
+          }
+          className="min-h-[44px] min-w-[44px] lg:min-h-[32px] lg:min-w-[32px] flex items-center justify-center rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 transition cursor-pointer"
+        >
+          <ZoomIn className="w-4 h-4" />
+        </button>
+        <button
+          type="button"
+          data-testid="canvas-zoom-reset"
+          aria-label="Reset diagram zoom"
+          onClick={() => setZoomScale(1)}
+          className="min-h-[44px] min-w-[44px] lg:min-h-[32px] lg:min-w-[32px] flex items-center justify-center rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 transition cursor-pointer"
+        >
+          <Maximize2 className="w-4 h-4" />
+        </button>
+      </div>
+
       {/* SVG Graph Canvas */}
       <div className="flex-1 w-full h-full relative overflow-hidden bg-[radial-gradient(#1e293b_1px,transparent_1px)] [background-size:20px_20px]">
         <svg
           ref={svgRef}
-          className="w-full h-full select-none"
-          viewBox="0 0 1000 620"
+          className="w-full h-full select-none touch-pan-y"
+          viewBox={`${viewX} ${viewY} ${viewWidth} ${viewHeight}`}
           preserveAspectRatio="xMidYMid meet"
         >
           <defs>
@@ -397,8 +443,9 @@ export function StateCanvasSvg() {
                 <g
                   key={node.id}
                   transform={`translate(${node.x}, ${node.y})`}
+                  style={{ touchAction: "none" }}
                   className="cursor-pointer"
-                  onMouseDown={(e) => {
+                  onPointerDown={(e) => {
                     e.stopPropagation();
                     setDraggingNodeId(node.id);
                   }}

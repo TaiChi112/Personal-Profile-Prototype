@@ -135,4 +135,64 @@ test.describe("StateFlow AI Live Browser E2E Verification", () => {
 
     expect(pageErrors).toEqual([]);
   });
+
+  test("verifies clean preset URL /projects/stateflow-ai/fintech, Save Snapshot API, and Mobile 390x844 Bottom Tab Workbench", async ({
+    page,
+  }) => {
+    const pageErrors: string[] = [];
+    page.on("pageerror", (err) => pageErrors.push(err.message));
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/projects/stateflow-ai/fintech");
+
+    await expect(page.locator("#preset-select")).toHaveValue("fintech");
+    await page.getByRole("button", { name: "QA Tests" }).click();
+    await expect(page).toHaveURL(
+      /\/projects\/stateflow-ai\/fintech\?.*role=qa/,
+    );
+
+    const saveResponsePromise = page.waitForResponse(
+      (res) =>
+        res.url().includes("/api/stateflow/workflows") &&
+        res.request().method() === "POST",
+    );
+    await page.getByTestId("save-workflow-btn").click();
+    const saveRes = await saveResponsePromise;
+    expect(saveRes.status()).toBe(201);
+    const savedPayload = await saveRes.json();
+    expect(savedPayload.ok).toBe(true);
+    await expect(page).toHaveURL(
+      new RegExp(`workflow=${savedPayload.workflow.id}`),
+    );
+
+    // Verify Responsive Mobile UX on 390x844 viewport
+    await page.setViewportSize({ width: 390, height: 844 });
+    // Neutralize next-dev floating bottom-left indicator so it does not cover bottom tabs in dev mode
+    await page.addStyleTag({
+      content:
+        "nextjs-portal { display: none !important; pointer-events: none !important; }",
+    });
+    await expect(page.getByTestId("mobile-sticky-cost-bar")).toBeVisible();
+    await expect(page.getByTestId("mobile-workbench-tabs")).toBeVisible();
+
+    const inspectTab = page.getByTestId("mobile-tab-inspect");
+    const box = await inspectTab.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.height).toBeGreaterThanOrEqual(44);
+
+    await inspectTab.click();
+    await expect(inspectTab).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByTestId("panel-inspect")).toBeVisible();
+    await expect(page.getByTestId("panel-diagram")).toBeHidden();
+
+    await page.getByTestId("mobile-tab-build").click();
+    await expect(page.getByTestId("panel-build")).toBeVisible();
+    await expect(page.getByTestId("panel-inspect")).toBeHidden();
+
+    await page.getByTestId("mobile-tab-diagram").click();
+    await expect(page.getByTestId("panel-diagram")).toBeVisible();
+    await expect(page.getByTestId("canvas-zoom-in")).toBeVisible();
+
+    expect(pageErrors).toEqual([]);
+  });
 });

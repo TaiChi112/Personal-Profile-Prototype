@@ -57,3 +57,6 @@ secrets
 /reports/
 /logs//public/sw.js
 /public/workbox-*.js
+
+/playwright-report/
+/test-results/

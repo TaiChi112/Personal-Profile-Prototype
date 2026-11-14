@@ -5,6 +5,10 @@ import type {
   AiRuntimeSource,
   BridgeCircuitState,
 } from "@/app/lib/ai/bridgeRuntime";
+import type {
+  MobileWorkbenchTab,
+  SavedWorkflowRecord,
+} from "@/app/lib/stateflow/contracts";
 import {
   generateMermaidStateDiagram,
   generatePlaywrightMbtSpec,
@@ -59,10 +63,25 @@ interface StateFlowState {
   isAiExecuting: boolean;
   mcpLog: string;
 
+  // EPIC-037 URL/API & Mobile Workbench state
+  activeMobileTab: MobileWorkbenchTab;
+  activeWorkflowId: string | null;
+  savedWorkflows: SavedWorkflowRecord[];
+  isWorkflowSyncing: boolean;
+  workflowApiNote: string | null;
+
   // Actions
   setPreset: (presetId: WorkflowPresetId) => void;
   setRole: (role: RolePerspective) => void;
+  setMobileTab: (tab: MobileWorkbenchTab) => void;
   setAiMode: (mode: AiExecutionMode) => void;
+  loadWorkflowsFromApi: () => Promise<SavedWorkflowRecord[]>;
+  saveWorkflowSnapshotToApi: (
+    title?: string,
+  ) => Promise<{ ok: boolean; workflow?: SavedWorkflowRecord; error?: string }>;
+  loadWorkflowById: (
+    workflowId: string,
+  ) => Promise<{ ok: boolean; error?: string }>;
   selectNode: (nodeId: string) => void;
   moveNode: (nodeId: string, x: number, y: number) => void;
   toggleAddon: (addonId: string) => void;
@@ -178,15 +197,151 @@ export const useStateFlowStore = create<StateFlowState>()(
       activeRole: "client",
       aiMode: "AUTO",
       mcpLog: "// รอรับคำสั่งจาก AI Agent ผ่าน MCP Protocol...",
+      activeMobileTab: "diagram",
+      activeWorkflowId: null,
+      savedWorkflows: [],
+      isWorkflowSyncing: false,
+      workflowApiNote: null,
 
       setPreset: (presetId) => {
         set({
           ...getInitialSlice(presetId),
+          activeWorkflowId: null,
+          workflowApiNote: null,
           mcpLog: "// สลับ Preset เรียบร้อย: รอรับคำสั่งจาก AI Agent...",
         });
       },
 
       setRole: (activeRole) => set({ activeRole }),
+
+      setMobileTab: (activeMobileTab) => set({ activeMobileTab }),
+
+      loadWorkflowsFromApi: async () => {
+        set({ isWorkflowSyncing: true });
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 8_000);
+        try {
+          const response = await fetch("/api/stateflow/workflows?limit=20", {
+            method: "GET",
+            cache: "no-store",
+            signal: controller.signal,
+          });
+          if (!response.ok) {
+            throw new Error(`HTTP ${response.status}`);
+          }
+          const payload = (await response.json()) as {
+            items?: SavedWorkflowRecord[];
+          };
+          const items = Array.isArray(payload.items) ? payload.items : [];
+          set({ savedWorkflows: items });
+          return items;
+        } catch (err) {
+          set({
+            workflowApiNote:
+              err instanceof Error ? err.message : "Failed to load workflows",
+          });
+          return get().savedWorkflows;
+        } finally {
+          clearTimeout(timer);
+          set({ isWorkflowSyncing: false });
+        }
+      },
+
+      saveWorkflowSnapshotToApi: async (title) => {
+        const current = get();
+        const { nodes, edges } = composeGraph(current);
+        const preset = WORKFLOW_PRESETS[current.presetId];
+        const snapshotTitle =
+          title?.trim() || `${preset.name} (${nodes.length} states)`;
+        set({ isWorkflowSyncing: true, workflowApiNote: null });
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 8_000);
+        try {
+          const response = await fetch("/api/stateflow/workflows", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "Idempotency-Key": `${current.presetId}-${nodes.length}-${edges.length}-${Date.now()}`,
+            },
+            body: JSON.stringify({
+              title: snapshotTitle,
+              description: `Saved snapshot from ${preset.workflowSlug}`,
+              presetId: current.presetId,
+              tags: ["snapshot", current.presetId],
+              activeAddons: current.activeAddons,
+              nodes,
+              edges,
+            }),
+            signal: controller.signal,
+          });
+          if (!response.ok) {
+            const problem = (await response.json()) as { detail?: string };
+            throw new Error(problem.detail ?? `HTTP ${response.status}`);
+          }
+          const result = (await response.json()) as {
+            workflow: SavedWorkflowRecord;
+          };
+          set((s) => ({
+            activeWorkflowId: result.workflow.id,
+            savedWorkflows: [
+              result.workflow,
+              ...s.savedWorkflows.filter((w) => w.id !== result.workflow.id),
+            ],
+            workflowApiNote: `Saved snapshot ${result.workflow.id}`,
+          }));
+          return { ok: true, workflow: result.workflow };
+        } catch (err) {
+          const msg =
+            err instanceof Error ? err.message : "Failed to save snapshot";
+          set({ workflowApiNote: msg });
+          return { ok: false, error: msg };
+        } finally {
+          clearTimeout(timer);
+          set({ isWorkflowSyncing: false });
+        }
+      },
+
+      loadWorkflowById: async (workflowId) => {
+        set({ isWorkflowSyncing: true, workflowApiNote: null });
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 8_000);
+        try {
+          const response = await fetch(
+            `/api/stateflow/workflows/${encodeURIComponent(workflowId)}`,
+            {
+              method: "GET",
+              cache: "no-store",
+              signal: controller.signal,
+            },
+          );
+          if (!response.ok) {
+            const problem = (await response.json()) as { detail?: string };
+            throw new Error(problem.detail ?? `HTTP ${response.status}`);
+          }
+          const result = (await response.json()) as {
+            workflow: SavedWorkflowRecord;
+          };
+          const wf = result.workflow;
+          set({
+            ...getInitialSlice(wf.presetId),
+            baseNodes: wf.nodes.map((n) => ({ ...n })),
+            baseEdges: wf.edges.map((e) => ({ ...e })),
+            activeAddons: [...wf.activeAddons],
+            isCustomAstOverride: true,
+            activeWorkflowId: wf.id,
+            workflowApiNote: `Loaded ${wf.title}`,
+          });
+          return { ok: true };
+        } catch (err) {
+          const msg =
+            err instanceof Error ? err.message : "Failed to load workflow";
+          set({ workflowApiNote: msg });
+          return { ok: false, error: msg };
+        } finally {
+          clearTimeout(timer);
+          set({ isWorkflowSyncing: false });
+        }
+      },
 
       setAiMode: (aiMode) =>
         set({
