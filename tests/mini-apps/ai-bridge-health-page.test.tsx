@@ -36,6 +36,16 @@ const mockSnapshot: AiBridgeHealthSnapshot = {
     archivedEventCount: 2,
     lastArchivedAt: "2026-11-14T05:00:00.000Z",
   },
+  alerting: {
+    enabled: true,
+    channels: ["webhook", "slack"],
+    cooldownMs: 300_000,
+    warningThresholdPct: 80,
+    retentionDays: 30,
+    dispatchedCount: 1,
+    suppressedByCooldownCount: 0,
+    lastAlertAt: "2026-11-14T05:00:00.000Z",
+  },
   summary: {
     totalRoutes: 2,
     openCircuits: 1,
@@ -187,6 +197,11 @@ describe("AiBridgeHealthDashboardPage", () => {
     expect(screen.getByTestId("env-archive-status").textContent).toBe(
       "MEMORY_ARCHIVE",
     );
+    expect(screen.getByTestId("env-alerting-status").textContent).toBe(
+      "ACTIVE (WEBHOOK, SLACK)",
+    );
+    expect(screen.getByTestId("test-alert-btn")).toBeDefined();
+    expect(screen.getByTestId("prune-archive-btn")).toBeDefined();
     expect(screen.getByTestId("finops-budget-card")).toBeDefined();
     expect(screen.getByTestId("finops-tokens-used").textContent).toContain(
       "1,200 / 500,000",

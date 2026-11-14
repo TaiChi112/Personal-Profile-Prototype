@@ -102,6 +102,8 @@ export const AiBridgeHealthActionSchema = z.object({
     "RESET_TELEMETRY",
     "ARCHIVE_FLUSH",
     "RESET_DAILY_BUDGET",
+    "PRUNE_ARCHIVE",
+    "TEST_ALERT",
   ]),
   routeKey: z
     .string()
@@ -110,6 +112,7 @@ export const AiBridgeHealthActionSchema = z.object({
     .max(120)
     .regex(/^[a-z0-9:_-]+$/i, "routeKey must contain only [a-z0-9:_-]")
     .optional(),
+  retentionDays: z.number().int().min(1).max(365).optional(),
 });
 
 export const RouteTelemetrySummarySchema = z.object({
@@ -153,6 +156,7 @@ export const AiBridgeAuditEventTypeSchema = z.enum([
   "REQUEST_COMPLETED",
   "CIRCUIT_OPENED",
   "BUDGET_EXCEEDED",
+  "ALERT_DISPATCHED",
   "PII_REDACTED",
   "ADMIN_RESET",
   "AUDIT_ARCHIVED",
@@ -228,6 +232,42 @@ export const AiBridgeArchiveStatusSchema = z.object({
 
 export type AiBridgeArchiveStatus = z.infer<typeof AiBridgeArchiveStatusSchema>;
 
+export const AiBridgeAlertChannelSchema = z.enum([
+  "webhook",
+  "slack",
+  "line",
+  "noop",
+]);
+export type AiBridgeAlertChannel = z.infer<typeof AiBridgeAlertChannelSchema>;
+
+export const AiBridgeAlertSeveritySchema = z.enum([
+  "INFO",
+  "WARNING",
+  "CRITICAL",
+]);
+export type AiBridgeAlertSeverity = z.infer<typeof AiBridgeAlertSeveritySchema>;
+
+export const AiBridgeAlertTypeSchema = z.enum([
+  "CIRCUIT_OPENED",
+  "BUDGET_WARNING",
+  "BUDGET_EXCEEDED",
+  "TEST_ALERT",
+]);
+export type AiBridgeAlertType = z.infer<typeof AiBridgeAlertTypeSchema>;
+
+export const AiBridgeAlertStatusSchema = z.object({
+  enabled: z.boolean(),
+  channels: z.array(AiBridgeAlertChannelSchema),
+  cooldownMs: z.number().int().nonnegative(),
+  warningThresholdPct: z.number().min(1).max(100),
+  retentionDays: z.number().int().min(1).max(365),
+  dispatchedCount: z.number().int().nonnegative(),
+  suppressedByCooldownCount: z.number().int().nonnegative(),
+  lastAlertAt: z.string().nullable(),
+});
+
+export type AiBridgeAlertStatus = z.infer<typeof AiBridgeAlertStatusSchema>;
+
 export const AiBridgeHealthResponseSchema = z.object({
   version: z.literal("1.0"),
   status: AiBridgeGlobalStatusSchema,
@@ -241,6 +281,7 @@ export const AiBridgeHealthResponseSchema = z.object({
   persistence: AiBridgePersistenceStatusSchema,
   finops: AiBridgeFinOpsSummarySchema,
   archive: AiBridgeArchiveStatusSchema,
+  alerting: AiBridgeAlertStatusSchema,
   summary: z.object({
     totalRoutes: z.number().int().nonnegative(),
     openCircuits: z.number().int().nonnegative(),
@@ -443,5 +484,41 @@ export function getAiBridgeFinOpsPolicy(): AiBridgeFinOpsPolicy {
     dailyTokenLimit,
     dailyCostUsdLimit,
     dailyCostMicrosLimit: Math.round(dailyCostUsdLimit * 1_000_000),
+  };
+}
+
+export const DEFAULT_ALERT_COOLDOWN_MS = 300_000;
+export const DEFAULT_ALERT_WARNING_PCT = 80;
+export const DEFAULT_AUDIT_RETENTION_DAYS = 30;
+
+export interface AiBridgeAlertingPolicy {
+  cooldownMs: number;
+  warningThresholdPct: number;
+  retentionDays: number;
+}
+
+export function getAiBridgeAlertingPolicy(): AiBridgeAlertingPolicy {
+  const rawCooldown = Number(process.env.AI_BRIDGE_ALERT_COOLDOWN_MS);
+  const cooldownMs =
+    Number.isFinite(rawCooldown) && rawCooldown >= 0
+      ? Math.floor(rawCooldown)
+      : DEFAULT_ALERT_COOLDOWN_MS;
+
+  const rawWarningPct = Number(process.env.AI_BRIDGE_ALERT_WARNING_PCT);
+  const warningThresholdPct =
+    Number.isFinite(rawWarningPct) && rawWarningPct >= 1 && rawWarningPct <= 100
+      ? Number(rawWarningPct.toFixed(1))
+      : DEFAULT_ALERT_WARNING_PCT;
+
+  const rawRetention = Number(process.env.AI_BRIDGE_AUDIT_RETENTION_DAYS);
+  const retentionDays =
+    Number.isFinite(rawRetention) && rawRetention >= 1 && rawRetention <= 365
+      ? Math.floor(rawRetention)
+      : DEFAULT_AUDIT_RETENTION_DAYS;
+
+  return {
+    cooldownMs,
+    warningThresholdPct,
+    retentionDays,
   };
 }

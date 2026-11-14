@@ -44,6 +44,11 @@ test.describe("AI Bridge Health Observatory E2E", () => {
     await expect(page.getByTestId("env-archive-status")).toHaveText(
       /ARCHIVE_DISABLED|MEMORY_ARCHIVE|PRISMA_ARCHIVE_SYNCED|PRISMA_FAIL_OPEN/,
     );
+    await expect(page.getByTestId("env-alerting-status")).toHaveText(
+      /NOOP_LOCAL|ACTIVE/,
+    );
+    await expect(page.getByTestId("test-alert-btn")).toBeVisible();
+    await expect(page.getByTestId("prune-archive-btn")).toBeVisible();
     await expect(page.getByTestId("finops-budget-card")).toBeVisible();
     await expect(page.getByTestId("audit-source-select")).toBeVisible();
     await expect(page.getByTestId("ai-bridge-audit-section")).toBeVisible();
@@ -68,6 +73,16 @@ test.describe("AI Bridge Health Observatory E2E", () => {
     await page.getByRole("button", { name: "Reset All Circuits" }).click();
     await expect(page.getByTestId("ai-bridge-action-note")).toContainText(
       "RESET_CIRCUIT",
+    );
+
+    await page.getByTestId("test-alert-btn").click();
+    await expect(page.getByTestId("ai-bridge-action-note")).toContainText(
+      "TEST_ALERT",
+    );
+
+    await page.getByTestId("prune-archive-btn").click();
+    await expect(page.getByTestId("ai-bridge-action-note")).toContainText(
+      "PRUNE_ARCHIVE",
     );
 
     expect(pageErrors).toEqual([]);

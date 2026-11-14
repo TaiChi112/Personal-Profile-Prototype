@@ -1,9 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { auth } from "@/auth";
 import {
+  dispatchTestBridgeAlertAsync,
   flushBridgeAuditArchiveAsync,
   getAiBridgeHealthSnapshot,
   getAiBridgeHealthSnapshotAsync,
+  pruneBridgeAuditArchiveAsync,
   resetBridgeDailyBudgetAsync,
   resetBridgeTelemetryAsync,
   resetRouteBridgeCircuitAsync,
@@ -131,7 +133,7 @@ export async function POST(request: NextRequest) {
     });
   }
 
-  const { action, routeKey } = parsed.data;
+  const { action, routeKey, retentionDays } = parsed.data;
   if (routeKey) {
     const currentSnapshot = getAiBridgeHealthSnapshot();
     const existsInRuntime = currentSnapshot.routes.some(
@@ -151,6 +153,11 @@ export async function POST(request: NextRequest) {
   const actor = access.authorizedBy ?? "LOCAL_DEV_BYPASS";
   let affectedRouteKeys: string[];
   let archivedCount: number | undefined;
+  let deletedCount: number | undefined;
+  let effectiveRetentionDays: number | undefined;
+  let alertResult:
+    | Awaited<ReturnType<typeof dispatchTestBridgeAlertAsync>>
+    | undefined;
 
   if (action === "RESET_CIRCUIT") {
     affectedRouteKeys = await resetRouteBridgeCircuitAsync(routeKey, actor);
@@ -158,6 +165,17 @@ export async function POST(request: NextRequest) {
     affectedRouteKeys = await resetBridgeTelemetryAsync(routeKey, actor);
   } else if (action === "ARCHIVE_FLUSH") {
     archivedCount = await flushBridgeAuditArchiveAsync(actor);
+    affectedRouteKeys = ["ALL"];
+  } else if (action === "PRUNE_ARCHIVE") {
+    const pruneResult = await pruneBridgeAuditArchiveAsync(
+      retentionDays,
+      actor,
+    );
+    deletedCount = pruneResult.deletedCount;
+    effectiveRetentionDays = pruneResult.retentionDays;
+    affectedRouteKeys = ["ALL"];
+  } else if (action === "TEST_ALERT") {
+    alertResult = await dispatchTestBridgeAlertAsync(actor);
     affectedRouteKeys = ["ALL"];
   } else {
     affectedRouteKeys = await resetBridgeDailyBudgetAsync(actor);
@@ -172,6 +190,11 @@ export async function POST(request: NextRequest) {
       authorizedBy: access.authorizedBy ?? "LOCAL_DEV_BYPASS",
       affectedRouteKeys,
       ...(typeof archivedCount === "number" ? { archivedCount } : {}),
+      ...(typeof deletedCount === "number" ? { deletedCount } : {}),
+      ...(typeof effectiveRetentionDays === "number"
+        ? { retentionDays: effectiveRetentionDays }
+        : {}),
+      ...(alertResult ? { alertResult } : {}),
       snapshot,
     },
     {

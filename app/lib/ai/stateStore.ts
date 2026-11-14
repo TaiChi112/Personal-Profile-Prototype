@@ -9,6 +9,7 @@ export const DEFAULT_MAX_AUDIT_EVENTS = 100;
 const CIRCUIT_KEY_PREFIX = "ai_bridge:circuit:";
 const AUDIT_LIST_KEY = "ai_bridge:audit:events";
 const BUDGET_KEY_PREFIX = "ai_bridge:budget:";
+const ALERT_COOLDOWN_KEY_PREFIX = "ai_bridge:alert_cooldown:";
 const CLOSED_FAILURE_TTL_MS = 300_000;
 const AUDIT_KEY_TTL_SECONDS = 86_400;
 const BUDGET_KEY_TTL_SECONDS = 172_800;
@@ -44,6 +45,7 @@ export interface RedisClientLike {
     value: string,
     expiryMode: "PX",
     time: number,
+    condition?: "NX",
   ): Promise<unknown>;
   del(...keys: string[]): Promise<number>;
   lpush(key: string, ...values: string[]): Promise<number>;
@@ -77,6 +79,7 @@ export interface BridgeStateStore {
   getDailyUsage(dateKey: string): Promise<DailyBudgetUsage>;
   recordDailyUsage(input: RecordDailyUsageInput): Promise<DailyBudgetUsage>;
   resetDailyUsage(dateKey?: string): Promise<void>;
+  acquireAlertCooldown(dedupKey: string, cooldownMs: number): Promise<boolean>;
   clearAllSync(): void;
 }
 
@@ -107,6 +110,7 @@ export class MemoryBridgeStateStore implements BridgeStateStore {
   private readonly maxAuditEvents: number;
   private readonly circuits = new Map<string, PersistedCircuitState>();
   private readonly dailyUsage = new Map<string, DailyBudgetUsage>();
+  private readonly alertCooldowns = new Map<string, number>();
   private auditEvents: AiBridgeAuditEvent[] = [];
 
   constructor(maxAuditEvents = DEFAULT_MAX_AUDIT_EVENTS) {
@@ -226,9 +230,39 @@ export class MemoryBridgeStateStore implements BridgeStateStore {
     this.dailyUsage.clear();
   }
 
+  acquireAlertCooldownSync(dedupKey: string, cooldownMs: number): boolean {
+    if (cooldownMs <= 0) return true;
+    const now = Date.now();
+    const expiresAt = this.alertCooldowns.get(dedupKey);
+    if (typeof expiresAt === "number" && expiresAt > now) {
+      return false;
+    }
+    this.alertCooldowns.set(
+      dedupKey,
+      now + Math.max(1, Math.round(cooldownMs)),
+    );
+    return true;
+  }
+
+  markAlertCooldownSync(dedupKey: string, cooldownMs: number): void {
+    if (cooldownMs <= 0) return;
+    this.alertCooldowns.set(
+      dedupKey,
+      Date.now() + Math.max(1, Math.round(cooldownMs)),
+    );
+  }
+
+  async acquireAlertCooldown(
+    dedupKey: string,
+    cooldownMs: number,
+  ): Promise<boolean> {
+    return this.acquireAlertCooldownSync(dedupKey, cooldownMs);
+  }
+
   clearAllSync(): void {
     this.circuits.clear();
     this.dailyUsage.clear();
+    this.alertCooldowns.clear();
     this.auditEvents = [];
   }
 }
@@ -529,6 +563,33 @@ export class RedisBridgeStateStore implements BridgeStateStore {
         await this.client.del(`${BUDGET_KEY_PREFIX}${dateKey}:global`);
       },
       () => undefined,
+    );
+  }
+
+  async acquireAlertCooldown(
+    dedupKey: string,
+    cooldownMs: number,
+  ): Promise<boolean> {
+    if (cooldownMs <= 0) return true;
+    const safeTtlMs = Math.max(1, Math.round(cooldownMs));
+    const redisKey = `${ALERT_COOLDOWN_KEY_PREFIX}${dedupKey}`;
+
+    return this.runFailOpen(
+      async () => {
+        const result = await this.client.set(
+          redisKey,
+          "1",
+          "PX",
+          safeTtlMs,
+          "NX",
+        );
+        const acquired = result !== null && result !== false;
+        if (acquired) {
+          this.l1Memory.markAlertCooldownSync(dedupKey, safeTtlMs);
+        }
+        return acquired;
+      },
+      () => this.l1Memory.acquireAlertCooldownSync(dedupKey, safeTtlMs),
     );
   }
 

@@ -1,10 +1,16 @@
 import { google } from "@ai-sdk/google";
 import { generateObject } from "ai";
 import type { z } from "zod";
+import {
+  type DispatchBridgeAlertResult,
+  type NotifyBridgeAlertInput,
+  getBridgeAlertDispatcher,
+} from "@/app/lib/ai/alertDispatcher";
 import { getBridgeArchiveRepository } from "@/app/lib/ai/auditArchive";
 import {
   KNOWN_AI_BRIDGE_ROUTES,
   calculateModelCostMicros,
+  getAiBridgeAlertingPolicy,
   getAiBridgeFinOpsPolicy,
   getUtcDateKey,
   isAiBridgeAdminGuardEnforced,
@@ -259,6 +265,7 @@ export function resetAllBridgeCircuits(): void {
   const store = getBridgeStateStore();
   store.clearAllSync();
   getBridgeArchiveRepository().clearSync?.();
+  getBridgeAlertDispatcher().resetStats();
 }
 
 export function resetRouteBridgeCircuit(
@@ -613,6 +620,50 @@ function recordBridgeOutcome(params: {
   }
 }
 
+const pendingAlertTasks = new Set<Promise<void>>();
+
+export async function waitForPendingBridgeAlertsAsync(): Promise<void> {
+  while (pendingAlertTasks.size > 0) {
+    await Promise.allSettled(Array.from(pendingAlertTasks));
+  }
+}
+
+function scheduleOperationalAlert(input: NotifyBridgeAlertInput): void {
+  const task = emitOperationalAlertAsync(input).finally(() => {
+    pendingAlertTasks.delete(task);
+  });
+  pendingAlertTasks.add(task);
+}
+
+async function emitOperationalAlertAsync(
+  input: NotifyBridgeAlertInput,
+): Promise<void> {
+  try {
+    const result = await getBridgeAlertDispatcher().notify(input);
+    if (!result.delivered) {
+      return;
+    }
+
+    const store = getBridgeStateStore();
+    const archive = getBridgeArchiveRepository();
+    const auditEv = buildAuditEvent({
+      routeKey: input.routeKey,
+      eventType: "ALERT_DISPATCHED",
+      actor: input.actor ?? "SYSTEM",
+      totalTokens: input.tokensUsed,
+      costUsdMicros:
+        typeof input.estimatedCostUsd === "number"
+          ? Math.round(input.estimatedCostUsd * 1_000_000)
+          : undefined,
+      detail: `${input.alertType} via [${result.deliveredChannels.join(",")}]`,
+    });
+    await store.appendAuditEvent(auditEv);
+    void archive.archiveEvents([auditEv]);
+  } catch {
+    // Fail-open guarantee: operational alert failure never affects bridge execution.
+  }
+}
+
 async function persistTokenAccounting(params: {
   routeKey: string;
   modelName?: string;
@@ -633,7 +684,7 @@ async function persistTokenAccounting(params: {
   const store = getBridgeStateStore();
   const archive = getBridgeArchiveRepository();
 
-  await store.recordDailyUsage({
+  const updatedUsage = await store.recordDailyUsage({
     dateKey,
     routeKey: params.routeKey,
     promptTokens: params.usage.promptTokens,
@@ -653,6 +704,27 @@ async function persistTokenAccounting(params: {
     totalTokens: params.usage.totalTokens,
     costUsdMicros,
   });
+
+  const finopsPolicy = getAiBridgeFinOpsPolicy();
+  const alertPolicy = getAiBridgeAlertingPolicy();
+  if (finopsPolicy.enforced) {
+    const finopsSummary = buildFinOpsSummary(updatedUsage);
+    if (
+      !finopsSummary.isBudgetExceeded &&
+      finopsSummary.budgetUtilizationPct >= alertPolicy.warningThresholdPct
+    ) {
+      scheduleOperationalAlert({
+        alertType: "BUDGET_WARNING",
+        severity: "WARNING",
+        routeKey: params.routeKey,
+        dedupKey: `BUDGET_WARNING:${dateKey}`,
+        cooldownMs: 86_400_000,
+        tokensUsed: updatedUsage.totalTokens,
+        estimatedCostUsd: finopsSummary.estimatedCostUsd,
+        summary: `Daily FinOps utilization reached ${finopsSummary.budgetUtilizationPct}% (${updatedUsage.totalTokens} tokens, $${finopsSummary.estimatedCostUsd.toFixed(4)})`,
+      });
+    }
+  }
 
   return costUsdMicros;
 }
@@ -773,6 +845,16 @@ export async function runWithCircuitGuard<T>(params: {
     });
     await store.appendAuditEvent(ev);
     void archive.archiveEvents([ev]);
+    scheduleOperationalAlert({
+      alertType: "BUDGET_EXCEEDED",
+      severity: "WARNING",
+      routeKey: params.routeKey,
+      tokensUsed: dailyUsage.totalTokens,
+      estimatedCostUsd: microsToUsd(dailyUsage.costUsdMicros),
+      summary: exceededCost
+        ? `Daily cost quota reached ($${microsToUsd(dailyUsage.costUsdMicros)} / $${policy.dailyCostUsdLimit})`
+        : `Daily token quota reached (${dailyUsage.totalTokens} / ${policy.dailyTokenLimit})`,
+    });
     void archive.upsertDailyUsage({
       dateKey,
       routeKey: params.routeKey,
@@ -928,6 +1010,14 @@ export async function runWithCircuitGuard<T>(params: {
     });
     await store.appendAuditEvent(ev);
     void archive.archiveEvents([ev]);
+    if (circuitState === "OPEN") {
+      scheduleOperationalAlert({
+        alertType: "CIRCUIT_OPENED",
+        severity: "CRITICAL",
+        routeKey: params.routeKey,
+        summary: `Circuit breaker opened after ${reason}`,
+      });
+    }
     void archive.upsertDailyUsage({
       dateKey,
       routeKey: params.routeKey,
@@ -1030,6 +1120,57 @@ export async function resetBridgeDailyBudgetAsync(
   await store.appendAuditEvent(ev);
   void archive.archiveEvents([ev]);
   return [dateKey];
+}
+
+export async function pruneBridgeAuditArchiveAsync(
+  retentionDays?: number,
+  actor?: string,
+): Promise<{ deletedCount: number; retentionDays: number }> {
+  const policy = getAiBridgeAlertingPolicy();
+  const effectiveDays = Math.min(
+    365,
+    Math.max(1, Math.floor(retentionDays ?? policy.retentionDays)),
+  );
+  const store = getBridgeStateStore();
+  const archive = getBridgeArchiveRepository();
+  const deletedCount = await archive.pruneOlderThan(effectiveDays);
+  const ev = buildAuditEvent({
+    routeKey: "ALL",
+    eventType: "ADMIN_RESET",
+    actor: actor ?? "SYSTEM",
+    detail: `PRUNE_ARCHIVE (${effectiveDays}d): removed ${deletedCount} record(s)`,
+  });
+  await store.appendAuditEvent(ev);
+  void archive.archiveEvents([ev]);
+  return {
+    deletedCount,
+    retentionDays: effectiveDays,
+  };
+}
+
+export async function dispatchTestBridgeAlertAsync(
+  actor?: string,
+): Promise<DispatchBridgeAlertResult> {
+  const store = getBridgeStateStore();
+  const archive = getBridgeArchiveRepository();
+  const result = await getBridgeAlertDispatcher().notify({
+    alertType: "TEST_ALERT",
+    severity: "INFO",
+    routeKey: "ALL",
+    bypassCooldown: true,
+    actor: actor ?? "SYSTEM",
+    summary:
+      "Synthetic admin verification alert triggered via AI Bridge Observatory",
+  });
+  const ev = buildAuditEvent({
+    routeKey: "ALL",
+    eventType: "ALERT_DISPATCHED",
+    actor: actor ?? "SYSTEM",
+    detail: `TEST_ALERT via [${result.deliveredChannels.join(",") || "none"}]`,
+  });
+  await store.appendAuditEvent(ev);
+  void archive.archiveEvents([ev]);
+  return result;
 }
 
 function buildFinOpsSummary(usage: DailyBudgetUsage): AiBridgeFinOpsSummary {
@@ -1213,6 +1354,7 @@ function buildAiBridgeSnapshotCore(params: {
     persistence: store.getPersistenceStatus(),
     finops,
     archive: archiveStatus,
+    alerting: getBridgeAlertDispatcher().getStatus(),
     summary: {
       totalRoutes: filteredEntries.length,
       openCircuits,

@@ -5,6 +5,7 @@ import {
   Activity,
   AlertTriangle,
   Archive,
+  BellRing,
   CheckCircle2,
   Clock,
   Database,
@@ -16,6 +17,7 @@ import {
   Server,
   ShieldAlert,
   ShieldCheck,
+  Trash2,
 } from "lucide-react";
 import type { AiBridgeHealthSnapshot } from "@/app/lib/ai/healthContract";
 
@@ -25,7 +27,9 @@ type BridgeControlAction =
   | "RESET_CIRCUIT"
   | "RESET_TELEMETRY"
   | "ARCHIVE_FLUSH"
-  | "RESET_DAILY_BUDGET";
+  | "RESET_DAILY_BUDGET"
+  | "PRUNE_ARCHIVE"
+  | "TEST_ALERT";
 
 export default function AiBridgeHealthDashboardPage() {
   const [snapshot, setSnapshot] = useState<AiBridgeHealthSnapshot | null>(null);
@@ -109,14 +113,27 @@ export default function AiBridgeHealthDashboardPage() {
         authorizedBy?: string;
         affectedRouteKeys: string[];
         archivedCount?: number;
+        deletedCount?: number;
+        retentionDays?: number;
+        alertResult?: {
+          delivered?: boolean;
+          channels?: string[];
+        };
         snapshot: AiBridgeHealthSnapshot;
       };
       const archivedSuffix =
         typeof result.archivedCount === "number"
           ? ` | ${result.archivedCount} archived`
           : "";
+      const prunedSuffix =
+        typeof result.deletedCount === "number"
+          ? ` | pruned ${result.deletedCount} (${result.retentionDays ?? 30}d)`
+          : "";
+      const alertSuffix = result.alertResult
+        ? ` | channels: ${(result.alertResult.channels ?? []).join(",") || "noop"}`
+        : "";
       setLastActionNote(
-        `${result.actionApplied} applied to ${routeKey ?? `${result.affectedRouteKeys.length} routes`}${result.authorizedBy ? ` (${result.authorizedBy})` : ""}${archivedSuffix}`,
+        `${result.actionApplied} applied to ${routeKey ?? `${result.affectedRouteKeys.length} routes`}${result.authorizedBy ? ` (${result.authorizedBy})` : ""}${archivedSuffix}${prunedSuffix}${alertSuffix}`,
       );
       if (statusFilter === "ALL" && auditSource === "hot") {
         setSnapshot(result.snapshot);
@@ -229,6 +246,28 @@ export default function AiBridgeHealthDashboardPage() {
             <DollarSign className="w-3.5 h-3.5" />
             Reset Daily Budget
           </button>
+
+          <button
+            type="button"
+            data-testid="test-alert-btn"
+            onClick={() => void executeControlAction("TEST_ALERT")}
+            disabled={isMutating}
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white transition disabled:opacity-50"
+          >
+            <BellRing className="w-3.5 h-3.5" />
+            Send Test Alert
+          </button>
+
+          <button
+            type="button"
+            data-testid="prune-archive-btn"
+            onClick={() => void executeControlAction("PRUNE_ARCHIVE")}
+            disabled={isMutating}
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold bg-rose-700 hover:bg-rose-800 text-white transition disabled:opacity-50"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+            Prune Archive ({snapshot?.alerting.retentionDays ?? 30}d)
+          </button>
         </div>
       </div>
 
@@ -329,6 +368,23 @@ export default function AiBridgeHealthDashboardPage() {
                 : snapshot?.archive.driver === "memory"
                   ? "MEMORY_ARCHIVE"
                   : "ARCHIVE_DISABLED"}
+            </span>
+          </div>
+
+          <div className="inline-flex items-center gap-1.5 font-mono">
+            <BellRing className="w-3.5 h-3.5 text-slate-500" />
+            <span>Alerting:</span>
+            <span
+              data-testid="env-alerting-status"
+              className={
+                snapshot?.alerting.enabled
+                  ? "text-emerald-600 font-semibold"
+                  : "text-slate-700 dark:text-slate-300 font-semibold"
+              }
+            >
+              {snapshot?.alerting.enabled
+                ? `ACTIVE (${snapshot.alerting.channels.join(", ").toUpperCase()})`
+                : "NOOP_LOCAL"}
             </span>
           </div>
         </div>
