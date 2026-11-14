@@ -1,7 +1,17 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Lightbulb, Maximize2, ZoomIn, ZoomOut } from "lucide-react";
+import {
+  Eye,
+  Lightbulb,
+  Maximize2,
+  PanelLeftClose,
+  PanelRightClose,
+  PanelTopClose,
+  ZoomIn,
+  ZoomOut,
+} from "lucide-react";
+import { filterGraphByRequirement } from "../engine/bundleEngine";
 import { calculateComplexityMetrics } from "../engine/complexityEngine";
 import type { EdgeType, StateNode } from "../engine/types";
 import { WORKFLOW_PRESETS } from "../store/presets";
@@ -89,13 +99,31 @@ export function StateCanvasSvg() {
   const viewX = Math.round((1000 - viewWidth) / 2);
   const viewY = Math.round((620 - viewHeight) / 2);
 
+  const filteredGraph = useMemo(
+    () =>
+      filterGraphByRequirement(
+        nodes,
+        edges,
+        state.requirements,
+        state.selectedRequirementId,
+        state.requirementFilterMode,
+      ),
+    [
+      nodes,
+      edges,
+      state.requirements,
+      state.selectedRequirementId,
+      state.requirementFilterMode,
+    ],
+  );
+
   const nodeMap = useMemo(() => {
     const map: Record<string, StateNode> = {};
-    for (const n of nodes) {
+    for (const n of filteredGraph.visibleNodes) {
       map[n.id] = n;
     }
     return map;
-  }, [nodes]);
+  }, [filteredGraph.visibleNodes]);
 
   const highlightedSet = useMemo(
     () => new Set(state.highlightedEdgeIds),
@@ -109,18 +137,18 @@ export function StateCanvasSvg() {
       case "mining":
         return "Live Process Mining: แสดงความน่าจะเป็น (% Traffic) ที่ไหลผ่านแต่ละ State จริง";
       case "best":
-        return "AI กำลังวิ่งทดสอบ Best Case (Happy Path ที่สั้นที่สุด)...";
+        return "Simulating Best Case (Happy Path) under Engineer State Constraints...";
       case "worst":
-        return "AI กำลังจำลอง Worst Case (ติด Loop ที่เดิม + เด้งย้อนกลับข้าม State)...";
+        return "Simulating Worst Case (Fallback Loops & State Retries)...";
       case "leapfrog":
-        return "AI กำลังทดสอบเงื่อนไขข้ามขั้น (Leapfrog Bypass)...";
+        return "Simulating Leapfrog Bypass Guard Conditions...";
       default:
         return "";
     }
   };
 
   return (
-    <main className="flex-1 flex flex-col bg-slate-950 relative overflow-hidden min-h-[460px]">
+    <main className="flex-1 flex flex-col bg-slate-950 relative overflow-hidden min-h-[540px] lg:min-h-[calc(100vh-11rem)] h-full">
       {/* Floating Simulation Status Banner */}
       {state.simMode && (
         <div className="absolute top-4 left-1/2 -translate-x-1/2 z-20 bg-slate-900/95 border border-indigo-500/50 px-4 py-2 rounded-full shadow-2xl flex items-center gap-3 max-w-[90%]">
@@ -162,6 +190,89 @@ export function StateCanvasSvg() {
           <div className="text-sm font-bold font-mono text-rose-400">
             {metrics.possiblePaths} รูปแบบ
           </div>
+        </div>
+      </div>
+
+      {/* Top-Right Canvas Panel Toggles & Active Requirement Scope Badge */}
+      <div className="absolute top-4 right-3 sm:right-4 z-10 flex flex-wrap items-center justify-end gap-1.5">
+        <div
+          data-testid="canvas-active-requirement-pill"
+          className={`px-2.5 py-1.5 rounded-xl border text-[11px] font-medium flex items-center gap-1.5 backdrop-blur ${
+            filteredGraph.isFiltered
+              ? "bg-indigo-950/90 border-indigo-500/50 text-indigo-200"
+              : "bg-slate-900/85 border-slate-800 text-slate-300"
+          }`}
+        >
+          <Eye className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+          <span className="truncate max-w-[180px] sm:max-w-[260px]">
+            {filteredGraph.activeRequirement
+              ? `${filteredGraph.activeRequirement.code}: ${filteredGraph.activeRequirement.title}`
+              : "Scope: All Requirements (Full Workflow)"}
+          </span>
+          {filteredGraph.isFiltered && (
+            <button
+              type="button"
+              data-testid="canvas-reset-req-filter"
+              onClick={() => state.setSelectedRequirement("ALL")}
+              className="ml-1 text-[10px] px-1.5 py-0.5 rounded bg-indigo-500/30 hover:bg-indigo-500/50 text-white cursor-pointer"
+            >
+              Show All
+            </button>
+          )}
+        </div>
+
+        <div className="hidden lg:flex items-center gap-1 bg-slate-900/90 backdrop-blur border border-slate-700 rounded-xl p-1 shadow-lg">
+          <button
+            type="button"
+            data-testid="toggle-left-panel"
+            onClick={() => state.toggleCanvasPanel("leftSidebar")}
+            title="Toggle Orchestrator Control Drawer"
+            className={`px-2 py-1 rounded-lg text-[11px] font-medium flex items-center gap-1 transition cursor-pointer ${
+              state.panelVisibility.leftSidebar
+                ? "bg-indigo-600/30 text-indigo-200 border border-indigo-500/40"
+                : "text-slate-400 hover:text-white hover:bg-slate-800"
+            }`}
+          >
+            <PanelLeftClose className="w-3.5 h-3.5" />
+            <span>Orchestrator</span>
+          </button>
+          <button
+            type="button"
+            data-testid="toggle-req-bar"
+            onClick={() => state.toggleCanvasPanel("requirementBar")}
+            title="Toggle Business Requirements Strip"
+            className={`px-2 py-1 rounded-lg text-[11px] font-medium flex items-center gap-1 transition cursor-pointer ${
+              state.panelVisibility.requirementBar
+                ? "bg-indigo-600/30 text-indigo-200 border border-indigo-500/40"
+                : "text-slate-400 hover:text-white hover:bg-slate-800"
+            }`}
+          >
+            <PanelTopClose className="w-3.5 h-3.5" />
+            <span>Req Strip</span>
+          </button>
+          <button
+            type="button"
+            data-testid="toggle-right-panel"
+            onClick={() => state.toggleCanvasPanel("rightSidebar")}
+            title="Toggle Inspector Drawer"
+            className={`px-2 py-1 rounded-lg text-[11px] font-medium flex items-center gap-1 transition cursor-pointer ${
+              state.panelVisibility.rightSidebar
+                ? "bg-indigo-600/30 text-indigo-200 border border-indigo-500/40"
+                : "text-slate-400 hover:text-white hover:bg-slate-800"
+            }`}
+          >
+            <PanelRightClose className="w-3.5 h-3.5" />
+            <span>Inspector</span>
+          </button>
+          <button
+            type="button"
+            data-testid="toggle-focus-canvas"
+            onClick={() => state.toggleCanvasPanel("focus_all")}
+            title="เปิด/ปิด Focus Fullscreen Canvas"
+            className="px-2 py-1 rounded-lg text-[11px] font-semibold bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 transition cursor-pointer"
+          >
+            Focus Canvas
+          </button>
         </div>
       </div>
 
@@ -296,12 +407,15 @@ export function StateCanvasSvg() {
 
           {/* Layer 1: Edges */}
           <g>
-            {edges.map((edge) => {
+            {filteredGraph.visibleEdges.map((edge) => {
               const s = nodeMap[edge.from];
               const t = nodeMap[edge.to];
               if (!s || !t) return null;
 
               const isHighlighted = highlightedSet.has(edge.id);
+              const isEdgeDimmed =
+                filteredGraph.isFiltered &&
+                !filteredGraph.activeEdgeIdSet.has(edge.id);
               const palette = EDGE_COLORS[edge.type] || EDGE_COLORS.forward;
               const strokeColor = isHighlighted ? "#ffffff" : palette.stroke;
               const marker = isHighlighted
@@ -339,7 +453,7 @@ export function StateCanvasSvg() {
                   stroke={strokeColor}
                   strokeWidth={isHighlighted ? 3.5 : isMiningMode ? 2.5 : 1.8}
                   markerEnd={marker}
-                  opacity={isHighlighted ? 1 : 0.78}
+                  opacity={isEdgeDimmed ? 0.18 : isHighlighted ? 1 : 0.78}
                   className={
                     isHighlighted || isMiningMode ? "sf-edge-animated" : ""
                   }
@@ -350,12 +464,15 @@ export function StateCanvasSvg() {
 
           {/* Layer 2: Edge Labels */}
           <g>
-            {edges.map((edge) => {
+            {filteredGraph.visibleEdges.map((edge) => {
               const s = nodeMap[edge.from];
               const t = nodeMap[edge.to];
               if (!s || !t) return null;
 
               const isHighlighted = highlightedSet.has(edge.id);
+              const isEdgeDimmed =
+                filteredGraph.isFiltered &&
+                !filteredGraph.activeEdgeIdSet.has(edge.id);
               const palette = EDGE_COLORS[edge.type] || EDGE_COLORS.forward;
               const strokeColor = isHighlighted ? "#ffffff" : palette.stroke;
 
@@ -396,6 +513,7 @@ export function StateCanvasSvg() {
                 <g
                   key={`lbl-${edge.id}`}
                   transform={`translate(${labelX}, ${labelY})`}
+                  opacity={isEdgeDimmed ? 0.18 : 1}
                 >
                   <rect
                     x={-rectWidth / 2}
@@ -422,9 +540,12 @@ export function StateCanvasSvg() {
 
           {/* Layer 3: State Nodes */}
           <g>
-            {nodes.map((node) => {
+            {filteredGraph.visibleNodes.map((node) => {
               const isSelected = node.id === state.selectedNodeId;
               const isSimActive = node.id === state.highlightedNodeId;
+              const isNodeDimmed =
+                filteredGraph.isFiltered &&
+                !filteredGraph.activeNodeIdSet.has(node.id);
 
               const fill = isSimActive
                 ? "#312e81"
@@ -442,12 +563,27 @@ export function StateCanvasSvg() {
               return (
                 <g
                   key={node.id}
+                  data-testid={`canvas-node-${node.id}`}
+                  data-req-active={isNodeDimmed ? "false" : "true"}
                   transform={`translate(${node.x}, ${node.y})`}
+                  opacity={isNodeDimmed ? 0.22 : 1}
                   style={{ touchAction: "none" }}
-                  className="cursor-pointer"
+                  className="cursor-pointer transition-opacity duration-200"
                   onPointerDown={(e) => {
                     e.stopPropagation();
+                    try {
+                      (e.currentTarget as Element).setPointerCapture?.(
+                        e.pointerId,
+                      );
+                    } catch {}
                     setDraggingNodeId(node.id);
+                  }}
+                  onPointerUp={(e) => {
+                    try {
+                      (e.currentTarget as Element).releasePointerCapture?.(
+                        e.pointerId,
+                      );
+                    } catch {}
                   }}
                   onClick={(e) => {
                     e.stopPropagation();

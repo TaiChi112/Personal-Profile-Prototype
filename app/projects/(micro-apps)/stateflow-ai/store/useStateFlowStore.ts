@@ -14,22 +14,30 @@ import {
   generatePlaywrightMbtSpec,
 } from "../engine/codegenEngine";
 import {
+  exportStateFlowBundle,
+  parseAndImportStateFlowBundle,
+} from "../engine/bundleEngine";
+import {
   applyWebhookCostOptimization,
   calculateComplexityMetrics,
   parseCompoundNaturalLanguageIntent,
   validateAndParseAstJson,
 } from "../engine/complexityEngine";
 import type {
+  BusinessRequirementItem,
+  CanvasPanelVisibility,
   GraphSnapshot,
   McpToolName,
   OptimizationResult,
+  RequirementFilterMode,
   RolePerspective,
   SimulationMode,
   StateEdge,
+  StateFlowToastItem,
   StateNode,
   WorkflowPresetId,
 } from "../engine/types";
-import { WORKFLOW_PRESETS } from "./presets";
+import { PRESET_BUSINESS_REQUIREMENTS, WORKFLOW_PRESETS } from "./presets";
 
 export interface CustomStatePayload {
   name: string;
@@ -49,6 +57,18 @@ interface StateFlowState {
   customEdges: StateEdge[];
   isCustomAstOverride: boolean;
   undoSnapshot: GraphSnapshot | null;
+
+  // EPIC-038 Project Grid Hub, Business Requirements & Focus Canvas state
+  isProjectGridOpen: boolean;
+  isBlankCanvasMode: boolean;
+  customProjectTitle: string | null;
+  requirements: BusinessRequirementItem[];
+  selectedRequirementId: string;
+  requirementFilterMode: RequirementFilterMode;
+  panelVisibility: CanvasPanelVisibility;
+  persistenceModeBadge: "postgresql" | "memory_fallback";
+  toastNotifications: StateFlowToastItem[];
+  clipboardFallbackText: string | null;
 
   // Simulation & UI state
   simMode: SimulationMode;
@@ -75,6 +95,30 @@ interface StateFlowState {
   setRole: (role: RolePerspective) => void;
   setMobileTab: (tab: MobileWorkbenchTab) => void;
   setAiMode: (mode: AiExecutionMode) => void;
+  setProjectGridOpen: (open: boolean) => void;
+  setSelectedRequirement: (reqId: string) => void;
+  setRequirementFilterMode: (mode: RequirementFilterMode) => void;
+  toggleCanvasPanel: (panel: keyof CanvasPanelVisibility | "focus_all") => void;
+  startBlankCanvas: (projectTitle?: string) => void;
+  upsertBusinessRequirement: (item: BusinessRequirementItem) => void;
+  deleteBusinessRequirement: (reqId: string) => void;
+  upsertNodeDirect: (node: StateNode, linkedRequirementIds?: string[]) => void;
+  deleteNodeDirect: (nodeId: string) => { ok: boolean; error?: string };
+  upsertEdgeDirect: (
+    edge: StateEdge,
+    linkedRequirementIds?: string[],
+  ) => { ok: boolean; error?: string };
+  deleteEdgeDirect: (edgeId: string) => void;
+  exportJsonBundleString: (
+    scope: "FULL_PROJECT" | "REQUIREMENT_SLICE",
+  ) => string;
+  importJsonBundle: (
+    rawJson: string,
+    mode: "REPLACE" | "MERGE",
+  ) => { valid: boolean; error?: string; summary?: string };
+  pushToast: (toast: Omit<StateFlowToastItem, "id" | "createdAt">) => void;
+  dismissToast: (id: string) => void;
+  setClipboardFallbackText: (text: string | null) => void;
   loadWorkflowsFromApi: () => Promise<SavedWorkflowRecord[]>;
   saveWorkflowSnapshotToApi: (
     title?: string,
@@ -168,8 +212,19 @@ function captureSnapshot(state: StateFlowState): GraphSnapshot {
 
 function getInitialSlice(presetId: WorkflowPresetId) {
   const preset = WORKFLOW_PRESETS[presetId];
+  const presetReqs =
+    preset.businessRequirements ?? PRESET_BUSINESS_REQUIREMENTS[presetId] ?? [];
   return {
     presetId,
+    isBlankCanvasMode: false,
+    customProjectTitle: null as string | null,
+    requirements: presetReqs.map((r) => ({
+      ...r,
+      acceptanceCriteria: [...r.acceptanceCriteria],
+      nodeIds: [...r.nodeIds],
+      edgeIds: [...r.edgeIds],
+    })),
+    selectedRequirementId: "ALL",
     selectedNodeId: preset.baseNodes[1]?.id || preset.baseNodes[0].id,
     activeAddons: [] as string[],
     baseNodes: preset.baseNodes.map((n) => ({ ...n })),
@@ -194,21 +249,390 @@ export const useStateFlowStore = create<StateFlowState>()(
   persist(
     (set, get) => ({
       ...getInitialSlice("ecommerce"),
+      isProjectGridOpen: true,
+      requirementFilterMode: "dim",
+      panelVisibility: {
+        leftSidebar: false,
+        requirementBar: true,
+        rightSidebar: false,
+      },
+      persistenceModeBadge: "memory_fallback",
+      toastNotifications: [],
+      clipboardFallbackText: null,
       activeRole: "client",
       aiMode: "AUTO",
-      mcpLog: "// รอรับคำสั่งจาก AI Agent ผ่าน MCP Protocol...",
+      mcpLog: "// รอรับคำสั่งและสเปกจาก Engineer Orchestrator ผ่าน MCP Protocol...",
       activeMobileTab: "diagram",
       activeWorkflowId: null,
       savedWorkflows: [],
       isWorkflowSyncing: false,
       workflowApiNote: null,
 
+      pushToast: (toast) => {
+        const nextItem: StateFlowToastItem = {
+          ...toast,
+          id: `toast_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          createdAt: Date.now(),
+        };
+        set((s) => ({
+          toastNotifications: [nextItem, ...s.toastNotifications].slice(0, 3),
+        }));
+      },
+
+      dismissToast: (id) =>
+        set((s) => ({
+          toastNotifications: s.toastNotifications.filter((t) => t.id !== id),
+        })),
+
+      setClipboardFallbackText: (clipboardFallbackText) =>
+        set({ clipboardFallbackText }),
+
+      setProjectGridOpen: (isProjectGridOpen) => set({ isProjectGridOpen }),
+
+      setSelectedRequirement: (selectedRequirementId) => {
+        const current = get();
+        if (selectedRequirementId === "ALL") {
+          set({
+            selectedRequirementId: "ALL",
+            highlightedNodeId: null,
+            highlightedEdgeIds: [],
+          });
+          return;
+        }
+        const found = current.requirements.find(
+          (r) => r.id === selectedRequirementId,
+        );
+        set({
+          selectedRequirementId,
+          ...(found && found.nodeIds[0]
+            ? { selectedNodeId: found.nodeIds[0] }
+            : {}),
+        });
+      },
+
+      setRequirementFilterMode: (requirementFilterMode) =>
+        set({ requirementFilterMode }),
+
+      toggleCanvasPanel: (panel) =>
+        set((s) => {
+          if (panel === "focus_all") {
+            const anyVisible =
+              s.panelVisibility.leftSidebar ||
+              s.panelVisibility.requirementBar ||
+              s.panelVisibility.rightSidebar;
+            return {
+              panelVisibility: anyVisible
+                ? {
+                    leftSidebar: false,
+                    requirementBar: false,
+                    rightSidebar: false,
+                  }
+                : {
+                    leftSidebar: false,
+                    requirementBar: true,
+                    rightSidebar: false,
+                  },
+            };
+          }
+          return {
+            panelVisibility: {
+              ...s.panelVisibility,
+              [panel]: !s.panelVisibility[panel],
+            },
+          };
+        }),
+
+      startBlankCanvas: (projectTitle) => {
+        const title = projectTitle?.trim() || "Custom Blank State Diagram";
+        const blankNodes: StateNode[] = [
+          {
+            id: "start_node",
+            label: "1. Start State",
+            sub: "จุดเริ่มต้นของระบบ",
+            x: 240,
+            y: 300,
+            traffic: "100%",
+          },
+          {
+            id: "end_node",
+            label: "2. Completed State",
+            sub: "สถานะสำเร็จ (End State)",
+            x: 720,
+            y: 300,
+            traffic: "100%",
+          },
+        ];
+        const blankEdges: StateEdge[] = [
+          {
+            id: "edge_init",
+            from: "start_node",
+            to: "end_node",
+            label: "ดำเนินการสำเร็จ",
+            type: "forward",
+            prob: "100%",
+          },
+        ];
+        const blankReqs: BusinessRequirementItem[] = [
+          {
+            id: "BR-01",
+            code: "BR-01",
+            title: "Core Happy Path Workflow",
+            summary:
+              "ความต้องการพื้นฐานเริ่มต้น สามารถแก้ไข เพิ่ม State หรือ Import JSON ทับได้ทันที",
+            priority: "MUST",
+            acceptanceCriteria: [
+              "ระบบเปลี่ยนสถานะจาก Start State ไปยัง Completed State ได้ถูกต้อง",
+            ],
+            nodeIds: ["start_node", "end_node"],
+            edgeIds: ["edge_init"],
+          },
+        ];
+        set({
+          ...getInitialSlice("ecommerce"),
+          isBlankCanvasMode: true,
+          customProjectTitle: title,
+          baseNodes: blankNodes,
+          baseEdges: blankEdges,
+          requirements: blankReqs,
+          selectedRequirementId: "ALL",
+          selectedNodeId: "start_node",
+          isCustomAstOverride: true,
+          activeWorkflowId: null,
+          mcpLog: `// เปิด Blank Canvas (${title}) พร้อมสำหรับการวาดใหม่หรือ Import JSON`,
+        });
+      },
+
+      upsertBusinessRequirement: (item) =>
+        set((s) => {
+          const exists = s.requirements.some((r) => r.id === item.id);
+          const next = exists
+            ? s.requirements.map((r) => (r.id === item.id ? { ...item } : r))
+            : [...s.requirements, { ...item }];
+          return { requirements: next };
+        }),
+
+      deleteBusinessRequirement: (reqId) =>
+        set((s) => ({
+          requirements: s.requirements.filter((r) => r.id !== reqId),
+          selectedRequirementId:
+            s.selectedRequirementId === reqId ? "ALL" : s.selectedRequirementId,
+        })),
+
+      upsertNodeDirect: (node, linkedRequirementIds) =>
+        set((s) => {
+          const snapshot = captureSnapshot(s);
+          const { nodes, edges } = composeGraph(s);
+          const exists = nodes.some((n) => n.id === node.id);
+          const nextNodes = exists
+            ? nodes.map((n) => (n.id === node.id ? { ...node } : n))
+            : [...nodes, { ...node }];
+
+          const nextReqs = linkedRequirementIds
+            ? s.requirements.map((r) => {
+                const shouldLink = linkedRequirementIds.includes(r.id);
+                const hasNode = r.nodeIds.includes(node.id);
+                if (shouldLink && !hasNode) {
+                  return { ...r, nodeIds: [...r.nodeIds, node.id] };
+                }
+                if (!shouldLink && hasNode) {
+                  return {
+                    ...r,
+                    nodeIds: r.nodeIds.filter((id) => id !== node.id),
+                  };
+                }
+                return r;
+              })
+            : s.requirements;
+
+          return {
+            undoSnapshot: snapshot,
+            baseNodes: nextNodes,
+            baseEdges: edges,
+            activeAddons: [],
+            customNodes: [],
+            customEdges: [],
+            isCustomAstOverride: true,
+            selectedNodeId: node.id,
+            requirements: nextReqs,
+          };
+        }),
+
+      deleteNodeDirect: (nodeId) => {
+        const s = get();
+        const { nodes, edges } = composeGraph(s);
+        if (nodes.length <= 1) {
+          return {
+            ok: false,
+            error: "ต้องเหลืออย่างน้อย 1 State ในระบบ",
+          };
+        }
+        const snapshot = captureSnapshot(s);
+        const nextNodes = nodes.filter((n) => n.id !== nodeId);
+        const nextEdges = edges.filter(
+          (e) => e.from !== nodeId && e.to !== nodeId,
+        );
+        const nextReqs = s.requirements.map((r) => ({
+          ...r,
+          nodeIds: r.nodeIds.filter((id) => id !== nodeId),
+        }));
+        set({
+          undoSnapshot: snapshot,
+          baseNodes: nextNodes,
+          baseEdges: nextEdges,
+          activeAddons: [],
+          customNodes: [],
+          customEdges: [],
+          isCustomAstOverride: true,
+          selectedNodeId: nextNodes[0].id,
+          requirements: nextReqs,
+        });
+        return { ok: true };
+      },
+
+      upsertEdgeDirect: (edge, linkedRequirementIds) => {
+        const s = get();
+        const { nodes, edges } = composeGraph(s);
+        const nodeIds = new Set(nodes.map((n) => n.id));
+        if (!nodeIds.has(edge.from) || !nodeIds.has(edge.to)) {
+          return {
+            ok: false,
+            error: "ต้นทางหรือปลายทางของเส้นเชื่อมไม่มีอยู่ในกราฟ",
+          };
+        }
+        const snapshot = captureSnapshot(s);
+        const exists = edges.some((e) => e.id === edge.id);
+        const nextEdges = exists
+          ? edges.map((e) => (e.id === edge.id ? { ...edge } : e))
+          : [...edges, { ...edge }];
+
+        const nextReqs = linkedRequirementIds
+          ? s.requirements.map((r) => {
+              const shouldLink = linkedRequirementIds.includes(r.id);
+              const hasEdge = r.edgeIds.includes(edge.id);
+              if (shouldLink && !hasEdge) {
+                return {
+                  ...r,
+                  edgeIds: [...r.edgeIds, edge.id],
+                  nodeIds: Array.from(
+                    new Set([...r.nodeIds, edge.from, edge.to]),
+                  ),
+                };
+              }
+              if (!shouldLink && hasEdge) {
+                return {
+                  ...r,
+                  edgeIds: r.edgeIds.filter((id) => id !== edge.id),
+                };
+              }
+              return r;
+            })
+          : s.requirements;
+
+        set({
+          undoSnapshot: snapshot,
+          baseNodes: nodes,
+          baseEdges: nextEdges,
+          activeAddons: [],
+          customNodes: [],
+          customEdges: [],
+          isCustomAstOverride: true,
+          requirements: nextReqs,
+        });
+        return { ok: true };
+      },
+
+      deleteEdgeDirect: (edgeId) =>
+        set((s) => {
+          const snapshot = captureSnapshot(s);
+          const { nodes, edges } = composeGraph(s);
+          const nextEdges = edges.filter((e) => e.id !== edgeId);
+          const nextReqs = s.requirements.map((r) => ({
+            ...r,
+            edgeIds: r.edgeIds.filter((id) => id !== edgeId),
+          }));
+          return {
+            undoSnapshot: snapshot,
+            baseNodes: nodes,
+            baseEdges: nextEdges,
+            activeAddons: [],
+            customNodes: [],
+            customEdges: [],
+            isCustomAstOverride: true,
+            requirements: nextReqs,
+          };
+        }),
+
+      exportJsonBundleString: (scope) => {
+        const s = get();
+        const preset = WORKFLOW_PRESETS[s.presetId];
+        const { nodes, edges } = composeGraph(s);
+        const bundle = exportStateFlowBundle({
+          presetId: s.presetId,
+          projectTitle: s.customProjectTitle || preset.name,
+          projectSubtitle: preset.subtitle,
+          workflowSlug: s.isBlankCanvasMode
+            ? "custom_blank_workflow"
+            : preset.workflowSlug,
+          quotaLimit: preset.quotaLimit,
+          baseCost: preset.baseCost,
+          basePoints: preset.basePoints,
+          nodes,
+          edges,
+          requirements: s.requirements,
+          scope,
+          selectedRequirementId: s.selectedRequirementId,
+        });
+        return JSON.stringify(bundle, null, 2);
+      },
+
+      importJsonBundle: (rawJson, mode) => {
+        const s = get();
+        const { nodes, edges } = composeGraph(s);
+        const res = parseAndImportStateFlowBundle(
+          rawJson,
+          { nodes, edges, requirements: s.requirements },
+          mode,
+        );
+        if (!res.valid || !res.nodes || !res.edges || !res.requirements) {
+          get().pushToast({
+            tone: "error",
+            title: "Import JSON ไม่สำเร็จ",
+            detail: res.error || "โครงสร้าง JSON ไม่ถูกต้อง",
+          });
+          return { valid: false, error: res.error };
+        }
+        const snapshot = captureSnapshot(s);
+        set({
+          undoSnapshot: snapshot,
+          baseNodes: res.nodes,
+          baseEdges: res.edges,
+          requirements: res.requirements,
+          selectedRequirementId: "ALL",
+          selectedNodeId: res.nodes[0].id,
+          activeAddons: [],
+          customNodes: [],
+          customEdges: [],
+          isCustomAstOverride: true,
+          ...(res.projectTitle ? { customProjectTitle: res.projectTitle } : {}),
+        });
+        get().pushToast({
+          tone: "success",
+          title:
+            mode === "REPLACE"
+              ? "Import แทนที่กราฟสำเร็จ"
+              : "Merge JSON เข้ากราฟสำเร็จ",
+          detail: res.summary,
+        });
+        return { valid: true, summary: res.summary };
+      },
+
       setPreset: (presetId) => {
         set({
           ...getInitialSlice(presetId),
           activeWorkflowId: null,
           workflowApiNote: null,
-          mcpLog: "// สลับ Preset เรียบร้อย: รอรับคำสั่งจาก AI Agent...",
+          mcpLog:
+            "// สลับ Preset เรียบร้อย: รอรับ Spec จาก Engineer Orchestrator...",
         });
       },
 
@@ -229,16 +653,23 @@ export const useStateFlowStore = create<StateFlowState>()(
           if (!response.ok) {
             throw new Error(`HTTP ${response.status}`);
           }
+          const storageHeader = response.headers.get("x-stateflow-storage");
+          const persistenceModeBadge =
+            storageHeader === "prisma_postgres" ||
+            storageHeader === "postgresql"
+              ? "postgresql"
+              : "memory_fallback";
           const payload = (await response.json()) as {
             items?: SavedWorkflowRecord[];
           };
           const items = Array.isArray(payload.items) ? payload.items : [];
-          set({ savedWorkflows: items });
+          set({ savedWorkflows: items, persistenceModeBadge });
           return items;
         } catch (err) {
           set({
             workflowApiNote:
               err instanceof Error ? err.message : "Failed to load workflows",
+            persistenceModeBadge: "memory_fallback",
           });
           return get().savedWorkflows;
         } finally {
@@ -252,7 +683,8 @@ export const useStateFlowStore = create<StateFlowState>()(
         const { nodes, edges } = composeGraph(current);
         const preset = WORKFLOW_PRESETS[current.presetId];
         const snapshotTitle =
-          title?.trim() || `${preset.name} (${nodes.length} states)`;
+          title?.trim() ||
+          `${current.customProjectTitle || preset.name} (${nodes.length} states)`;
         set({ isWorkflowSyncing: true, workflowApiNote: null });
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), 8_000);
@@ -271,6 +703,7 @@ export const useStateFlowStore = create<StateFlowState>()(
               activeAddons: current.activeAddons,
               nodes,
               edges,
+              businessRequirements: current.requirements,
             }),
             signal: controller.signal,
           });
@@ -278,22 +711,41 @@ export const useStateFlowStore = create<StateFlowState>()(
             const problem = (await response.json()) as { detail?: string };
             throw new Error(problem.detail ?? `HTTP ${response.status}`);
           }
+          const storageHeader = response.headers.get("x-stateflow-storage");
+          const persistenceMode =
+            storageHeader === "prisma_postgres" ||
+            storageHeader === "postgresql"
+              ? "postgresql"
+              : "memory_fallback";
           const result = (await response.json()) as {
             workflow: SavedWorkflowRecord;
           };
           set((s) => ({
             activeWorkflowId: result.workflow.id,
+            persistenceModeBadge: persistenceMode,
             savedWorkflows: [
               result.workflow,
               ...s.savedWorkflows.filter((w) => w.id !== result.workflow.id),
             ],
             workflowApiNote: `Saved snapshot ${result.workflow.id}`,
           }));
+          get().pushToast({
+            tone: "success",
+            title: "บันทึก Workflow Snapshot สำเร็จ",
+            detail: `${result.workflow.title} (${persistenceMode === "postgresql" ? "PostgreSQL" : "Mock Memory Fallback"})`,
+            persistenceMode,
+          });
           return { ok: true, workflow: result.workflow };
         } catch (err) {
           const msg =
             err instanceof Error ? err.message : "Failed to save snapshot";
           set({ workflowApiNote: msg });
+          get().pushToast({
+            tone: "error",
+            title: "บันทึก Snapshot ไม่สำเร็จ (Local State ยังอยู่ครบ)",
+            detail: msg,
+            retryActionLabel: "Retry Save",
+          });
           return { ok: false, error: msg };
         } finally {
           clearTimeout(timer);
@@ -322,11 +774,21 @@ export const useStateFlowStore = create<StateFlowState>()(
             workflow: SavedWorkflowRecord;
           };
           const wf = result.workflow;
+          const initialSlice = getInitialSlice(wf.presetId);
           set({
-            ...getInitialSlice(wf.presetId),
+            ...initialSlice,
             baseNodes: wf.nodes.map((n) => ({ ...n })),
             baseEdges: wf.edges.map((e) => ({ ...e })),
             activeAddons: [...wf.activeAddons],
+            requirements: Array.isArray(wf.businessRequirements)
+              ? wf.businessRequirements.map((req) => ({
+                  ...req,
+                  acceptanceCriteria: [...(req.acceptanceCriteria ?? [])],
+                  nodeIds: [...(req.nodeIds ?? [])],
+                  edgeIds: [...(req.edgeIds ?? [])],
+                }))
+              : initialSlice.requirements,
+            customProjectTitle: wf.title,
             isCustomAstOverride: true,
             activeWorkflowId: wf.id,
             workflowApiNote: `Loaded ${wf.title}`,
@@ -1003,11 +1465,145 @@ export const useStateFlowStore = create<StateFlowState>()(
       },
     }),
     {
-      name: "stateflow-ai-ssot-store-v1",
+      name: "stateflow-ai-studio-store-v3",
+      version: 3,
+      migrate: (persistedState: unknown) => {
+        const state = (
+          persistedState && typeof persistedState === "object"
+            ? persistedState
+            : {}
+        ) as Record<string, unknown>;
+        const presetId = (state.presetId as WorkflowPresetId) || "ecommerce";
+        const defaultReqs = PRESET_BUSINESS_REQUIREMENTS[presetId] ?? [];
+        return {
+          ...state,
+          presetId,
+          requirements:
+            Array.isArray(state.requirements) && state.requirements.length > 0
+              ? state.requirements
+              : defaultReqs,
+          selectedRequirementId:
+            (state.selectedRequirementId as string) || "ALL",
+          requirementFilterMode:
+            (state.requirementFilterMode as RequirementFilterMode) || "dim",
+          panelVisibility: state.panelVisibility ?? {
+            leftSidebar: false,
+            requirementBar: true,
+            rightSidebar: false,
+          },
+          isBlankCanvasMode: Boolean(state.isBlankCanvasMode),
+          customProjectTitle:
+            (state.customProjectTitle as string | null) ?? null,
+          persistenceModeBadge: "memory_fallback",
+          toastNotifications: [],
+          clipboardFallbackText: null,
+        };
+      },
       storage:
         typeof window !== "undefined"
           ? createJSONStorage(() => localStorage)
           : undefined,
+      skipHydration: true,
     },
   ),
 );
+
+export interface StorageLike {
+  getItem: (key: string) => string | null;
+  setItem: (key: string, value: string) => void;
+  removeItem?: (key: string) => void;
+}
+
+export interface MigrateLocalStorageOptions {
+  force?: boolean;
+}
+
+export function migrateLocalStorageV2ToV3(
+  storage?: StorageLike,
+  options: MigrateLocalStorageOptions = {},
+): boolean {
+  try {
+    const activeStorage =
+      storage ??
+      (typeof window !== "undefined" ? window.localStorage : undefined);
+    if (!activeStorage) return false;
+
+    // Preserve existing v3 state if user already has current data unless forced
+    const existingV3 = activeStorage.getItem("stateflow-ai-studio-store-v3");
+    if (existingV3 && !options.force) {
+      return false;
+    }
+
+    const legacyRaw =
+      activeStorage.getItem("stateflow-ai-studio-store-v2") ??
+      activeStorage.getItem("stateflow-ai-ssot-store-v1");
+    if (!legacyRaw) return false;
+
+    const parsed = JSON.parse(legacyRaw) as
+      | {
+          state?: Record<string, unknown>;
+          version?: number;
+        }
+      | Record<string, unknown>;
+
+    const legacyState =
+      parsed && typeof parsed === "object" && "state" in parsed && parsed.state
+        ? (parsed.state as Record<string, unknown>)
+        : (parsed as Record<string, unknown>);
+
+    const presetId = (legacyState?.presetId as WorkflowPresetId) || "ecommerce";
+    const defaultReqs = PRESET_BUSINESS_REQUIREMENTS[presetId] ?? [];
+
+    const migratedState = {
+      ...legacyState,
+      presetId,
+      requirements:
+        Array.isArray(legacyState?.requirements) &&
+        legacyState.requirements.length > 0
+          ? legacyState.requirements
+          : defaultReqs,
+      selectedRequirementId:
+        (legacyState?.selectedRequirementId as string) || "ALL",
+      requirementFilterMode:
+        (legacyState?.requirementFilterMode as RequirementFilterMode) || "dim",
+      panelVisibility: legacyState?.panelVisibility ?? {
+        leftSidebar: false,
+        requirementBar: true,
+        rightSidebar: false,
+      },
+      isBlankCanvasMode: Boolean(legacyState?.isBlankCanvasMode),
+      customProjectTitle:
+        (legacyState?.customProjectTitle as string | null) ?? null,
+      persistenceModeBadge: "memory_fallback",
+      toastNotifications: [],
+      clipboardFallbackText: null,
+    };
+
+    activeStorage.setItem(
+      "stateflow-ai-studio-store-v3",
+      JSON.stringify({ state: migratedState, version: 3 }),
+    );
+
+    // Safely retire legacy key once migrated to prevent repeated overwrite loops
+    if (typeof activeStorage.removeItem === "function") {
+      activeStorage.removeItem("stateflow-ai-studio-store-v2");
+      activeStorage.removeItem("stateflow-ai-ssot-store-v1");
+    }
+
+    return true;
+  } catch (error) {
+    console.warn(
+      "[stateflow] Failed to migrate localStorage schema v2 to v3:",
+      error,
+    );
+    return false;
+  }
+}
+
+if (typeof window !== "undefined") {
+  try {
+    migrateLocalStorageV2ToV3();
+  } catch {
+    // Graceful no-op in restricted browser environments
+  }
+}

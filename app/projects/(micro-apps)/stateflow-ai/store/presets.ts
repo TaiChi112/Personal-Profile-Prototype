@@ -296,10 +296,10 @@ export const WORKFLOW_PRESETS: Record<WorkflowPresetId, WorkflowPreset> = {
 
   pms: {
     id: "pms",
-    name: "rsxyz PMS AI Agent Cycle (EPIC-032)",
+    name: "HR Goal & Calibration Workflow",
     subtitle:
-      "AI ร่าง คนตัดสิน: Goal -> Tracking -> Evaluation -> Calibration -> Publish",
-    workflowSlug: "rsxyz_pms_agent_ssot",
+      "Engineer-Directed HITL Cycle: Goal Setting -> Tracking -> Scoring Draft -> Calibration -> Publish",
+    workflowSlug: "hr_calibration_workflow_ssot",
     quotaLimit: 550,
     baseCost: 131000,
     basePoints: 340,
@@ -769,3 +769,148 @@ export const WORKFLOW_PRESETS: Record<WorkflowPresetId, WorkflowPreset> = {
     },
   },
 };
+
+export const PRESET_BUSINESS_REQUIREMENTS: Record<
+  WorkflowPresetId,
+  NonNullable<WorkflowPreset["businessRequirements"]>
+> = {
+  ecommerce: [
+    {
+      id: "BR-01",
+      code: "BR-01",
+      title: "การสร้างคำสั่งซื้อและยืนยันการชำระเงิน (Order & Payment Gate)",
+      summary:
+        "รองรับการสร้างตะกร้าสินค้า ตรวจสอบยอดชำระเงิน การวนซ้ำเมื่อจ่ายไม่ผ่าน และการยกเลิกกลับสู่สถานะเริ่มต้น",
+      priority: "MUST",
+      acceptanceCriteria: [
+        "สร้าง Order สถานะ draft พร้อมคำนวณยอดสุทธิ",
+        "เมื่อชำระเงินสำเร็จต้องเปลี่ยนสถานะจาก payment ไปยัง processing",
+        "หากสลิปไม่ถูกต้องให้วนซ้ำที่ payment และหากหมดเวลาให้ Fallback กลับไป draft",
+      ],
+      nodeIds: ["draft", "payment", "processing"],
+      edgeIds: ["e1", "e2", "e5", "e6", "e7"],
+    },
+    {
+      id: "BR-02",
+      code: "BR-02",
+      title: "การแพ็คสินค้าและจัดการคลังจัดส่ง (Warehouse & Fulfillment)",
+      summary:
+        "บริหารขั้นตอนแพ็คสินค้าในคลัง การตรวจสอบสต็อก และการส่งมอบให้ขนส่งพร้อมกรณีสินค้าชำรุด",
+      priority: "MUST",
+      acceptanceCriteria: [
+        "เมื่อแพ็คสินค้าเสร็จสิ้นต้องเปลี่ยนสถานะจาก processing ไปยัง shipped",
+        "กรณีพบสินค้าเสียหายระหว่างแพ็คต้องสามารถ Fallback กลับไป payment เพื่อคืนเงินหรือแจ้งลูกค้า",
+      ],
+      nodeIds: ["payment", "processing", "shipped"],
+      edgeIds: ["e2", "e3", "e8"],
+    },
+    {
+      id: "BR-03",
+      code: "BR-03",
+      title: "การส่งมอบปลายทางและปิดคำสั่งซื้อ (Last-Mile Delivery & Settlement)",
+      summary:
+        "ติดตามการจัดส่งถึงมือลูกค้าและบันทึกสถานะสำเร็จสมบูรณ์ (End State) พร้อมรองรับ VIP Fast-Track",
+      priority: "SHOULD",
+      acceptanceCriteria: [
+        "เปลี่ยนสถานะจาก shipped ไปยัง delivered เมื่อขนส่งยืนยันการเซ็นรับ",
+        "รองรับการขยายทางด่วน VIP Leapfrog หรือ Partial Return ในอนาคต",
+      ],
+      nodeIds: ["draft", "shipped", "delivered"],
+      edgeIds: ["e3", "e4"],
+    },
+  ],
+  pms: [
+    {
+      id: "BR-01",
+      code: "BR-01",
+      title: "การตั้งเป้าหมาย OKR และเก็บหลักฐานรายเดือน (Goal & Evidence Tracking)",
+      summary:
+        "พนักงานและหัวหน้าตั้งเป้าหมายผูก KPI พร้อมระบบบันทึกหลักฐานผลงานต่อเนื่องตลอดรอบประเมิน",
+      priority: "MUST",
+      acceptanceCriteria: [
+        "ผูก KPI และ Baseline ในสถานะ goal ก่อนเข้าสู่ tracking",
+        "สามารถวนปรับแก้เป้าหมายและบันทึกหลักฐานรายเดือนซ้ำในสถานะ tracking ได้",
+      ],
+      nodeIds: ["goal", "tracking"],
+      edgeIds: ["p1", "p5", "p6"],
+    },
+    {
+      id: "BR-02",
+      code: "BR-02",
+      title: "AI ร่างผลประเมินและกรรมการกลั่นกรอง (Evaluation & Calibration HITL)",
+      summary:
+        "AI สรุปคะแนนจากหลักฐานจริงและส่งต่อให้ผู้บริหารทำ Calibration โดยมนุษย์เป็นคนตัดสินใจขั้นสุดท้าย",
+      priority: "MUST",
+      acceptanceCriteria: [
+        "เปลี่ยนจาก tracking ไปยัง eval เมื่อครบรอบและส่งเข้า calib",
+        "หากหลักฐานไม่เพียงพอสามารถย้อนจาก eval กลับไป tracking หรือจาก calib กลับไป eval ได้",
+      ],
+      nodeIds: ["tracking", "eval", "calib"],
+      edgeIds: ["p2", "p3", "p7", "p8"],
+    },
+    {
+      id: "BR-03",
+      code: "BR-03",
+      title: "การประกาศผลและส่งต่อแผนพัฒนาต่อเนื่อง (Publish & Continuous IDP Loop)",
+      summary:
+        "ประกาศผลประเมินอย่างเป็นทางการและเชื่อมผลลัพธ์กลับไปเป็นเป้าหมายรอบถัดไปแบบไร้รอยต่อ",
+      priority: "SHOULD",
+      acceptanceCriteria: [
+        "อนุมัติผลจาก calib ไปยัง publish พร้อมสร้างแผน IDP",
+        "เชื่อม Leapfrog จาก publish กลับไปตั้งต้น goal รอบถัดไปได้",
+      ],
+      nodeIds: ["calib", "publish", "goal"],
+      edgeIds: ["p4", "p9"],
+    },
+  ],
+  fintech: [
+    {
+      id: "BR-01",
+      code: "BR-01",
+      title: "การยื่นคำขอสินเชื่อและพิสูจน์ตัวตนดิจิทัล (Loan Application & NDID e-KYC)",
+      summary:
+        "รับคำขอสินเชื่อออนไลน์และตรวจสอบอัตลักษณ์ผ่าน NDID พร้อมระบบถ่ายภาพยืนยันตัวตนซ้ำเมื่อไม่ชัดเจน",
+      priority: "MUST",
+      acceptanceCriteria: [
+        "รับข้อมูลผู้กู้ที่สถานะ apply และส่งต่อไปตรวจสอบที่ ekyc",
+        "รองรับ Loop ถ่ายหน้าซ้ำที่ ekyc หากแสงไม่พอ",
+      ],
+      nodeIds: ["apply", "ekyc"],
+      edgeIds: ["f1", "f5"],
+    },
+    {
+      id: "BR-02",
+      code: "BR-02",
+      title:
+        "การตรวจเครดิตบูโรและประเมินความเสี่ยงด้วย AI (Credit Bureau & Risk Scoring)",
+      summary:
+        "ดึงข้อมูล NCB และคำนวณคะแนนความเสี่ยงด้วยโมเดล AI พร้อมทางย้อนกลับเมื่อเอกสารไม่ตรง",
+      priority: "MUST",
+      acceptanceCriteria: [
+        "เมื่อผ่าน ekyc จะดึงคะแนนที่ bureau และส่งคำนวณที่ underwrite",
+        "หากข้อมูลไม่ตรงหรือความเสี่ยงสูงเกินเกณฑ์ให้ Fallback กลับไปยัง apply",
+      ],
+      nodeIds: ["apply", "ekyc", "bureau", "underwrite"],
+      edgeIds: ["f2", "f3", "f6", "f7"],
+    },
+    {
+      id: "BR-03",
+      code: "BR-03",
+      title: "การอนุมัติวงเงินและโอนเงินเข้าบัญชี (Loan Approval & Disbursement)",
+      summary: "อนุมัติสินเชื่อที่ผ่านเกณฑ์ความเสี่ยงและสั่งโอนเงินเข้าบัญชีลูกค้าแบบอัตโนมัติ",
+      priority: "MUST",
+      acceptanceCriteria: [
+        "เมื่อผ่านเกณฑ์ที่ underwrite จะสั่งโอนเงินที่สถานะ disburse",
+        "บันทึก Audit Trail สำหรับ AI Agent และระบบบัญชีครบถ้วน",
+      ],
+      nodeIds: ["underwrite", "disburse"],
+      edgeIds: ["f4"],
+    },
+  ],
+};
+
+WORKFLOW_PRESETS.ecommerce.businessRequirements =
+  PRESET_BUSINESS_REQUIREMENTS.ecommerce;
+WORKFLOW_PRESETS.pms.businessRequirements = PRESET_BUSINESS_REQUIREMENTS.pms;
+WORKFLOW_PRESETS.fintech.businessRequirements =
+  PRESET_BUSINESS_REQUIREMENTS.fintech;

@@ -13,7 +13,7 @@ export default async function StateFlowPresetPage({
 }: PresetRouteProps) {
   const { presetId } = await params;
 
-  if (!isPresetSlug(presetId)) {
+  if (presetId !== "custom" && !isPresetSlug(presetId)) {
     notFound();
   }
 

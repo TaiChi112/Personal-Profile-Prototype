@@ -16,6 +16,7 @@ import {
   Rocket,
   Terminal,
   Undo2,
+  X,
   Zap,
 } from "lucide-react";
 import {
@@ -47,7 +48,13 @@ function downloadTextFile(filename: string, content: string, mimeType: string) {
   URL.revokeObjectURL(url);
 }
 
-export function RightInspectorSidebar() {
+interface RightInspectorSidebarProps {
+  onClose?: () => void;
+}
+
+export function RightInspectorSidebar({
+  onClose,
+}: RightInspectorSidebarProps = {}) {
   const state = useStateFlowStore();
   const preset = WORKFLOW_PRESETS[state.presetId];
   const { nodes, edges } = useMemo(
@@ -81,6 +88,10 @@ export function RightInspectorSidebar() {
   const outgoing = selectedNode
     ? edges.filter((e) => e.from === selectedNode.id)
     : [];
+
+  const deltaNodes = nodes.length - preset.baseNodes.length;
+  const deltaEdges = edges.length - preset.baseEdges.length;
+  const deltaCost = metrics.costDeltaFromBase;
 
   // Dev AST JSON editor state
   const astPayloadString = useMemo(
@@ -189,17 +200,17 @@ export function RightInspectorSidebar() {
       case "qa":
         return {
           title: "มุมมอง QA & Tester (Model-Based Testing)",
-          sub: "รายการ Test Paths ที่ AI สร้างอัตโนมัติจาก State Diagram",
+          sub: "รายการ Test Paths ที่สกัดจาก State Specification",
         };
       case "dev":
         return {
           title: "มุมมอง Developer (Live JSON AST Parser)",
-          sub: "แก้ไข JSON สดเพื่อเปลี่ยนรูปกราฟและอัปเดตราคาทันที",
+          sub: "แก้ไข JSON สดเพื่อปรับโครงสร้างกราฟและงบประมาณทันที",
         };
       case "mcp":
         return {
-          title: "MCP Server & Agentic Orchestrator",
-          sub: "Model Context Protocol สำหรับให้ AI ภายนอกเชื่อมต่อ",
+          title: "MCP Tooling & Agent Guardrails",
+          sub: "Model Context Protocol สำหรับให้ Engineer คุม Agent ภายนอก",
         };
     }
   };
@@ -211,16 +222,32 @@ export function RightInspectorSidebar() {
   );
 
   return (
-    <aside className="w-full lg:w-96 bg-slate-900 border-t lg:border-t-0 lg:border-l border-slate-800 flex flex-col z-10 overflow-hidden shrink-0">
+    <aside
+      aria-label="Workflow Inspector"
+      className="w-full h-full bg-slate-900/95 backdrop-blur-md border border-slate-800 rounded-2xl shadow-2xl flex flex-col overflow-hidden shrink-0"
+    >
       {/* Dynamic Role Panel Header */}
-      <div className="p-4 border-b border-slate-800 bg-slate-950/40 flex items-center justify-between">
+      <div className="p-4 border-b border-slate-800 bg-slate-950/60 flex items-center justify-between gap-2">
         <div>
           <h2 className="text-xs font-bold uppercase tracking-wider text-indigo-400">
             {roleHeader.title}
           </h2>
           <p className="text-[11px] text-slate-400">{roleHeader.sub}</p>
         </div>
-        <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
+        <div className="flex items-center gap-1.5 shrink-0">
+          <span className="w-2 h-2 rounded-full bg-emerald-400" />
+          {onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close Inspector Drawer"
+              data-testid="close-right-drawer-btn"
+              className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Panel Content Container */}
@@ -256,6 +283,48 @@ export function RightInspectorSidebar() {
               </div>
             )}
 
+            {/* Change-Order Impact & Scope Summary */}
+            <div
+              data-testid="change-order-impact-summary"
+              className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-2"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-bold text-indigo-400 uppercase tracking-wider">
+                  Change-Order Impact Summary
+                </span>
+                <span className="text-[10px] px-1.5 py-0.5 rounded font-mono bg-indigo-950/60 text-indigo-300 border border-indigo-500/30">
+                  Baseline vs. Scope Impact
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-400 leading-relaxed">
+                เปรียบเทียบขอบเขต Baseline กับ State Topology ปัจจุบัน เพื่อคำนวณ Scope
+                Delta ป้องกัน Scope Creep
+              </p>
+              <div className="grid grid-cols-2 gap-1.5 pt-1">
+                <div className="bg-slate-900/80 px-2 py-1.5 rounded border border-slate-800/80">
+                  <span className="text-[10px] text-slate-400 block">
+                    Scope Delta
+                  </span>
+                  <span className="text-xs font-mono font-semibold text-slate-200">
+                    {deltaNodes >= 0 ? `+${deltaNodes}` : deltaNodes} States /{" "}
+                    {deltaEdges >= 0 ? `+${deltaEdges}` : deltaEdges} Edges
+                  </span>
+                </div>
+                <div className="bg-slate-900/80 px-2 py-1.5 rounded border border-slate-800/80">
+                  <span className="text-[10px] text-slate-400 block">
+                    Budget Delta
+                  </span>
+                  <span className="text-xs font-mono font-semibold text-emerald-400">
+                    {deltaCost === 0
+                      ? "Baseline (0 THB)"
+                      : deltaCost > 0
+                        ? `+${deltaCost.toLocaleString()} THB`
+                        : `${deltaCost.toLocaleString()} THB`}
+                  </span>
+                </div>
+              </div>
+            </div>
+
             {/* AI Cost & Impact Advisor */}
             <div
               className={`p-3.5 rounded-xl border ${
@@ -271,7 +340,7 @@ export function RightInspectorSidebar() {
                     metrics.overQuota ? "text-rose-300" : "text-indigo-300"
                   }`}
                 >
-                  AI Impact &amp; Cost Analysis
+                  Architecture &amp; Cost Telemetry
                 </span>
               </div>
               <div className="text-xs text-slate-300 leading-relaxed flex items-start gap-2">
@@ -307,7 +376,9 @@ export function RightInspectorSidebar() {
                 <div className="mt-3 p-2.5 rounded-lg bg-slate-950/90 border border-emerald-500/30 space-y-2">
                   <div className="text-[11px] font-bold text-emerald-400 flex items-center gap-1.5">
                     <Lightbulb className="w-3.5 h-3.5" />
-                    <span>AI แนะนำทางเลือกที่ถูกกว่า (Cost Optimization):</span>
+                    <span>
+                      Architect Review: Scope &amp; Cost Optimization:
+                    </span>
                   </div>
                   <p className="text-[11px] text-slate-300">
                     แทนที่จะสร้างลูป Fallback ย้อนกลับหลายเส้น แนะนำให้รวบ{" "}
@@ -675,6 +746,7 @@ export function RightInspectorSidebar() {
             )}
             <textarea
               rows={17}
+              aria-label="Direct Graph AST JSON Editor"
               value={devJsonInput}
               onChange={(e) => setDevJsonInput(e.target.value)}
               className="w-full text-[11px] font-mono bg-slate-950 p-3 rounded-xl border border-slate-800 text-emerald-300 focus:outline-none focus:border-indigo-500 leading-relaxed"
@@ -698,8 +770,8 @@ export function RightInspectorSidebar() {
                 mcp://stateflow-ssot.internal:8080/sse
               </div>
               <p className="text-[11px] text-slate-400">
-                จำลองการเรียกใช้ MCP Tool สำหรับ Agent ภายนอกในการอ่านและขยาย State
-                AST
+                จำลองการเรียกใช้ MCP Tool ที่ Engineer เปิดสิทธิ์ให้ Agent
+                ภายนอกใช้อ่านและขยาย State AST
               </p>
             </div>
 

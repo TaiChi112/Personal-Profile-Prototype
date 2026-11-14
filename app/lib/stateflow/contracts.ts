@@ -13,6 +13,16 @@ export const RolePerspectiveSchema = z.enum(["client", "qa", "dev", "mcp"]);
 export const MobileWorkbenchTabSchema = z.enum(["build", "diagram", "inspect"]);
 export type MobileWorkbenchTab = z.infer<typeof MobileWorkbenchTabSchema>;
 
+export const NodeAgentSpecSchema = z.object({
+  httpMethod: z
+    .enum(["GET", "POST", "PUT", "PATCH", "DELETE", "WEBHOOK", "WORKER"])
+    .optional(),
+  apiPath: z.string().trim().max(160).optional(),
+  requestSchema: z.string().max(1000).optional(),
+  responseSchema: z.string().max(1000).optional(),
+  implementationNotes: z.string().max(1000).optional(),
+});
+
 export const StateNodeSchema = z.object({
   id: z.string().trim().min(1).max(80),
   label: z.string().trim().min(1).max(120),
@@ -21,6 +31,11 @@ export const StateNodeSchema = z.object({
   y: z.number().min(0).max(2000),
   traffic: z.string().trim().min(1).max(32),
   isAddon: z.boolean().optional(),
+  acceptanceCriteria: z
+    .array(z.string().trim().min(1).max(300))
+    .max(25)
+    .optional(),
+  agentSpec: NodeAgentSpecSchema.optional(),
 });
 
 export const StateEdgeSchema = z.object({
@@ -30,6 +45,36 @@ export const StateEdgeSchema = z.object({
   label: z.string().trim().min(1).max(120),
   type: EdgeTypeSchema,
   prob: z.string().trim().min(1).max(32),
+  guardCondition: z.string().trim().max(300).optional(),
+});
+
+export const BusinessRequirementPrioritySchema = z.enum([
+  "MUST",
+  "SHOULD",
+  "OPTIONAL",
+]);
+
+export const BusinessRequirementSchema = z.object({
+  id: z.string().trim().min(1).max(80),
+  code: z.string().trim().min(1).max(32),
+  title: z.string().trim().min(1).max(160),
+  summary: z.string().trim().max(500).optional().default(""),
+  priority: BusinessRequirementPrioritySchema.optional().default("MUST"),
+  acceptanceCriteria: z
+    .array(z.string().trim().min(1).max(300))
+    .max(25)
+    .optional()
+    .default([]),
+  nodeIds: z
+    .array(z.string().trim().min(1).max(80))
+    .max(60)
+    .optional()
+    .default([]),
+  edgeIds: z
+    .array(z.string().trim().min(1).max(80))
+    .max(200)
+    .optional()
+    .default([]),
 });
 
 export const EvaluateGraphRequestSchema = z.object({
@@ -53,6 +98,11 @@ export const CreateWorkflowSchema = z.object({
     .default([]),
   nodes: z.array(StateNodeSchema).min(1).max(60),
   edges: z.array(StateEdgeSchema).max(200),
+  businessRequirements: z
+    .array(BusinessRequirementSchema)
+    .max(50)
+    .optional()
+    .default([]),
 });
 
 export const UpdateWorkflowSchema = z
@@ -64,6 +114,7 @@ export const UpdateWorkflowSchema = z
     activeAddons: z.array(z.string().trim().min(1).max(80)).max(20).optional(),
     nodes: z.array(StateNodeSchema).min(1).max(60).optional(),
     edges: z.array(StateEdgeSchema).max(200).optional(),
+    businessRequirements: z.array(BusinessRequirementSchema).max(50).optional(),
   })
   .refine(
     (value) => Object.keys(value).length > 0,
@@ -85,6 +136,7 @@ export interface SavedWorkflowRecord {
   activeAddons: string[];
   nodes: z.infer<typeof StateNodeSchema>[];
   edges: z.infer<typeof StateEdgeSchema>[];
+  businessRequirements: z.infer<typeof BusinessRequirementSchema>[];
   metrics: {
     nodeCount: number;
     edgeCount: number;
@@ -140,6 +192,7 @@ export function buildStateFlowProblem(
     headers: {
       "Content-Type": "application/problem+json; charset=utf-8",
       "Cache-Control": "no-store, max-age=0",
+      "X-StateFlow-API-Version": "1.0",
     },
   });
 }
@@ -147,4 +200,15 @@ export function buildStateFlowProblem(
 export const STATEFLOW_NO_STORE_HEADERS = {
   "Cache-Control": "no-store, max-age=0",
   "X-StateFlow-API-Version": "1.0",
+  "X-StateFlow-Storage": "memory_fallback",
 } as const;
+
+export function buildStateFlowResponseHeaders(
+  storageMode: "prisma_postgres" | "memory_fallback" = "memory_fallback",
+): Record<string, string> {
+  return {
+    "Cache-Control": "no-store, max-age=0",
+    "X-StateFlow-API-Version": "1.0",
+    "X-StateFlow-Storage": storageMode,
+  };
+}

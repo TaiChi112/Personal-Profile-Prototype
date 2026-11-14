@@ -26,6 +26,7 @@
     "test:coverage": "bun test --coverage tests/unit",
     "script:check-db": "bun run scripts/db/check_db.js",
     "script:link-dummy-user": "bun run scripts/db/link_dummy_user.js",
+    "script:seed-stateflow": "bun run scripts/db/seed-stateflow.ts",
     "script:compile-mdx": "bun run scripts/docs/compile-all-mdx.js",
     "script:test-mdx": "bun run scripts/testing/test-mdx.js",
     "script:test-page": "bun run scripts/testing/test-page.ts",

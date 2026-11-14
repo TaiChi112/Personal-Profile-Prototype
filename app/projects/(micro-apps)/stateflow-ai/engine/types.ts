@@ -6,6 +6,25 @@ export type SimulationMode = "best" | "worst" | "leapfrog" | "mining" | null;
 
 export type WorkflowPresetId = "ecommerce" | "pms" | "fintech";
 
+export type BusinessRequirementPriority = "MUST" | "SHOULD" | "OPTIONAL";
+
+export type RequirementFilterMode = "dim" | "isolate";
+
+export interface NodeAgentSpec {
+  httpMethod?:
+    | "GET"
+    | "POST"
+    | "PUT"
+    | "PATCH"
+    | "DELETE"
+    | "WEBHOOK"
+    | "WORKER";
+  apiPath?: string;
+  requestSchema?: string;
+  responseSchema?: string;
+  implementationNotes?: string;
+}
+
 export interface StateNode {
   id: string;
   label: string;
@@ -14,6 +33,8 @@ export interface StateNode {
   y: number;
   traffic: string;
   isAddon?: boolean;
+  acceptanceCriteria?: string[];
+  agentSpec?: NodeAgentSpec;
 }
 
 export interface StateEdge {
@@ -23,6 +44,34 @@ export interface StateEdge {
   label: string;
   type: EdgeType;
   prob: string;
+  guardCondition?: string;
+}
+
+export interface BusinessRequirementItem {
+  id: string;
+  code: string;
+  title: string;
+  summary: string;
+  priority: BusinessRequirementPriority;
+  acceptanceCriteria: string[];
+  nodeIds: string[];
+  edgeIds: string[];
+}
+
+export interface CanvasPanelVisibility {
+  leftSidebar: boolean;
+  requirementBar: boolean;
+  rightSidebar: boolean;
+}
+
+export interface StateFlowToastItem {
+  id: string;
+  tone: "info" | "success" | "warning" | "error";
+  title: string;
+  detail?: string;
+  persistenceMode?: "postgresql" | "memory_fallback";
+  retryActionLabel?: string;
+  createdAt: number;
 }
 
 export interface AddonDefinition {
@@ -50,6 +99,7 @@ export interface WorkflowPreset {
   basePoints: number;
   baseNodes: StateNode[];
   baseEdges: StateEdge[];
+  businessRequirements?: BusinessRequirementItem[];
   addons: AddonDefinition[];
   samplePrompts: {
     id: string;

@@ -33,7 +33,7 @@ const RequestSchema = z.object({
     .default([]),
 });
 
-export const StateFlowPatchSchema = z.object({
+const StateFlowPatchSchema = z.object({
   addNodes: z
     .array(
       z.object({

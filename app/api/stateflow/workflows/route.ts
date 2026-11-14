@@ -1,9 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import {
   CreateWorkflowSchema,
-  STATEFLOW_NO_STORE_HEADERS,
   WorkflowListQuerySchema,
   buildStateFlowProblem,
+  buildStateFlowResponseHeaders,
   validateGraphReferences,
 } from "@/app/lib/stateflow/contracts";
 import { getStateFlowWorkflowRepository } from "@/app/lib/stateflow/workflowRepository";
@@ -44,7 +44,9 @@ export async function GET(request: NextRequest) {
     },
     {
       status: 200,
-      headers: STATEFLOW_NO_STORE_HEADERS,
+      headers: buildStateFlowResponseHeaders(
+        repo.getStorageMode?.() ?? "memory_fallback",
+      ),
     },
   );
 }
@@ -108,7 +110,9 @@ export async function POST(request: NextRequest) {
     },
     {
       status: idempotentReplay ? 200 : 201,
-      headers: STATEFLOW_NO_STORE_HEADERS,
+      headers: buildStateFlowResponseHeaders(
+        repo.getStorageMode?.() ?? "memory_fallback",
+      ),
     },
   );
 }

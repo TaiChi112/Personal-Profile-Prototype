@@ -2,61 +2,60 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
-  BookmarkPlus,
+  Activity,
+  ArrowLeft,
+  Bot,
   Briefcase,
   Check,
   Code2,
   Cpu,
-  Database,
+  FileJson,
+  GitBranch,
   Layers,
-  Network,
+  PanelLeft,
+  PanelRight,
   Plug,
   RotateCcw,
-  SearchCheck,
+  Save,
+  Server,
   Share2,
   SlidersHorizontal,
+  TestTube2,
+  Workflow,
+  X,
 } from "lucide-react";
-import {
-  MobileWorkbenchTabSchema,
-  RolePerspectiveSchema,
-  isPresetSlug,
-  type MobileWorkbenchTab,
-} from "@/app/lib/stateflow/contracts";
+import { isPresetSlug } from "@/app/lib/stateflow/contracts";
 import { calculateComplexityMetrics } from "../engine/complexityEngine";
 import type { RolePerspective, WorkflowPresetId } from "../engine/types";
 import { WORKFLOW_PRESETS } from "../store/presets";
 import { composeGraph, useStateFlowStore } from "../store/useStateFlowStore";
 import { CustomStateModal } from "./CustomStateModal";
+import {
+  JsonBundleAndCrudModal,
+  StateFlowToastAndFallbackBanner,
+} from "./JsonBundleAndCrudModal";
 import { LeftOrchestratorSidebar } from "./LeftOrchestratorSidebar";
+import {
+  BusinessRequirementExplorerBar,
+  StateFlowProjectGridHub,
+} from "./ProjectGridHubAndRequirements";
 import { RightInspectorSidebar } from "./RightInspectorSidebar";
 import { StateCanvasSvg } from "./StateCanvasSvg";
 
-const ROLE_OPTIONS: {
-  id: RolePerspective;
-  label: string;
-  Icon: React.ComponentType<{ className?: string }>;
-}[] = [
-  { id: "client", label: "Client ROI", Icon: Briefcase },
-  { id: "qa", label: "QA Tests", Icon: SearchCheck },
-  { id: "dev", label: "Dev JSON AST", Icon: Code2 },
-  { id: "mcp", label: "MCP Tools", Icon: Plug },
-];
-
-const MOBILE_TABS: {
-  id: MobileWorkbenchTab;
-  label: string;
-  Icon: React.ComponentType<{ className?: string }>;
-}[] = [
-  { id: "build", label: "Build", Icon: SlidersHorizontal },
-  { id: "diagram", label: "Diagram", Icon: Network },
-  { id: "inspect", label: "Inspect", Icon: Code2 },
-];
-
-const PRESET_ORDER: WorkflowPresetId[] = ["ecommerce", "pms", "fintech"];
-
 export interface StateFlowWorkbenchProps {
-  /** Optional clean URL preset slug (/projects/stateflow-ai/[presetId]). */
-  initialPresetId?: WorkflowPresetId;
+  initialPresetId?: WorkflowPresetId | "custom";
+}
+
+function isValidRole(value: string | null): value is RolePerspective {
+  return (
+    value === "client" || value === "qa" || value === "dev" || value === "mcp"
+  );
+}
+
+function isValidMobileTab(
+  value: string | null,
+): value is "build" | "diagram" | "inspect" {
+  return value === "build" || value === "diagram" || value === "inspect";
 }
 
 export function StateFlowWorkbench({
@@ -64,91 +63,15 @@ export function StateFlowWorkbench({
 }: StateFlowWorkbenchProps) {
   const state = useStateFlowStore();
   const [isCustomModalOpen, setIsCustomModalOpen] = useState(false);
-  const [shareCopied, setShareCopied] = useState(false);
+  const [isBundleModalOpen, setIsBundleModalOpen] = useState(false);
+  const [bundleModalTab, setBundleModalTab] = useState<"io" | "crud">("io");
+  const [isEnginePopoverOpen, setIsEnginePopoverOpen] = useState(false);
+  const [viewSurface, setViewSurface] = useState<"hub" | "studio">(
+    initialPresetId ? "studio" : "hub",
+  );
+  const [isHydrated, setIsHydrated] = useState(false);
+  const [copiedUrl, setCopiedUrl] = useState(false);
   const hasHydratedUrlRef = useRef(false);
-
-  // Hydrate initial URL query/route state cleanly without Suspense bailout.
-  useEffect(() => {
-    if (hasHydratedUrlRef.current) return;
-    hasHydratedUrlRef.current = true;
-
-    const search =
-      typeof window !== "undefined"
-        ? new URLSearchParams(window.location.search)
-        : null;
-
-    const targetPreset =
-      initialPresetId ??
-      (() => {
-        const param = search?.get("preset");
-        return isPresetSlug(param) ? param : undefined;
-      })();
-
-    if (
-      targetPreset &&
-      targetPreset !== useStateFlowStore.getState().presetId
-    ) {
-      useStateFlowStore.getState().setPreset(targetPreset);
-    }
-
-    const roleParam = search?.get("role");
-    const parsedRole = RolePerspectiveSchema.safeParse(roleParam);
-    if (parsedRole.success) {
-      useStateFlowStore.getState().setRole(parsedRole.data);
-    }
-
-    const tabParam = search?.get("tab");
-    const parsedTab = MobileWorkbenchTabSchema.safeParse(tabParam);
-    if (parsedTab.success) {
-      useStateFlowStore.getState().setMobileTab(parsedTab.data);
-    }
-
-    const workflowParam = search?.get("workflow");
-    void useStateFlowStore
-      .getState()
-      .loadWorkflowsFromApi()
-      .then(() => {
-        if (workflowParam) {
-          void useStateFlowStore.getState().loadWorkflowById(workflowParam);
-        }
-      });
-  }, [initialPresetId]);
-
-  // Keep shareable URL synchronized with active workspace controls.
-  useEffect(() => {
-    if (!hasHydratedUrlRef.current || typeof window === "undefined") return;
-
-    const url = new URL(window.location.href);
-    const presetRoutePattern =
-      /^(.*\/projects\/stateflow-ai)\/(ecommerce|pms|fintech)\/?$/;
-    const routeMatch = url.pathname.match(presetRoutePattern);
-
-    if (routeMatch) {
-      url.pathname = `${routeMatch[1]}/${state.presetId}`;
-      url.searchParams.delete("preset");
-    } else {
-      url.searchParams.set("preset", state.presetId);
-    }
-
-    url.searchParams.set("role", state.activeRole);
-    url.searchParams.set("tab", state.activeMobileTab);
-    if (state.activeWorkflowId) {
-      url.searchParams.set("workflow", state.activeWorkflowId);
-    } else {
-      url.searchParams.delete("workflow");
-    }
-
-    const nextRelativeUrl = `${url.pathname}${url.search}${url.hash}`;
-    const currentRelativeUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
-    if (nextRelativeUrl !== currentRelativeUrl) {
-      window.history.replaceState(null, "", nextRelativeUrl);
-    }
-  }, [
-    state.presetId,
-    state.activeRole,
-    state.activeMobileTab,
-    state.activeWorkflowId,
-  ]);
 
   const preset = WORKFLOW_PRESETS[state.presetId];
   const { nodes, edges } = useMemo(
@@ -174,328 +97,705 @@ export function StateFlowWorkbench({
     [nodes, edges, preset.quotaLimit, preset.baseCost],
   );
 
-  const quotaPct = Math.min(
-    100,
-    Math.round((metrics.points / preset.quotaLimit) * 100),
-  );
+  // Hydrate Zustand from localStorage, apply initial route/URL query, and fetch saved snapshots
+  useEffect(() => {
+    if (hasHydratedUrlRef.current) return;
+    hasHydratedUrlRef.current = true;
 
-  const costDeltaLabel =
-    metrics.costDeltaFromBase === 0
-      ? "ฐานราคาเริ่มต้น"
-      : metrics.costDeltaFromBase > 0
-        ? `+${metrics.costDeltaFromBase.toLocaleString()} THB`
-        : `${metrics.costDeltaFromBase.toLocaleString()} THB`;
+    const bootstrap = async () => {
+      await useStateFlowStore.persist?.rehydrate?.();
+      const store = useStateFlowStore.getState();
+
+      if (typeof window !== "undefined") {
+        const params = new URLSearchParams(window.location.search);
+        const queryPreset = params.get("preset");
+        const queryRole = params.get("role");
+        const queryTab = params.get("tab");
+        const queryBridge = params.get("bridge") || params.get("ai");
+        const queryWorkflowId = params.get("workflow");
+
+        if (initialPresetId === "custom") {
+          store.startBlankCanvas();
+          setViewSurface("studio");
+        } else if (initialPresetId && isPresetSlug(initialPresetId)) {
+          store.setPreset(initialPresetId);
+          setViewSurface("studio");
+        } else if (isPresetSlug(queryPreset)) {
+          store.setPreset(queryPreset);
+          setViewSurface("studio");
+        } else if (queryWorkflowId) {
+          setViewSurface("studio");
+        }
+
+        if (isValidRole(queryRole)) {
+          store.setRole(queryRole);
+        }
+        if (isValidMobileTab(queryTab)) {
+          store.setMobileTab(queryTab);
+        }
+        if (queryBridge === "AUTO" || queryBridge === "LOCAL_ONLY") {
+          store.setAiMode(queryBridge);
+        }
+        if (queryWorkflowId) {
+          await store.loadWorkflowById(queryWorkflowId);
+        }
+      }
+
+      setIsHydrated(true);
+      await store.loadWorkflowsFromApi();
+    };
+
+    void bootstrap();
+  }, [initialPresetId]);
+
+  // Listen to browser Back/Forward navigation between Hub and Studio
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const handlePopState = () => {
+      const path = window.location.pathname;
+      const params = new URLSearchParams(window.location.search);
+      const hasPresetQuery = isPresetSlug(params.get("preset"));
+      if (
+        (path === "/projects/stateflow-ai" ||
+          path === "/projects/stateflow-ai/") &&
+        !hasPresetQuery &&
+        !params.get("workflow")
+      ) {
+        setViewSurface("hub");
+      } else {
+        setViewSurface("studio");
+      }
+    };
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, []);
+
+  // Keyboard Escape dismissal for modals, popovers, and slide-over drawers
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        if (isBundleModalOpen) {
+          setIsBundleModalOpen(false);
+          e.preventDefault();
+        } else if (isCustomModalOpen) {
+          setIsCustomModalOpen(false);
+          e.preventDefault();
+        } else if (isEnginePopoverOpen) {
+          setIsEnginePopoverOpen(false);
+          e.preventDefault();
+        } else if (state.panelVisibility.leftSidebar) {
+          state.toggleCanvasPanel("leftSidebar");
+          e.preventDefault();
+        } else if (state.panelVisibility.rightSidebar) {
+          state.toggleCanvasPanel("rightSidebar");
+          e.preventDefault();
+        }
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [
+    isBundleModalOpen,
+    isCustomModalOpen,
+    isEnginePopoverOpen,
+    state.panelVisibility.leftSidebar,
+    state.panelVisibility.rightSidebar,
+  ]);
+
+  // Synchronize current Studio state with URL query parameters cleanly
+  useEffect(() => {
+    if (!isHydrated || typeof window === "undefined") return;
+    if (viewSurface === "hub") return;
+
+    const url = new URL(window.location.href);
+    const onSubRoute =
+      window.location.pathname !== "/projects/stateflow-ai" &&
+      window.location.pathname !== "/projects/stateflow-ai/";
+    if (!onSubRoute) {
+      url.searchParams.set("preset", state.presetId);
+    }
+    url.searchParams.set("role", state.activeRole);
+    url.searchParams.set("tab", state.activeMobileTab);
+    url.searchParams.set("bridge", state.aiMode);
+    if (state.activeWorkflowId) {
+      url.searchParams.set("workflow", state.activeWorkflowId);
+    } else {
+      url.searchParams.delete("workflow");
+    }
+    window.history.replaceState({}, "", url.toString());
+  }, [
+    isHydrated,
+    viewSurface,
+    state.presetId,
+    state.activeRole,
+    state.activeMobileTab,
+    state.aiMode,
+    state.activeWorkflowId,
+  ]);
+
+  const enterStudioForPreset = (presetId: WorkflowPresetId) => {
+    state.setPreset(presetId);
+    setViewSurface("studio");
+    if (typeof window !== "undefined") {
+      window.history.pushState(
+        {},
+        "",
+        `/projects/stateflow-ai/${presetId}?role=${state.activeRole}&tab=${state.activeMobileTab}`,
+      );
+    }
+  };
+
+  const enterBlankCanvasStudio = () => {
+    state.startBlankCanvas("Custom Blank State Diagram");
+    setViewSurface("studio");
+    if (typeof window !== "undefined") {
+      window.history.pushState({}, "", `/projects/stateflow-ai/custom`);
+    }
+  };
+
+  const returnToHub = () => {
+    setViewSurface("hub");
+    if (typeof window !== "undefined") {
+      window.history.pushState({}, "", "/projects/stateflow-ai");
+    }
+  };
+
+  const handleLoadSavedWorkflow = async (workflowId: string) => {
+    const res = await state.loadWorkflowById(workflowId);
+    if (res.ok) {
+      setViewSurface("studio");
+      if (typeof window !== "undefined") {
+        window.history.pushState(
+          {},
+          "",
+          `/projects/stateflow-ai/${useStateFlowStore.getState().presetId}?workflow=${encodeURIComponent(workflowId)}`,
+        );
+      }
+    }
+  };
+
+  const handleRoleSelect = (role: RolePerspective) => {
+    state.setRole(role);
+    if (!state.panelVisibility.rightSidebar) {
+      state.toggleCanvasPanel("rightSidebar");
+    }
+    state.setMobileTab("inspect");
+  };
 
   const handleCopyShareUrl = async () => {
     if (typeof window === "undefined") return;
     try {
-      await navigator.clipboard?.writeText(window.location.href);
-      setShareCopied(true);
-      setTimeout(() => setShareCopied(false), 2000);
+      await navigator.clipboard.writeText(window.location.href);
+      setCopiedUrl(true);
+      setTimeout(() => setCopiedUrl(false), 1800);
     } catch {
-      setShareCopied(false);
+      state.setClipboardFallbackText(window.location.href);
     }
   };
 
+  const handleSaveSnapshot = async () => {
+    await state.saveWorkflowSnapshotToApi();
+  };
+
+  const quotaRatio = Math.min(
+    100,
+    Math.round((metrics.points / preset.quotaLimit) * 100),
+  );
+
+  const roles: Array<{
+    id: RolePerspective;
+    label: string;
+    icon: React.ReactNode;
+  }> = [
+    {
+      id: "client",
+      label: "Client ROI",
+      icon: <Briefcase className="w-3.5 h-3.5" />,
+    },
+    {
+      id: "qa",
+      label: "QA Tests",
+      icon: <TestTube2 className="w-3.5 h-3.5" />,
+    },
+    {
+      id: "dev",
+      label: "Dev JSON",
+      icon: <Code2 className="w-3.5 h-3.5" />,
+    },
+    {
+      id: "mcp",
+      label: "MCP Tools",
+      icon: <Plug className="w-3.5 h-3.5" />,
+    },
+  ];
+
+  const activeTitle = state.isBlankCanvasMode
+    ? state.customProjectTitle || "Custom Blank State Diagram"
+    : preset.name;
+
   return (
-    <div className="min-h-[calc(100vh-4rem)] lg:h-[calc(100vh-4rem)] w-full flex flex-col bg-slate-950 text-slate-200 overflow-x-hidden lg:overflow-hidden pb-16 lg:pb-0">
-      {/* Executive Dashboard Header */}
-      <header className="bg-slate-900 border-b border-slate-800 px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 shrink-0 z-20">
-        {/* Left: Brand & Workflow Preset Switcher */}
-        <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
-          <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-indigo-500 to-cyan-500 flex items-center justify-center font-bold text-white shadow-lg shadow-indigo-500/20 shrink-0">
-            <Cpu className="w-5 h-5" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-sm sm:text-base font-bold text-white tracking-wide">
-                StateFlow AI
-              </h1>
-              <span className="text-[10px] bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 px-2 py-0.5 rounded-full font-medium">
-                Living SSOT &amp; Cost Engine
-              </span>
-            </div>
-            <p className="text-[11px] text-slate-400">
-              Multi-Perspective N x N State Machine (Bridge Mode:{" "}
-              {state.aiMode === "AUTO"
-                ? "Gemini -> Local Fallback"
-                : "Local SSOT Only"}
-              )
-            </p>
-          </div>
-
-          {/* Preset Selector */}
-          <div className="flex items-center gap-1.5 bg-slate-800/80 border border-slate-700 rounded-lg px-2.5 py-1.5 ml-0 sm:ml-2 min-h-[40px] lg:min-h-0">
-            <Layers className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-            <label htmlFor="preset-select" className="sr-only">
-              Workflow Preset
-            </label>
-            <select
-              id="preset-select"
-              value={state.presetId}
-              onChange={(e) =>
-                state.setPreset(e.target.value as WorkflowPresetId)
-              }
-              className="bg-transparent text-xs font-medium text-slate-200 focus:outline-none cursor-pointer pr-1"
-            >
-              {PRESET_ORDER.map((id) => (
-                <option key={id} value={id} className="bg-slate-900 text-white">
-                  {WORKFLOW_PRESETS[id].name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* Mock/REST Saved Workflow Snapshot Controls */}
-          <div className="flex items-center gap-1.5 bg-slate-950/80 border border-slate-800 rounded-lg px-2 py-1">
-            <Database className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-            <label htmlFor="workflow-snapshot-select" className="sr-only">
-              Saved Workflow Snapshot
-            </label>
-            <select
-              id="workflow-snapshot-select"
-              data-testid="workflow-snapshot-select"
-              value={state.activeWorkflowId ?? ""}
-              onChange={(e) => {
-                const nextId = e.target.value;
-                if (nextId) {
-                  void state.loadWorkflowById(nextId);
-                }
-              }}
-              className="bg-transparent text-[11px] text-slate-300 focus:outline-none cursor-pointer max-w-[140px] sm:max-w-[190px]"
-            >
-              <option value="" className="bg-slate-900 text-slate-300">
-                Live Draft ({state.savedWorkflows.length} saved)
-              </option>
-              {state.savedWorkflows.map((wf) => (
-                <option
-                  key={wf.id}
-                  value={wf.id}
-                  className="bg-slate-900 text-white"
-                >
-                  {wf.title}
-                </option>
-              ))}
-            </select>
-
-            <button
-              type="button"
-              data-testid="save-workflow-btn"
-              disabled={state.isWorkflowSyncing}
-              onClick={() => void state.saveWorkflowSnapshotToApi()}
-              title="บันทึก Snapshot ผ่าน POST /api/stateflow/workflows"
-              className="text-[11px] bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 px-2 py-1 rounded flex items-center gap-1 cursor-pointer disabled:opacity-50"
-            >
-              <BookmarkPlus className="w-3 h-3" />
-              <span className="hidden sm:inline">
-                {state.isWorkflowSyncing ? "Saving..." : "Save API"}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              data-testid="copy-share-url-btn"
-              onClick={() => void handleCopyShareUrl()}
-              title="คัดลอก Shareable URL"
-              className="text-[11px] bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 px-2 py-1 rounded flex items-center gap-1 cursor-pointer"
-            >
-              {shareCopied ? (
-                <Check className="w-3 h-3 text-emerald-400" />
-              ) : (
-                <Share2 className="w-3 h-3" />
-              )}
-              <span className="hidden xl:inline">
-                {shareCopied ? "Copied" : "Share URL"}
-              </span>
-            </button>
-          </div>
-        </div>
-
-        {/* Center: 4-Role Perspective Switcher */}
-        <div className="flex items-center bg-slate-800 p-1 rounded-lg border border-slate-700 overflow-x-auto max-w-full">
-          {ROLE_OPTIONS.map(({ id, label, Icon }) => {
-            const isActive = state.activeRole === id;
-            return (
+    <div
+      data-hydrated={isHydrated ? "true" : "false"}
+      className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans"
+    >
+      {/* STEP 1: DEDICATED PROJECT GRID HUB (/projects/stateflow-ai) */}
+      {viewSurface === "hub" ? (
+        <StateFlowProjectGridHub
+          onSelectPreset={enterStudioForPreset}
+          onStartBlank={enterBlankCanvasStudio}
+          onOpenImportModal={() => {
+            setBundleModalTab("io");
+            setIsBundleModalOpen(true);
+          }}
+          onLoadSavedWorkflow={(id) => {
+            void handleLoadSavedWorkflow(id);
+          }}
+        />
+      ) : (
+        /* STEP 2: CLEAN STUDIO WORKSPACE (/projects/stateflow-ai/[presetId]) */
+        <>
+          {/* Slim Responsive Studio Command Bar */}
+          <header
+            data-testid="stateflow-studio-workspace"
+            className="bg-slate-900/95 border-b border-slate-800 px-3 py-2 flex flex-wrap items-center justify-between gap-2 z-20 shrink-0"
+          >
+            {/* Left: Hub Back Link + Active Project & Preset Select */}
+            <div className="flex items-center gap-2 min-w-0 shrink-0">
               <button
-                key={id}
                 type="button"
-                onClick={() => state.setRole(id)}
-                className={`min-h-[38px] lg:min-h-0 px-2.5 sm:px-3 py-1.5 rounded-md text-xs font-medium transition-all flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
-                  isActive
-                    ? "bg-indigo-600 text-white shadow-sm"
-                    : "text-slate-300 hover:text-white hover:bg-slate-700/60"
-                }`}
+                data-testid="back-to-hub-btn"
+                onClick={returnToHub}
+                className="px-2 py-1.5 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-700 text-slate-300 hover:text-white text-xs font-medium inline-flex items-center gap-1 cursor-pointer shrink-0"
               >
-                <Icon className="w-3.5 h-3.5 shrink-0" />
-                <span>{label}</span>
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Projects</span>
               </button>
-            );
-          })}
-        </div>
 
-        {/* Right: Real-Time Cost & Complexity Quota Engine */}
-        <div className="hidden lg:flex flex-wrap items-center gap-4">
-          <div className="flex flex-col">
-            <div className="flex justify-between items-center text-[11px] mb-1 gap-3">
-              <span className="text-slate-400">Complexity Quota</span>
-              <span
-                className={`font-mono font-bold ${
-                  metrics.overQuota ? "text-rose-400" : "text-cyan-400"
+              <div className="w-6 h-6 rounded-lg bg-gradient-to-br from-indigo-500 to-cyan-500 flex items-center justify-center shadow shrink-0">
+                <Workflow className="w-3.5 h-3.5 text-white" />
+              </div>
+
+              <div className="flex items-center gap-1.5 shrink-0">
+                <h1 className="text-xs sm:text-sm font-bold tracking-tight text-white truncate max-w-[180px] sm:max-w-[230px]">
+                  {activeTitle}
+                </h1>
+                <select
+                  id="preset-select"
+                  aria-label="Workflow Preset"
+                  value={state.presetId}
+                  onChange={(e) => {
+                    const next = e.target.value as WorkflowPresetId;
+                    enterStudioForPreset(next);
+                  }}
+                  className="hidden md:block bg-slate-950 border border-slate-700 text-slate-200 text-[11px] rounded-lg px-2 py-1 focus:outline-none focus:border-cyan-500 max-w-[140px]"
+                >
+                  <option value="ecommerce">E-Commerce</option>
+                  <option value="pms">HR Calibration</option>
+                  <option value="fintech">FinTech KYC</option>
+                </select>
+              </div>
+            </div>
+
+            {/* Center: Perspective Triggers (Opens Floating Right Drawer) */}
+            <div className="hidden lg:flex items-center gap-0.5 bg-slate-950/90 p-0.5 rounded-xl border border-slate-800 shrink-0">
+              {roles.map((r) => {
+                const active =
+                  state.activeRole === r.id &&
+                  state.panelVisibility.rightSidebar;
+                return (
+                  <button
+                    key={r.id}
+                    type="button"
+                    onClick={() => handleRoleSelect(r.id)}
+                    className={`px-2 py-1 rounded-lg text-[11px] font-medium flex items-center gap-1 transition-all cursor-pointer ${
+                      active
+                        ? "bg-indigo-600 text-white shadow"
+                        : state.activeRole === r.id
+                          ? "bg-slate-800/80 text-indigo-300"
+                          : "text-slate-400 hover:text-white hover:bg-slate-800/60"
+                    }`}
+                  >
+                    {r.icon}
+                    <span>{r.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Right: Drawers, Save/Bundle, Diagnostics Popover & Compact Cost Pill */}
+            <div className="flex items-center gap-1.5 relative shrink-0">
+              <button
+                type="button"
+                data-testid="toggle-left-drawer"
+                aria-label="Toggle Orchestrator Drawer"
+                aria-controls="panel-build"
+                aria-expanded={state.panelVisibility.leftSidebar}
+                onClick={() => state.toggleCanvasPanel("leftSidebar")}
+                className={`hidden lg:inline-flex px-2 py-1.5 rounded-lg border text-[11px] font-medium items-center gap-1 transition cursor-pointer ${
+                  state.panelVisibility.leftSidebar
+                    ? "bg-cyan-600/20 border-cyan-500/60 text-cyan-200"
+                    : "bg-slate-950 border-slate-700 text-slate-300 hover:text-white hover:border-slate-500"
                 }`}
               >
-                {metrics.points} / {preset.quotaLimit} Pts
-              </span>
-            </div>
-            <div className="w-36 sm:w-44 h-2 bg-slate-800 rounded-full overflow-hidden border border-slate-700">
-              <div
-                className={`h-full transition-all duration-300 ${
-                  metrics.overQuota
-                    ? "bg-rose-500"
-                    : "bg-gradient-to-r from-cyan-400 to-indigo-500"
-                }`}
-                style={{ width: `${quotaPct}%` }}
-              />
-            </div>
-          </div>
+                <PanelLeft className="w-3.5 h-3.5" />
+                <span>Orchestrator</span>
+              </button>
 
-          <div className="border-l border-slate-800 pl-4 flex flex-col">
-            <span className="text-[10px] text-slate-400 uppercase tracking-wider">
-              Estimated Project Cost
-            </span>
-            <div className="flex items-baseline gap-2">
-              <span className="text-base sm:text-lg font-bold font-mono text-emerald-400">
+              <button
+                type="button"
+                data-testid="toggle-right-drawer"
+                aria-label="Toggle Inspector Drawer"
+                aria-controls="panel-inspect"
+                aria-expanded={state.panelVisibility.rightSidebar}
+                onClick={() => state.toggleCanvasPanel("rightSidebar")}
+                className={`hidden lg:inline-flex px-2 py-1.5 rounded-lg border text-[11px] font-medium items-center gap-1 transition cursor-pointer ${
+                  state.panelVisibility.rightSidebar
+                    ? "bg-indigo-600/20 border-indigo-500/60 text-indigo-200"
+                    : "bg-slate-950 border-slate-700 text-slate-300 hover:text-white hover:border-slate-500"
+                }`}
+              >
+                <PanelRight className="w-3.5 h-3.5" />
+                <span>Inspector</span>
+              </button>
+
+              <button
+                type="button"
+                data-testid="save-workflow-btn"
+                disabled={state.isWorkflowSyncing}
+                onClick={handleSaveSnapshot}
+                className="px-2 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/40 text-emerald-300 text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+              >
+                <Save className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">
+                  {state.isWorkflowSyncing ? "Saving..." : "Save"}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                data-testid="open-bundle-modal-btn"
+                onClick={() => {
+                  setBundleModalTab("io");
+                  setIsBundleModalOpen(true);
+                }}
+                className="px-2 py-1.5 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-700 text-slate-200 text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer"
+              >
+                <FileJson className="w-3.5 h-3.5 text-cyan-400" />
+                <span className="hidden sm:inline">JSON</span>
+              </button>
+
+              <button
+                type="button"
+                data-testid="copy-share-url-btn"
+                onClick={handleCopyShareUrl}
+                title="Copy Shareable Link"
+                className="hidden xl:inline-flex px-2 py-1.5 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-700 text-slate-300 text-xs cursor-pointer"
+              >
+                {copiedUrl ? (
+                  <Check className="w-3.5 h-3.5 text-emerald-400" />
+                ) : (
+                  <Share2 className="w-3.5 h-3.5" />
+                )}
+              </button>
+
+              <button
+                type="button"
+                data-testid="engine-status-popover-btn"
+                aria-label="Engine Status & Diagnostics"
+                aria-haspopup="dialog"
+                aria-expanded={isEnginePopoverOpen}
+                onClick={() => setIsEnginePopoverOpen((v) => !v)}
+                title="Engineer Diagnostics & Guardrails Status"
+                className="hidden md:inline-flex px-2 py-1.5 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-700 text-slate-400 hover:text-white text-xs cursor-pointer"
+              >
+                <Server className="w-3.5 h-3.5" />
+              </button>
+
+              {/* Compact Cost & Quota Pill */}
+              <div className="hidden sm:flex items-center gap-2 px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-800">
+                <div className="text-[11px] font-mono">
+                  <span
+                    className={
+                      metrics.overQuota
+                        ? "text-rose-400 font-bold"
+                        : "text-emerald-400 font-bold"
+                    }
+                  >
+                    {metrics.points} / {preset.quotaLimit} Pts
+                  </span>
+                </div>
+                <span className="text-slate-700">|</span>
+                <div
+                  className={`text-xs font-bold font-mono ${
+                    metrics.overQuota ? "text-rose-400" : "text-white"
+                  }`}
+                >
+                  {metrics.cost.toLocaleString()} THB
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => state.resetWorkflow()}
+                title="Reset Canvas & Requirements"
+                className="hidden sm:inline-flex px-2 py-1.5 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-700 text-slate-300 hover:text-white text-xs items-center gap-1 cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Reset</span>
+              </button>
+
+              {/* Engine Diagnostics Popover */}
+              {isEnginePopoverOpen && (
+                <div
+                  role="dialog"
+                  aria-modal="false"
+                  aria-label="Engine Status and Runtime Diagnostics"
+                  data-testid="engine-status-popover"
+                  className="absolute right-0 top-11 w-80 p-3.5 rounded-xl bg-slate-900 border border-slate-700 shadow-2xl z-40 text-xs space-y-2.5"
+                >
+                  <div className="flex items-center justify-between font-semibold text-slate-100">
+                    <span className="inline-flex items-center gap-1.5">
+                      <Cpu className="w-3.5 h-3.5 text-cyan-400" />
+                      <span>Engineer Control &amp; Runtime</span>
+                    </span>
+                    <button
+                      type="button"
+                      aria-label="Close Engine Diagnostics Popover"
+                      data-testid="close-engine-popover-btn"
+                      onClick={() => setIsEnginePopoverOpen(false)}
+                      className="text-slate-400 hover:text-white cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <div className="bg-slate-950 border border-slate-800 rounded-lg p-2.5 space-y-1 text-[11px] font-mono text-slate-300">
+                    <div>
+                      Storage:{" "}
+                      {state.persistenceModeBadge === "postgresql"
+                        ? "PostgreSQL (Prisma)"
+                        : "In-Memory Fallback (DB Ready)"}
+                    </div>
+                    <div>
+                      AI Bridge: {state.aiMode} ({state.aiSourceBadge})
+                    </div>
+                    <div>Circuit: {state.aiCircuitState}</div>
+                    <div>
+                      Quota Utilization: {quotaRatio}% ({metrics.points}/
+                      {preset.quotaLimit})
+                    </div>
+                  </div>
+                  {state.savedWorkflows.length > 0 && (
+                    <div className="space-y-1">
+                      <label
+                        htmlFor="workflow-snapshot-select"
+                        className="text-[11px] text-slate-400 block"
+                      >
+                        Switch Saved Snapshot:
+                      </label>
+                      <select
+                        id="workflow-snapshot-select"
+                        data-testid="workflow-snapshot-select"
+                        value={state.activeWorkflowId ?? ""}
+                        onChange={(e) => {
+                          if (e.target.value) {
+                            void state.loadWorkflowById(e.target.value);
+                          }
+                        }}
+                        className="w-full bg-slate-950 border border-slate-700 text-slate-200 text-xs rounded-lg px-2 py-1.5"
+                      >
+                        <option value="">
+                          Live Draft ({state.savedWorkflows.length} saved)
+                        </option>
+                        {state.savedWorkflows.map((wf) => (
+                          <option key={wf.id} value={wf.id}>
+                            {wf.title} ({wf.nodes.length}S)
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </header>
+
+          {/* Compact Single-Strip Business Requirements Bar (Default = All Workflow) */}
+          {state.panelVisibility.requirementBar && (
+            <BusinessRequirementExplorerBar
+              onOpenManageModal={() => {
+                setBundleModalTab("crud");
+                setIsBundleModalOpen(true);
+              }}
+            />
+          )}
+
+          {/* Mobile Sticky Cost Bar (< 1024px) */}
+          <div
+            data-testid="mobile-sticky-cost-bar"
+            className="lg:hidden sticky top-0 z-20 bg-slate-950/95 backdrop-blur border-b border-slate-800 px-3 py-2 flex items-center justify-between gap-2"
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <span
+                className={`text-[11px] font-mono font-bold px-2 py-0.5 rounded-md border ${
+                  metrics.overQuota
+                    ? "bg-rose-950/60 border-rose-500/40 text-rose-300"
+                    : "bg-emerald-950/50 border-emerald-500/30 text-emerald-300"
+                }`}
+              >
+                {metrics.points}/{preset.quotaLimit} Pts
+              </span>
+              <span
+                className={`text-sm font-extrabold font-mono ${
+                  metrics.overQuota ? "text-rose-400" : "text-white"
+                }`}
+              >
                 {metrics.cost.toLocaleString()} THB
               </span>
-              <span
-                className={`text-[11px] px-1.5 py-0.5 rounded font-medium ${
-                  metrics.costDeltaFromBase === 0
-                    ? "bg-slate-800 text-slate-300"
-                    : metrics.costDeltaFromBase > 0
-                      ? "bg-amber-500/20 text-amber-300"
-                      : "bg-emerald-500/20 text-emerald-300"
-                }`}
-              >
-                {costDeltaLabel}
-              </span>
             </div>
+            <button
+              type="button"
+              data-testid="mobile-reset-btn"
+              onClick={() => state.resetWorkflow()}
+              className="px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-[11px] text-slate-200 inline-flex items-center gap-1 cursor-pointer"
+            >
+              <RotateCcw className="w-3 h-3" />
+              <span>Reset</span>
+            </button>
           </div>
 
-          <button
-            type="button"
-            onClick={() => state.resetWorkflow()}
-            title="รีเซ็ต Workflow เป็นค่าเริ่มต้นของ Preset ปัจจุบัน"
-            className="text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 px-3 py-1.5 rounded-lg border border-slate-700 transition flex items-center gap-1.5 cursor-pointer"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-            <span>Reset</span>
-          </button>
-        </div>
-      </header>
+          {/* Main Studio Stage: Primary Canvas (>= 70% Viewport) + Floating Slide-Over Drawers */}
+          <div className="flex-1 relative flex flex-col lg:block overflow-hidden pb-16 lg:pb-0">
+            {/* Interactive Canvas Layer */}
+            <div
+              data-testid="panel-diagram"
+              className={
+                state.activeMobileTab === "diagram"
+                  ? "flex-1 flex flex-col lg:contents"
+                  : "hidden lg:contents flex-1"
+              }
+            >
+              <StateCanvasSvg />
+            </div>
 
-      {/* Mobile Sticky Live Cost & Quota Pill (< lg) */}
-      <div
-        data-testid="mobile-sticky-cost-bar"
-        className="lg:hidden sticky top-0 z-20 bg-slate-900/95 backdrop-blur border-b border-slate-800 px-3 py-2 flex items-center justify-between gap-2 shrink-0"
-      >
-        <div className="flex items-center gap-2 min-w-0">
-          <span
-            className={`text-[11px] font-mono font-bold px-2 py-0.5 rounded border ${
-              metrics.overQuota
-                ? "bg-rose-500/15 text-rose-300 border-rose-500/30"
-                : "bg-cyan-500/15 text-cyan-300 border-cyan-500/30"
-            }`}
-          >
-            Quota {metrics.points}/{preset.quotaLimit}p
-          </span>
-          <span className="text-xs font-mono font-bold text-emerald-400 truncate">
-            THB {metrics.cost.toLocaleString()}
-          </span>
-        </div>
-
-        <button
-          type="button"
-          data-testid="mobile-reset-btn"
-          onClick={() => state.resetWorkflow()}
-          className="min-h-[36px] px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-[11px] flex items-center gap-1 shrink-0 cursor-pointer"
-        >
-          <RotateCcw className="w-3 h-3" />
-          <span>Reset</span>
-        </button>
-      </div>
-
-      {/* Main 3-Column Workspace on Desktop, Single Focused Panel on Mobile */}
-      <div className="flex-1 flex flex-col lg:flex-row overflow-y-auto lg:overflow-hidden min-h-0">
-        <div
-          data-testid="panel-build"
-          className={
-            state.activeMobileTab === "build"
-              ? "flex flex-col flex-1 min-h-0 lg:contents"
-              : "hidden lg:contents"
-          }
-        >
-          <LeftOrchestratorSidebar
-            onOpenCustomModal={() => setIsCustomModalOpen(true)}
-          />
-        </div>
-
-        <div
-          data-testid="panel-diagram"
-          className={
-            state.activeMobileTab === "diagram"
-              ? "flex flex-col flex-1 min-h-[380px] lg:contents"
-              : "hidden lg:contents"
-          }
-        >
-          <StateCanvasSvg />
-        </div>
-
-        <div
-          data-testid="panel-inspect"
-          className={
-            state.activeMobileTab === "inspect"
-              ? "flex flex-col flex-1 min-h-0 lg:contents"
-              : "hidden lg:contents"
-          }
-        >
-          <RightInspectorSidebar />
-        </div>
-      </div>
-
-      {/* Mobile Fixed Thumb-Zone Bottom Tab Bar (< lg) */}
-      <nav
-        aria-label="Mobile Workbench Navigation"
-        data-testid="mobile-workbench-tabs"
-        role="tablist"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-50 bg-slate-900/95 backdrop-blur border-t border-slate-800 px-2 py-1.5 flex items-center gap-1.5 shadow-[0_-8px_24px_rgba(0,0,0,0.45)]"
-      >
-        {MOBILE_TABS.map(({ id, label, Icon }) => {
-          const isActive = state.activeMobileTab === id;
-          return (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              aria-selected={isActive}
-              data-testid={`mobile-tab-${id}`}
-              onClick={() => state.setMobileTab(id)}
-              className={`min-h-[44px] flex-1 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
-                isActive
-                  ? "bg-indigo-600 text-white shadow-sm"
-                  : "bg-slate-800/60 text-slate-300 hover:bg-slate-800"
+            {/* Left Floating Drawer: Orchestrator Control Plane */}
+            <aside
+              id="panel-build"
+              data-testid="panel-build"
+              role="region"
+              aria-label="Orchestrator Control Plane Drawer"
+              className={`${
+                state.activeMobileTab === "build"
+                  ? "block flex-1 overflow-y-auto p-2"
+                  : "hidden"
+              } ${
+                state.panelVisibility.leftSidebar
+                  ? "lg:block lg:p-0 lg:absolute lg:top-3 lg:bottom-3 lg:left-3 lg:w-80 lg:z-20"
+                  : "lg:hidden"
               }`}
             >
-              <Icon className="w-4 h-4 shrink-0" />
-              <span>{label}</span>
-            </button>
-          );
-        })}
-      </nav>
+              <LeftOrchestratorSidebar
+                onOpenCustomModal={() => setIsCustomModalOpen(true)}
+                onClose={() => state.toggleCanvasPanel("leftSidebar")}
+              />
+            </aside>
 
-      {/* Add Custom State Modal */}
+            {/* Right Floating Drawer: Engineer & Client Inspector */}
+            <aside
+              id="panel-inspect"
+              data-testid="panel-inspect"
+              role="region"
+              aria-label="Inspector Drawer"
+              className={`${
+                state.activeMobileTab === "inspect"
+                  ? "block flex-1 overflow-y-auto p-2"
+                  : "hidden"
+              } ${
+                state.panelVisibility.rightSidebar
+                  ? "lg:block lg:p-0 lg:absolute lg:top-3 lg:bottom-3 lg:right-3 lg:w-[25rem] lg:z-20"
+                  : "lg:hidden"
+              }`}
+            >
+              <RightInspectorSidebar
+                onClose={() => state.toggleCanvasPanel("rightSidebar")}
+              />
+            </aside>
+          </div>
+
+          {/* Mobile Bottom Tab Bar (Thumb-zone Navigation above z-40 floating terminal toggle) */}
+          <nav
+            data-testid="mobile-workbench-tabs"
+            role="tablist"
+            aria-label="Mobile Workbench Navigation"
+            className="lg:hidden fixed bottom-0 left-0 right-0 z-50 bg-slate-900/95 backdrop-blur border-t border-slate-800 grid grid-cols-3 px-2 py-1.5 gap-1.5"
+          >
+            {(
+              [
+                {
+                  id: "build",
+                  label: "Orchestrate",
+                  icon: <Bot className="w-4 h-4" />,
+                },
+                {
+                  id: "diagram",
+                  label: "Diagram",
+                  icon: <GitBranch className="w-4 h-4" />,
+                },
+                {
+                  id: "inspect",
+                  label: "Inspect",
+                  icon: <SlidersHorizontal className="w-4 h-4" />,
+                },
+              ] as const
+            ).map(({ id, label, icon }) => {
+              const selected = state.activeMobileTab === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  data-testid={`mobile-tab-${id}`}
+                  aria-selected={selected}
+                  onClick={() => state.setMobileTab(id)}
+                  className={`min-h-[44px] rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                    selected
+                      ? "bg-indigo-600 text-white shadow-lg shadow-indigo-600/30"
+                      : "bg-slate-950 text-slate-400 border border-slate-800 hover:text-white"
+                  }`}
+                >
+                  {icon}
+                  <span>{label}</span>
+                </button>
+              );
+            })}
+          </nav>
+        </>
+      )}
+
+      {/* Custom State Insertion Modal */}
       <CustomStateModal
         open={isCustomModalOpen}
         onClose={() => setIsCustomModalOpen(false)}
       />
+
+      {/* Portable JSON Export/Import & Full Interactive CRUD Modal */}
+      <JsonBundleAndCrudModal
+        open={isBundleModalOpen}
+        initialTab={bundleModalTab}
+        onClose={() => {
+          setIsBundleModalOpen(false);
+          // If the user started a Blank Canvas or imported JSON while on Hub, switch into Studio immediately
+          if (
+            viewSurface === "hub" &&
+            useStateFlowStore.getState().isCustomAstOverride
+          ) {
+            setViewSurface("studio");
+          }
+        }}
+      />
+
+      {/* Resilient Toast & Manual Clipboard Fallback Banner */}
+      <StateFlowToastAndFallbackBanner />
     </div>
   );
 }

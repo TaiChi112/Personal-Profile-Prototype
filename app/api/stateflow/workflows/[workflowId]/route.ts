@@ -1,8 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import {
-  STATEFLOW_NO_STORE_HEADERS,
   UpdateWorkflowSchema,
   buildStateFlowProblem,
+  buildStateFlowResponseHeaders,
   validateGraphReferences,
 } from "@/app/lib/stateflow/contracts";
 import { getStateFlowWorkflowRepository } from "@/app/lib/stateflow/workflowRepository";
@@ -38,7 +38,9 @@ export async function GET(
     },
     {
       status: 200,
-      headers: STATEFLOW_NO_STORE_HEADERS,
+      headers: buildStateFlowResponseHeaders(
+        repo.getStorageMode?.() ?? "memory_fallback",
+      ),
     },
   );
 }
@@ -107,7 +109,9 @@ export async function PATCH(
     },
     {
       status: 200,
-      headers: STATEFLOW_NO_STORE_HEADERS,
+      headers: buildStateFlowResponseHeaders(
+        repo.getStorageMode?.() ?? "memory_fallback",
+      ),
     },
   );
 }
@@ -137,7 +141,9 @@ export async function DELETE(
     },
     {
       status: 200,
-      headers: STATEFLOW_NO_STORE_HEADERS,
+      headers: buildStateFlowResponseHeaders(
+        repo.getStorageMode?.() ?? "memory_fallback",
+      ),
     },
   );
 }

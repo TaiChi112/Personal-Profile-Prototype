@@ -10,6 +10,7 @@ import {
   Sparkles,
   Square,
   Undo2,
+  X,
   Zap,
 } from "lucide-react";
 import { WORKFLOW_PRESETS } from "../store/presets";
@@ -17,10 +18,12 @@ import { useStateFlowStore } from "../store/useStateFlowStore";
 
 interface LeftOrchestratorSidebarProps {
   onOpenCustomModal: () => void;
+  onClose?: () => void;
 }
 
 export function LeftOrchestratorSidebar({
   onOpenCustomModal,
+  onClose,
 }: LeftOrchestratorSidebarProps) {
   const state = useStateFlowStore();
   const preset = WORKFLOW_PRESETS[state.presetId];
@@ -35,29 +38,47 @@ export function LeftOrchestratorSidebar({
   };
 
   return (
-    <aside className="w-full lg:w-80 bg-slate-900/95 border-b lg:border-b-0 lg:border-r border-slate-800 flex flex-col z-10 overflow-y-auto shrink-0">
-      {/* Section 0: AI Intention Orchestrator */}
+    <aside
+      aria-label="Orchestrator Control Plane"
+      className="w-full h-full bg-slate-900/95 backdrop-blur-md border border-slate-800 rounded-2xl lg:rounded-2xl shadow-2xl flex flex-col overflow-y-auto shrink-0"
+    >
+      {/* Section 0: Orchestrator Control Plane */}
       <div className="p-4 border-b border-slate-800 bg-gradient-to-b from-indigo-950/40 to-slate-900">
-        <div className="flex items-center justify-between mb-1">
+        <div className="flex items-center justify-between mb-1.5 gap-2">
           <h2 className="text-xs font-bold uppercase tracking-wider text-cyan-400 flex items-center gap-1.5">
             <Sparkles className="w-3.5 h-3.5" />
-            <span>AI Intention Orchestrator</span>
+            <span>Orchestrator Control Plane</span>
           </h2>
-          <span
-            data-testid="stateflow-ai-source-badge"
-            className={`text-[10px] px-1.5 py-0.5 rounded font-mono border ${
-              state.aiSourceBadge === "LIVE_GEMINI"
-                ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/30"
-                : state.aiSourceBadge === "LOCAL_FALLBACK"
-                  ? "bg-amber-500/20 text-amber-300 border-amber-500/30"
-                  : "bg-cyan-500/20 text-cyan-300 border-cyan-500/30"
-            }`}
-          >
-            {state.aiSourceBadge}
-          </span>
+          <div className="flex items-center gap-1.5">
+            <span
+              data-testid="stateflow-ai-source-badge"
+              className={`text-[10px] px-1.5 py-0.5 rounded font-mono border ${
+                state.aiSourceBadge === "LIVE_GEMINI"
+                  ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/30"
+                  : state.aiSourceBadge === "LOCAL_FALLBACK"
+                    ? "bg-amber-500/20 text-amber-300 border-amber-500/30"
+                    : "bg-cyan-500/20 text-cyan-300 border-cyan-500/30"
+              }`}
+            >
+              {state.aiSourceBadge}
+            </span>
+            {onClose && (
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close Orchestrator Drawer"
+                data-testid="close-left-drawer-btn"
+                className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
         </div>
         <div className="flex items-center justify-between gap-2 mb-2">
-          <span className="text-[10px] text-slate-400">AI Bridge Mode</span>
+          <span className="text-[10px] text-slate-400">
+            Execution Mode (Engineer-Gated)
+          </span>
           <div className="inline-flex rounded-lg bg-slate-950 p-0.5 border border-slate-800">
             <button
               type="button"
@@ -84,11 +105,13 @@ export function LeftOrchestratorSidebar({
           </div>
         </div>
         <p className="text-[11px] text-slate-400 mb-2">
-          พิมพ์สั่งด้วยภาษามนุษย์เพื่อให้ AI Agent แปลงเป็น JSON State และคำนวณราคาอัตโนมัติ
+          กำหนด Requirement &amp; Guardrails เพื่อให้ AI Agent แปลงเป็น State Schema
+          ภายใต้กรอบสถาปัตยกรรม
         </p>
 
         <textarea
           rows={2}
+          aria-label="Requirement Prompt for AI Agent"
           value={promptInput}
           onChange={(e) => setPromptInput(e.target.value)}
           placeholder="เช่น: แทรกขั้นตอนตรวจเครดิตบูโรหลังสร้างออเดอร์ ถ้าไม่ผ่านให้เด้งกลับไปเริ่มต้นใหม่..."
@@ -127,8 +150,8 @@ export function LeftOrchestratorSidebar({
             <Bot className="w-4 h-4" />
             <span>
               {state.isAiExecuting
-                ? "กำลังประมวลผล AI Bridge..."
-                : "สั่ง AI Agent อัปเดต State SSOT"}
+                ? "กำลังรัน Controlled AI Bridge..."
+                : "Apply Spec to AI Agent Guardrails"}
             </span>
           </button>
           {state.undoSnapshot && (
@@ -187,6 +210,7 @@ export function LeftOrchestratorSidebar({
                   </div>
                   <input
                     type="checkbox"
+                    aria-label={`เปิดใช้งานส่วนเสริม ${addon.title}`}
                     checked={isActive}
                     readOnly
                     className="mt-1 accent-indigo-500 pointer-events-none"
@@ -211,18 +235,18 @@ export function LeftOrchestratorSidebar({
         </button>
       </div>
 
-      {/* Section 2: AI Agent Auto-MBT Simulation */}
+      {/* Section 2: Controlled MBT Simulation */}
       <div className="p-4 border-b border-slate-800">
         <div className="flex items-center justify-between mb-1">
           <h2 className="text-xs font-bold uppercase tracking-wider text-purple-400">
-            2. AI Agent วิ่งจำลอง Test Case
+            2. Run Model-Based Simulation
           </h2>
           <span className="text-[10px] bg-purple-500/20 text-purple-300 px-1.5 py-0.5 rounded">
-            Auto-MBT
+            MBT Runner
           </span>
         </div>
         <p className="text-xs text-slate-400 mb-3">
-          ไม่ต้องเทสต์แบบ Manual ให้ AI วิ่งสำรวจเส้นทางในกราฟ
+          จำลองเส้นทาง N x N ตาม State Constraints ที่ Engineer กำหนด
         </p>
 
         <div className="grid grid-cols-2 gap-2">

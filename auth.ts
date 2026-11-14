@@ -7,12 +7,12 @@
  * - `export { handlers, auth, signIn, signOut }` from `NextAuth(config)`
  * - Callback parameters are inferred — no manual type annotations needed
  */
-import NextAuth from 'next-auth';
-import type { NextAuthConfig } from 'next-auth';
-import GoogleProvider from 'next-auth/providers/google';
-import GithubProvider from 'next-auth/providers/github';
-import CredentialsProvider from 'next-auth/providers/credentials';
-import { prisma } from '@/lib/prisma';
+import NextAuth from "next-auth";
+import type { NextAuthConfig } from "next-auth";
+import GoogleProvider from "next-auth/providers/google";
+import GithubProvider from "next-auth/providers/github";
+import CredentialsProvider from "next-auth/providers/credentials";
+import { prisma } from "@/lib/prisma";
 
 const OWNER_EMAIL = process.env.OWNER_EMAIL;
 /**
@@ -24,23 +24,38 @@ function getFallbackAuthClaims(
   provider?: string,
 ): { userId: string; role: string; authProvider: string } {
   if (email === OWNER_EMAIL) {
-    return { userId: email, role: 'admin', authProvider: provider ?? 'google' };
+    return { userId: email, role: "admin", authProvider: provider ?? "google" };
   }
-  return { userId: email, role: 'viewer', authProvider: provider ?? 'credentials' };
+  return {
+    userId: email,
+    role: "viewer",
+    authProvider: provider ?? "credentials",
+  };
+}
+
+interface SafeAuthUser {
+  id: string;
+  email: string | null;
+  name: string | null;
+  role?: string | null;
 }
 
 /**
  * Safe DB lookup — never throws. Returns null on any error so the
  * jwt callback can fall back to the in-memory claims above.
  */
-async function safeFindUserByEmail(email: string) {
+async function safeFindUserByEmail(
+  email: string,
+): Promise<SafeAuthUser | null> {
   try {
-    return await prisma.user.findUnique({
+    const user = await prisma.user.findUnique({
       where: { email },
-      select: { id: true, email: true, name: true,   },
+      select: { id: true, email: true, name: true },
     });
+    if (!user) return null;
+    return user as SafeAuthUser;
   } catch (error) {
-    console.warn('[auth] DB lookup failed, using fallback claims:', error);
+    console.warn("[auth] DB lookup failed, using fallback claims:", error);
     return null;
   }
 }
@@ -53,8 +68,6 @@ async function safeUpsertUser(
   email: string,
   name: string | null | undefined,
   image: string | null | undefined,
-  
-  
 ): Promise<void> {
   try {
     await prisma.user.upsert({
@@ -63,9 +76,16 @@ async function safeUpsertUser(
       create: { email, name, image },
     });
   } catch (error) {
-    console.warn('[auth] DB sync skipped — database unavailable:', error);
+    console.warn("[auth] DB sync skipped — database unavailable:", error);
   }
 }
+
+const AUTH_SECRET_FALLBACK =
+  process.env.AUTH_SECRET ??
+  process.env.NEXTAUTH_SECRET ??
+  (process.env.NODE_ENV !== "production"
+    ? "local-dev-ephemeral-auth-secret-do-not-use-in-prod"
+    : undefined);
 
 /**
  * Auth.js v5 configuration object.
@@ -73,42 +93,53 @@ async function safeUpsertUser(
  * the type to `NextAuthConfig`, which would lose inference on callbacks.
  */
 export const authConfig = {
+  secret: AUTH_SECRET_FALLBACK,
   providers: [
     GithubProvider({
-      clientId: process.env.GITHUB_ID ?? '',
-      clientSecret: process.env.GITHUB_SECRET ?? '',
+      clientId: process.env.GITHUB_ID ?? "",
+      clientSecret: process.env.GITHUB_SECRET ?? "",
     }),
     GoogleProvider({
-      clientId: process.env.AUTH_GOOGLE_ID ?? '',
-      clientSecret: process.env.AUTH_GOOGLE_SECRET ?? '',
+      clientId: process.env.AUTH_GOOGLE_ID ?? "",
+      clientSecret: process.env.AUTH_GOOGLE_SECRET ?? "",
     }),
     CredentialsProvider({
-      name: 'Admin Test Login',
+      name: "Admin Test Login",
       credentials: {
-        email: { label: 'Email', type: 'email' },
-        password: { label: 'Password', type: 'password' },
+        email: { label: "Email", type: "email" },
+        password: { label: "Password", type: "password" },
       },
       async authorize(credentials) {
-        const adminEmail = process.env.ADMIN_TEST_EMAIL ?? 'admin@example.com';
-        const adminPassword = process.env.ADMIN_TEST_PASSWORD ?? 'admin123';
-        const viewerPassword = process.env.VIEWER_TEST_PASSWORD ?? 'viewer123';
+        const adminEmail = process.env.ADMIN_TEST_EMAIL ?? "admin@example.com";
+        const adminPassword = process.env.ADMIN_TEST_PASSWORD ?? "admin123";
+        const viewerPassword = process.env.VIEWER_TEST_PASSWORD ?? "viewer123";
 
-        if (!credentials?.email || !credentials?.password) { return null; }
+        if (!credentials?.email || !credentials?.password) {
+          return null;
+        }
 
         // credentials.email / .password are `string | undefined` in v5
         const inputEmail = credentials.email as string;
         const inputPassword = credentials.password as string;
 
-        const isAdminLogin = inputEmail === adminEmail && inputPassword === adminPassword;
-        const isViewerLogin = inputEmail !== adminEmail && inputPassword === viewerPassword;
+        const isAdminLogin =
+          inputEmail === adminEmail && inputPassword === adminPassword;
+        const isViewerLogin =
+          inputEmail !== adminEmail && inputPassword === viewerPassword;
 
-        if (!isAdminLogin && !isViewerLogin) { return null; }
+        if (!isAdminLogin && !isViewerLogin) {
+          return null;
+        }
 
         const dbUser = await safeFindUserByEmail(inputEmail);
 
         if (dbUser) {
-          if (isAdminLogin && dbUser.role !== 'admin') { return null; }
-          if (isViewerLogin && dbUser.role !== 'viewer') { return null; }
+          if (isAdminLogin && dbUser.role && dbUser.role !== "admin") {
+            return null;
+          }
+          if (isViewerLogin && dbUser.role && dbUser.role !== "viewer") {
+            return null;
+          }
           return { id: dbUser.id, email: dbUser.email, name: dbUser.name };
         }
 
@@ -118,7 +149,7 @@ export const authConfig = {
     }),
   ],
 
-  session: { strategy: 'jwt' },
+  session: { strategy: "jwt" },
 
   callbacks: {
     /**
@@ -126,7 +157,9 @@ export const authConfig = {
      * Returning `false` blocks the sign-in.
      */
     async signIn({ user, account }) {
-      if (!user.email || !account?.provider) { return false; }
+      if (!user.email || !account?.provider) {
+        return false;
+      }
       const providerAccountId = account.providerAccountId ?? user.email;
       await safeUpsertUser(user.email, user.name, user.image);
       return true;
@@ -139,7 +172,8 @@ export const authConfig = {
      */
     async jwt({ token, user, account }) {
       if (user?.email) {
-        const providerHint = account?.provider ?? (token.authProvider as string | undefined);
+        const providerHint =
+          account?.provider ?? (token.authProvider as string | undefined);
         const fallback = getFallbackAuthClaims(user.email, providerHint);
 
         // Start with fallback claims (synchronous, always available)
@@ -151,8 +185,9 @@ export const authConfig = {
         const dbUser = await safeFindUserByEmail(user.email);
         if (dbUser) {
           token.userId = dbUser.id;
-          token.role = dbUser.role;
-           
+          if (dbUser.role) {
+            token.role = dbUser.role;
+          }
         }
       }
       return token;
@@ -167,8 +202,8 @@ export const authConfig = {
       if (session.user && token.userId) {
         // token.userId / .role / .authProvider are typed via @auth/core/jwt augmentation
         session.user.id = token.userId;
-        session.user.role = token.role ?? 'viewer';
-        session.user.authProvider = token.authProvider ?? 'unknown';
+        session.user.role = token.role ?? "viewer";
+        session.user.authProvider = token.authProvider ?? "unknown";
       }
       return session;
     },
