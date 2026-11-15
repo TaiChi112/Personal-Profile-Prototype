@@ -13,16 +13,10 @@ import {
 } from "lucide-react";
 import { filterGraphByRequirement } from "../engine/bundleEngine";
 import { calculateComplexityMetrics } from "../engine/complexityEngine";
-import type { EdgeType, StateNode } from "../engine/types";
+import { computeSowDiff } from "../engine/sowDiffEngine";
 import { WORKFLOW_PRESETS } from "../store/presets";
 import { composeGraph, useStateFlowStore } from "../store/useStateFlowStore";
-
-const EDGE_COLORS: Record<EdgeType, { stroke: string; marker: string }> = {
-  forward: { stroke: "#34d399", marker: "url(#arrow-forward)" },
-  loop: { stroke: "#fbbf24", marker: "url(#arrow-loop)" },
-  fallback: { stroke: "#f43f5e", marker: "url(#arrow-fallback)" },
-  leapfrog: { stroke: "#c084fc", marker: "url(#arrow-leapfrog)" },
-};
+import { StateDiagramRenderer } from "./StateDiagramRenderer";
 
 export function StateCanvasSvg() {
   const state = useStateFlowStore();
@@ -49,6 +43,13 @@ export function StateCanvasSvg() {
       ),
     [nodes, edges, preset.quotaLimit, preset.baseCost],
   );
+
+  const sowDiff = useMemo(() => {
+    if (!state.activeSowBaseline) return null;
+    return computeSowDiff(state.activeSowBaseline, nodes, edges, metrics);
+  }, [state.activeSowBaseline, nodes, edges, metrics]);
+
+  const showDiffOverlay = Boolean(state.isDiffHighlightEnabled && sowDiff);
 
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [draggingNodeId, setDraggingNodeId] = useState<string | null>(null);
@@ -94,11 +95,6 @@ export function StateCanvasSvg() {
     };
   }, [draggingNodeId, state.moveNode]);
 
-  const viewWidth = Math.round(1000 / zoomScale);
-  const viewHeight = Math.round(620 / zoomScale);
-  const viewX = Math.round((1000 - viewWidth) / 2);
-  const viewY = Math.round((620 - viewHeight) / 2);
-
   const filteredGraph = useMemo(
     () =>
       filterGraphByRequirement(
@@ -115,19 +111,6 @@ export function StateCanvasSvg() {
       state.selectedRequirementId,
       state.requirementFilterMode,
     ],
-  );
-
-  const nodeMap = useMemo(() => {
-    const map: Record<string, StateNode> = {};
-    for (const n of filteredGraph.visibleNodes) {
-      map[n.id] = n;
-    }
-    return map;
-  }, [filteredGraph.visibleNodes]);
-
-  const highlightedSet = useMemo(
-    () => new Set(state.highlightedEdgeIds),
-    [state.highlightedEdgeIds],
   );
 
   const isMiningMode = state.simMode === "mining";
@@ -156,6 +139,39 @@ export function StateCanvasSvg() {
           <span className="text-xs font-medium text-indigo-200 truncate">
             {getSimBannerText()}
           </span>
+        </div>
+      )}
+
+      {/* Floating Scope Drift Alert Banner */}
+      {state.activeSowBaseline && sowDiff && sowDiff.hasDrift && (
+        <div
+          data-testid="scope-drift-alert-pill"
+          className={`absolute ${state.simMode ? "top-24" : "top-16"} left-1/2 -translate-x-1/2 z-30 bg-amber-950/90 border border-amber-500/60 shadow-xl px-4 py-2 rounded-full flex items-center gap-3 backdrop-blur max-w-[90%]`}
+        >
+          <span className="w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping shrink-0" />
+          <span
+            data-testid="scope-drift-pill"
+            className="text-xs font-semibold text-amber-200 truncate"
+          >
+            Scope Drift: {sowDiff.deltaNodes >= 0 ? "+" : ""}
+            {sowDiff.deltaNodes} States, {sowDiff.deltaEdges >= 0 ? "+" : ""}
+            {sowDiff.deltaEdges} Edges ({sowDiff.deltaCostThb >= 0 ? "+" : ""}
+            {sowDiff.deltaCostThb.toLocaleString()} THB)
+          </span>
+          <button
+            type="button"
+            data-testid="inspect-delta-btn"
+            onClick={() => {
+              state.setRole("client");
+              if (!state.panelVisibility.rightSidebar) {
+                state.toggleCanvasPanel("rightSidebar");
+              }
+              state.setMobileTab("inspect");
+            }}
+            className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-500 text-slate-950 hover:bg-amber-400 transition cursor-pointer shrink-0"
+          >
+            Inspect Delta
+          </button>
         </div>
       )}
 
@@ -220,6 +236,30 @@ export function StateCanvasSvg() {
             </button>
           )}
         </div>
+
+        {state.activeSowBaseline && (
+          <button
+            type="button"
+            data-testid="toggle-diff-overlay-btn"
+            onClick={() => state.toggleDiffHighlight()}
+            title="Toggle visual baseline diff overlays (+NEW, MOD, REMOVED)"
+            className={`px-2.5 py-1.5 rounded-xl border text-[11px] font-medium flex items-center gap-1.5 backdrop-blur cursor-pointer transition ${
+              state.isDiffHighlightEnabled
+                ? "bg-emerald-950/90 border-emerald-500/50 text-emerald-200"
+                : "bg-slate-900/85 border-slate-800 text-slate-400"
+            }`}
+          >
+            <span
+              data-testid="toggle-diff-overlay"
+              className={`w-2 h-2 rounded-full ${
+                state.isDiffHighlightEnabled ? "bg-emerald-400" : "bg-slate-500"
+              }`}
+            />
+            <span>
+              Diff Overlay: {state.isDiffHighlightEnabled ? "ON" : "OFF"}
+            </span>
+          </button>
+        )}
 
         <div className="hidden lg:flex items-center gap-1 bg-slate-900/90 backdrop-blur border border-slate-700 rounded-xl p-1 shadow-lg">
           <button
@@ -325,304 +365,34 @@ export function StateCanvasSvg() {
 
       {/* SVG Graph Canvas */}
       <div className="flex-1 w-full h-full relative overflow-hidden bg-[radial-gradient(#1e293b_1px,transparent_1px)] [background-size:20px_20px]">
-        <svg
-          ref={svgRef}
-          className="w-full h-full select-none touch-pan-y"
-          viewBox={`${viewX} ${viewY} ${viewWidth} ${viewHeight}`}
-          preserveAspectRatio="xMidYMid meet"
-        >
-          <defs>
-            <marker
-              id="arrow-forward"
-              viewBox="0 0 10 10"
-              refX="8"
-              refY="5"
-              markerWidth="6"
-              markerHeight="6"
-              orient="auto-start-reverse"
-            >
-              <path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399" />
-            </marker>
-            <marker
-              id="arrow-loop"
-              viewBox="0 0 10 10"
-              refX="8"
-              refY="5"
-              markerWidth="6"
-              markerHeight="6"
-              orient="auto-start-reverse"
-            >
-              <path d="M 0 1 L 10 5 L 0 9 z" fill="#fbbf24" />
-            </marker>
-            <marker
-              id="arrow-fallback"
-              viewBox="0 0 10 10"
-              refX="8"
-              refY="5"
-              markerWidth="6"
-              markerHeight="6"
-              orient="auto-start-reverse"
-            >
-              <path d="M 0 1 L 10 5 L 0 9 z" fill="#f43f5e" />
-            </marker>
-            <marker
-              id="arrow-leapfrog"
-              viewBox="0 0 10 10"
-              refX="8"
-              refY="5"
-              markerWidth="6"
-              markerHeight="6"
-              orient="auto-start-reverse"
-            >
-              <path d="M 0 1 L 10 5 L 0 9 z" fill="#c084fc" />
-            </marker>
-            <marker
-              id="arrow-active"
-              viewBox="0 0 10 10"
-              refX="8"
-              refY="5"
-              markerWidth="7"
-              markerHeight="7"
-              orient="auto-start-reverse"
-            >
-              <path d="M 0 1 L 10 5 L 0 9 z" fill="#ffffff" />
-            </marker>
-            <style>{`
-              @keyframes stateflowDash {
-                to { stroke-dashoffset: -40; }
-              }
-              .sf-edge-animated {
-                stroke-dasharray: 6, 6;
-                animation: stateflowDash 1s linear infinite;
-              }
-              @keyframes stateflowPulse {
-                0%, 100% { filter: drop-shadow(0 0 8px rgba(99, 102, 241, 0.8)); }
-                50% { filter: drop-shadow(0 0 2px rgba(99, 102, 241, 0.25)); }
-              }
-              .sf-node-pulse {
-                animation: stateflowPulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-              }
-            `}</style>
-          </defs>
-
-          {/* Layer 1: Edges */}
-          <g>
-            {filteredGraph.visibleEdges.map((edge) => {
-              const s = nodeMap[edge.from];
-              const t = nodeMap[edge.to];
-              if (!s || !t) return null;
-
-              const isHighlighted = highlightedSet.has(edge.id);
-              const isEdgeDimmed =
-                filteredGraph.isFiltered &&
-                !filteredGraph.activeEdgeIdSet.has(edge.id);
-              const palette = EDGE_COLORS[edge.type] || EDGE_COLORS.forward;
-              const strokeColor = isHighlighted ? "#ffffff" : palette.stroke;
-              const marker = isHighlighted
-                ? "url(#arrow-active)"
-                : palette.marker;
-
-              let pathD = "";
-              if (edge.from === edge.to) {
-                const dir = s.y > 350 ? 1 : -1;
-                pathD = `M ${s.x - 28} ${s.y + dir * 28} C ${s.x - 75} ${s.y + dir * 95}, ${s.x + 75} ${s.y + dir * 95}, ${s.x + 28} ${s.y + dir * 28}`;
-              } else {
-                const dy = t.y - s.y;
-                const mx = (s.x + t.x) / 2;
-                const my = (s.y + t.y) / 2;
-
-                let curveOffset = 0;
-                if (edge.type === "fallback") curveOffset = 55;
-                else if (edge.type === "leapfrog") curveOffset = -110;
-                else if (Math.abs(dy) > 80) curveOffset = -20;
-
-                const cx = mx - dy * 0.18 + curveOffset * (dy === 0 ? 0 : 0.3);
-                const cy = my + curveOffset;
-
-                const angleEnd = Math.atan2(t.y - cy, t.x - cx);
-                const endX = t.x - Math.cos(angleEnd) * 62;
-                const endY = t.y - Math.sin(angleEnd) * 34;
-                pathD = `M ${s.x} ${s.y} Q ${cx} ${cy} ${endX} ${endY}`;
-              }
-
-              return (
-                <path
-                  key={edge.id}
-                  d={pathD}
-                  fill="none"
-                  stroke={strokeColor}
-                  strokeWidth={isHighlighted ? 3.5 : isMiningMode ? 2.5 : 1.8}
-                  markerEnd={marker}
-                  opacity={isEdgeDimmed ? 0.18 : isHighlighted ? 1 : 0.78}
-                  className={
-                    isHighlighted || isMiningMode ? "sf-edge-animated" : ""
-                  }
-                />
-              );
-            })}
-          </g>
-
-          {/* Layer 2: Edge Labels */}
-          <g>
-            {filteredGraph.visibleEdges.map((edge) => {
-              const s = nodeMap[edge.from];
-              const t = nodeMap[edge.to];
-              if (!s || !t) return null;
-
-              const isHighlighted = highlightedSet.has(edge.id);
-              const isEdgeDimmed =
-                filteredGraph.isFiltered &&
-                !filteredGraph.activeEdgeIdSet.has(edge.id);
-              const palette = EDGE_COLORS[edge.type] || EDGE_COLORS.forward;
-              const strokeColor = isHighlighted ? "#ffffff" : palette.stroke;
-
-              let labelX = 0;
-              let labelY = 0;
-
-              if (edge.from === edge.to) {
-                const dir = s.y > 350 ? 1 : -1;
-                labelX = s.x;
-                labelY = s.y + dir * 82;
-              } else {
-                const dy = t.y - s.y;
-                const mx = (s.x + t.x) / 2;
-                const my = (s.y + t.y) / 2;
-
-                let curveOffset = 0;
-                if (edge.type === "fallback") curveOffset = 55;
-                else if (edge.type === "leapfrog") curveOffset = -110;
-                else if (Math.abs(dy) > 80) curveOffset = -20;
-
-                const cx = mx - dy * 0.18 + curveOffset * (dy === 0 ? 0 : 0.3);
-                const cy = my + curveOffset;
-
-                const angleEnd = Math.atan2(t.y - cy, t.x - cx);
-                const endX = t.x - Math.cos(angleEnd) * 62;
-                const endY = t.y - Math.sin(angleEnd) * 34;
-
-                labelX = 0.25 * s.x + 0.5 * cx + 0.25 * endX;
-                labelY = 0.25 * s.y + 0.5 * cy + 0.25 * endY;
-              }
-
-              const labelText = isMiningMode
-                ? `${edge.label} (${edge.prob})`
-                : edge.label;
-              const rectWidth = Math.max(64, labelText.length * 6.2 + 16);
-
-              return (
-                <g
-                  key={`lbl-${edge.id}`}
-                  transform={`translate(${labelX}, ${labelY})`}
-                  opacity={isEdgeDimmed ? 0.18 : 1}
-                >
-                  <rect
-                    x={-rectWidth / 2}
-                    y={-10}
-                    width={rectWidth}
-                    height={19}
-                    rx={6}
-                    fill={isHighlighted ? "#312e81" : "#0f172a"}
-                    stroke={strokeColor}
-                    strokeWidth={0.8}
-                  />
-                  <text
-                    textAnchor="middle"
-                    dy={3}
-                    fill={isHighlighted ? "#ffffff" : "#cbd5e1"}
-                    fontSize={10}
-                  >
-                    {labelText}
-                  </text>
-                </g>
-              );
-            })}
-          </g>
-
-          {/* Layer 3: State Nodes */}
-          <g>
-            {filteredGraph.visibleNodes.map((node) => {
-              const isSelected = node.id === state.selectedNodeId;
-              const isSimActive = node.id === state.highlightedNodeId;
-              const isNodeDimmed =
-                filteredGraph.isFiltered &&
-                !filteredGraph.activeNodeIdSet.has(node.id);
-
-              const fill = isSimActive
-                ? "#312e81"
-                : node.isAddon
-                  ? "#1e1b4b"
-                  : "#0f172a";
-              const stroke = isSimActive
-                ? "#ffffff"
-                : isSelected
-                  ? "#6366f1"
-                  : node.isAddon
-                    ? "#a855f7"
-                    : "#334155";
-
-              return (
-                <g
-                  key={node.id}
-                  data-testid={`canvas-node-${node.id}`}
-                  data-req-active={isNodeDimmed ? "false" : "true"}
-                  transform={`translate(${node.x}, ${node.y})`}
-                  opacity={isNodeDimmed ? 0.22 : 1}
-                  style={{ touchAction: "none" }}
-                  className="cursor-pointer transition-opacity duration-200"
-                  onPointerDown={(e) => {
-                    e.stopPropagation();
-                    try {
-                      (e.currentTarget as Element).setPointerCapture?.(
-                        e.pointerId,
-                      );
-                    } catch {}
-                    setDraggingNodeId(node.id);
-                  }}
-                  onPointerUp={(e) => {
-                    try {
-                      (e.currentTarget as Element).releasePointerCapture?.(
-                        e.pointerId,
-                      );
-                    } catch {}
-                  }}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    state.selectNode(node.id);
-                  }}
-                >
-                  <rect
-                    x={-68}
-                    y={-30}
-                    width={136}
-                    height={60}
-                    rx={14}
-                    fill={fill}
-                    stroke={stroke}
-                    strokeWidth={isSelected || isSimActive ? 3 : 2}
-                    className={isSelected || isSimActive ? "sf-node-pulse" : ""}
-                  />
-                  <text
-                    textAnchor="middle"
-                    dy={-4}
-                    fill="#f8fafc"
-                    fontSize={11.5}
-                    fontWeight={700}
-                  >
-                    {node.label}
-                  </text>
-                  <text
-                    textAnchor="middle"
-                    dy={13}
-                    fill="#94a3b8"
-                    fontSize={10}
-                  >
-                    {isMiningMode ? `Traffic: ${node.traffic}` : node.sub}
-                  </text>
-                </g>
-              );
-            })}
-          </g>
-        </svg>
+        <StateDiagramRenderer
+          svgRef={svgRef}
+          nodes={filteredGraph.visibleNodes}
+          edges={filteredGraph.visibleEdges}
+          sowDiff={sowDiff}
+          baselineNodes={state.activeSowBaseline?.nodes}
+          showDiffOverlay={showDiffOverlay}
+          selectedNodeId={state.selectedNodeId}
+          highlightedNodeId={state.highlightedNodeId}
+          highlightedEdgeIds={state.highlightedEdgeIds}
+          isMiningMode={isMiningMode}
+          isFiltered={filteredGraph.isFiltered}
+          activeNodeIdSet={filteredGraph.activeNodeIdSet}
+          activeEdgeIdSet={filteredGraph.activeEdgeIdSet}
+          zoomScale={zoomScale}
+          onNodeClick={(node) => state.selectNode(node.id)}
+          onNodePointerDown={(node, e) => {
+            try {
+              (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
+            } catch {}
+            setDraggingNodeId(node.id);
+          }}
+          onNodePointerUp={(node, e) => {
+            try {
+              (e.currentTarget as Element).releasePointerCapture?.(e.pointerId);
+            } catch {}
+          }}
+        />
       </div>
     </main>
   );

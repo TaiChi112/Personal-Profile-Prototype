@@ -12,6 +12,7 @@ import {
   Layers,
   ListChecks,
   Plus,
+  RefreshCw,
   Server,
   ShieldCheck,
   SlidersHorizontal,
@@ -106,7 +107,13 @@ export function StateFlowProjectGridHub({
               aria-label="Engine Status & Diagnostics"
               aria-haspopup="dialog"
               aria-expanded={showDiagnostics}
-              onClick={() => setShowDiagnostics((v) => !v)}
+              onClick={() => {
+                const nextOpen = !showDiagnostics;
+                setShowDiagnostics(nextOpen);
+                if (nextOpen) {
+                  void state.fetchDbHealth();
+                }
+              }}
               className="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
             >
               <Server className="w-3.5 h-3.5 text-slate-400" />
@@ -151,12 +158,45 @@ export function StateFlowProjectGridHub({
                   </button>
                 </div>
                 <div className="space-y-1 text-[11px] font-mono text-slate-300 bg-slate-950 p-2.5 rounded-lg border border-slate-800">
-                  <div>
-                    Storage:{" "}
-                    {state.persistenceModeBadge === "postgresql"
-                      ? "PostgreSQL (Prisma Active)"
-                      : "In-Memory Fallback (DB Ready)"}
+                  <div className="flex items-center justify-between gap-2">
+                    <span>
+                      Storage:{" "}
+                      {state.persistenceModeBadge === "postgresql"
+                        ? "PostgreSQL (Prisma Active)"
+                        : "In-Memory Fallback (DB Ready)"}
+                    </span>
+                    <button
+                      type="button"
+                      data-testid="hub-refresh-db-health-btn"
+                      aria-label="Refresh Database Health"
+                      onClick={() => void state.fetchDbHealth()}
+                      className="text-cyan-400 hover:text-cyan-300 inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <RefreshCw
+                        className={`w-3 h-3 ${
+                          state.isDbHealthChecking ? "animate-spin" : ""
+                        }`}
+                      />
+                    </button>
                   </div>
+                  {state.dbHealth && (
+                    <div className="text-[10px] text-slate-400 pt-0.5 border-t border-slate-800/80 space-y-0.5">
+                      <div>
+                        DB Probe: {state.dbHealth.status.toUpperCase()} (tables{" "}
+                        {state.dbHealth.presentTables.length}/8
+                        {state.dbHealth.latencyMs !== null
+                          ? `, ${state.dbHealth.latencyMs}ms`
+                          : ""}
+                        )
+                      </div>
+                      <div>
+                        Strict DB:{" "}
+                        {state.dbHealth.strictMode
+                          ? "ON (503)"
+                          : "OFF (Fail-Open)"}
+                      </div>
+                    </div>
+                  )}
                   <div>Execution Gate: Engineer Spec -&gt; Local/Bridge</div>
                   <div>Source Badge: {state.aiSourceBadge}</div>
                 </div>

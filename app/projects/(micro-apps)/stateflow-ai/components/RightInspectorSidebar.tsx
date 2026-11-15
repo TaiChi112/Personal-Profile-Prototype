@@ -1,6 +1,5 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   Bot,
@@ -8,32 +7,43 @@ import {
   CheckCircle2,
   Copy,
   Download,
+  ExternalLink,
   FileCode2,
   GitBranch,
   Lightbulb,
+  Lock,
   Play,
   Plug,
+  Printer,
+  RefreshCw,
   Rocket,
+  Send,
+  ShieldCheck,
   Terminal,
   Undo2,
   X,
   Zap,
 } from "lucide-react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
+  generateChangeOrderQuotationMarkdown,
   generateMermaidStateDiagram,
   generatePlaywrightMbtSpec,
   generateQuotationReportMarkdown,
 } from "../engine/codegenEngine";
 import {
   ARCHITECTURAL_BASE_FEE_THB,
+  applyWebhookCostOptimization,
   COMPLEXITY_WEIGHTS,
   COST_PER_POINT_THB,
-  applyWebhookCostOptimization,
   calculateComplexityMetrics,
 } from "../engine/complexityEngine";
+import { canPerformAction } from "../engine/rbacEngine";
+import { computeSowDiff } from "../engine/sowDiffEngine";
 import type { McpToolName } from "../engine/types";
 import { WORKFLOW_PRESETS } from "../store/presets";
 import { composeGraph, useStateFlowStore } from "../store/useStateFlowStore";
+import { ComplianceEvidencePanel } from "./ComplianceEvidencePanel";
 
 function downloadTextFile(filename: string, content: string, mimeType: string) {
   if (typeof window === "undefined") return;
@@ -93,6 +103,24 @@ export function RightInspectorSidebar({
   const deltaEdges = edges.length - preset.baseEdges.length;
   const deltaCost = metrics.costDeltaFromBase;
 
+  const [justification, setJustification] = useState("");
+
+  const sowDiff = useMemo(
+    () =>
+      state.activeSowBaseline
+        ? computeSowDiff(state.activeSowBaseline, nodes, edges, metrics)
+        : null,
+    [state.activeSowBaseline, nodes, edges, metrics],
+  );
+
+  const nextCoSeq = state.changeOrders.reduce((max, item) => {
+    const match = item.changeOrderNumber.match(/^CO-(\d{4})$/);
+    if (!match) return max;
+    const parsed = parseInt(match[1], 10);
+    return isNaN(parsed) ? max : Math.max(max, parsed);
+  }, 0);
+  const nextCoId = `CO-${String(nextCoSeq + 1).padStart(4, "0")}`;
+
   // Dev AST JSON editor state
   const astPayloadString = useMemo(
     () =>
@@ -132,9 +160,9 @@ export function RightInspectorSidebar({
   const [devJsonInput, setDevJsonInput] = useState(astPayloadString);
   const [jsonError, setJsonError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-  const [qaSubTab, setQaSubTab] = useState<"paths" | "playwright" | "mermaid">(
-    "paths",
-  );
+  const [qaSubTab, setQaSubTab] = useState<
+    "paths" | "playwright" | "mermaid" | "compliance"
+  >("paths");
   const [qaCopied, setQaCopied] = useState(false);
   const [mcpArgsInput, setMcpArgsInput] = useState(
     '{\n  "includeMetrics": true,\n  "format": "playwright"\n}',
@@ -283,6 +311,106 @@ export function RightInspectorSidebar({
               </div>
             )}
 
+            {/* SOW Scope Governance Controls */}
+            {!state.activeSowBaseline ? (
+              <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-bold text-indigo-400 uppercase tracking-wider">
+                    SOW Scope Governance
+                  </span>
+                  <span className="text-[10px] px-1.5 py-0.5 rounded font-mono bg-slate-900 text-slate-400 border border-slate-800">
+                    Unlocked
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-400 leading-relaxed">
+                  ล็อคกราฟปัจจุบันเป็น SOW Baseline v1 เพื่อติดตาม Scope Drift
+                  และประเมินราคา Change-Order
+                </p>
+                <button
+                  type="button"
+                  data-testid="lock-sow-baseline-btn"
+                  disabled={
+                    !canPerformAction(
+                      state.activeEnterpriseRole,
+                      "baseline:lock",
+                    )
+                  }
+                  onClick={() => state.lockSowBaseline()}
+                  className="w-full py-2 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer shadow-lg shadow-indigo-950/50"
+                >
+                  <Lock className="w-3.5 h-3.5" />
+                  <span>Lock Baseline v1 (SOW)</span>
+                </button>
+              </div>
+            ) : (
+              <div className="p-3.5 rounded-xl bg-indigo-950/30 border border-indigo-500/40 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-1.5">
+                    <span className="w-2 h-2 rounded-full bg-emerald-400" />
+                    <span className="text-xs font-bold text-indigo-200">
+                      Baseline v{state.activeSowBaseline.baselineVersion} Locked
+                    </span>
+                  </div>
+                  <span className="text-[10px] px-2 py-0.5 rounded font-mono bg-indigo-900/60 text-indigo-300 border border-indigo-500/30">
+                    v{state.activeSowBaseline.baselineVersion}
+                  </span>
+                </div>
+                <div className="text-[11px] text-slate-300 space-y-1">
+                  <div className="flex justify-between">
+                    <span className="text-slate-400">ชื่อ Baseline:</span>
+                    <span className="font-medium text-white truncate max-w-[170px]">
+                      {state.activeSowBaseline.name}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-400">ขอบเขตฐาน:</span>
+                    <span className="font-mono text-slate-200">
+                      {state.activeSowBaseline.baseNodeCount} States,{" "}
+                      {state.activeSowBaseline.baseEdgeCount} Edges
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-400">งบประมาณฐาน:</span>
+                    <span className="font-mono text-emerald-400 font-bold">
+                      {state.activeSowBaseline.baseCostThb.toLocaleString()} THB
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-400">ล็อคเมื่อ:</span>
+                    <span className="font-mono text-[10px] text-slate-400">
+                      {new Date(
+                        state.activeSowBaseline.lockedAt,
+                      ).toLocaleTimeString()}
+                    </span>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 pt-1 border-t border-slate-800">
+                  <button
+                    type="button"
+                    onClick={() => state.toggleDiffHighlight()}
+                    className={`flex-1 py-1.5 px-2 rounded-lg text-[10px] font-medium border transition cursor-pointer flex items-center justify-center gap-1 ${
+                      state.isDiffHighlightEnabled
+                        ? "bg-emerald-950/60 text-emerald-300 border-emerald-500/40"
+                        : "bg-slate-900 text-slate-400 border-slate-800"
+                    }`}
+                  >
+                    <span>
+                      Diff Highlight:{" "}
+                      {state.isDiffHighlightEnabled ? "ON" : "OFF"}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="unlock-sow-baseline-btn"
+                    onClick={() => state.unlockSowBaseline()}
+                    className="py-1.5 px-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-rose-300 border border-slate-800 text-[10px] font-medium transition cursor-pointer"
+                  >
+                    Unlock / Reset Baseline
+                  </button>
+                </div>
+              </div>
+            )}
+
             {/* Change-Order Impact & Scope Summary */}
             <div
               data-testid="change-order-impact-summary"
@@ -306,8 +434,9 @@ export function RightInspectorSidebar({
                     Scope Delta
                   </span>
                   <span className="text-xs font-mono font-semibold text-slate-200">
-                    {deltaNodes >= 0 ? `+${deltaNodes}` : deltaNodes} States /{" "}
-                    {deltaEdges >= 0 ? `+${deltaEdges}` : deltaEdges} Edges
+                    {sowDiff
+                      ? `${sowDiff.deltaNodes >= 0 ? `+${sowDiff.deltaNodes}` : sowDiff.deltaNodes} States / ${sowDiff.deltaEdges >= 0 ? `+${sowDiff.deltaEdges}` : sowDiff.deltaEdges} Edges`
+                      : `${deltaNodes >= 0 ? `+${deltaNodes}` : deltaNodes} States / ${deltaEdges >= 0 ? `+${deltaEdges}` : deltaEdges} Edges`}
                   </span>
                 </div>
                 <div className="bg-slate-900/80 px-2 py-1.5 rounded border border-slate-800/80">
@@ -315,15 +444,263 @@ export function RightInspectorSidebar({
                     Budget Delta
                   </span>
                   <span className="text-xs font-mono font-semibold text-emerald-400">
-                    {deltaCost === 0
-                      ? "Baseline (0 THB)"
-                      : deltaCost > 0
-                        ? `+${deltaCost.toLocaleString()} THB`
-                        : `${deltaCost.toLocaleString()} THB`}
+                    {sowDiff
+                      ? sowDiff.deltaCostThb === 0
+                        ? "Baseline (0 THB)"
+                        : sowDiff.deltaCostThb > 0
+                          ? `+${sowDiff.deltaCostThb.toLocaleString()} THB`
+                          : `${sowDiff.deltaCostThb.toLocaleString()} THB`
+                      : deltaCost === 0
+                        ? "Baseline (0 THB)"
+                        : deltaCost > 0
+                          ? `+${deltaCost.toLocaleString()} THB`
+                          : `${deltaCost.toLocaleString()} THB`}
                   </span>
                 </div>
               </div>
+
+              {sowDiff && (
+                <>
+                  <div className="grid grid-cols-3 gap-1 text-[10px] font-mono pt-1 text-center">
+                    <div className="bg-emerald-950/40 border border-emerald-500/30 text-emerald-300 rounded py-1 px-1">
+                      +{sowDiff.addedNodeIds.length} Added
+                    </div>
+                    <div className="bg-amber-950/40 border border-amber-500/30 text-amber-300 rounded py-1 px-1">
+                      {sowDiff.modifiedNodeIds.length} Modified
+                    </div>
+                    <div className="bg-rose-950/40 border border-rose-500/30 text-rose-300 rounded py-1 px-1">
+                      -{sowDiff.removedNodeIds.length} Removed
+                    </div>
+                  </div>
+                  <div className="text-[10px] text-slate-400 flex justify-between pt-1 border-t border-slate-800/80">
+                    <span>Regression Blast Radius:</span>
+                    <span className="font-mono text-slate-200">
+                      {sowDiff.testPathsDelta >= 0
+                        ? `+${sowDiff.testPathsDelta}`
+                        : sowDiff.testPathsDelta}{" "}
+                      test paths
+                    </span>
+                  </div>
+                </>
+              )}
             </div>
+
+            {/* Change-Order Drafting Panel */}
+            {state.activeSowBaseline && (
+              <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-bold text-amber-400 uppercase tracking-wider">
+                    Draft Change-Order
+                  </span>
+                  <span className="text-[10px] font-mono text-slate-400">
+                    {nextCoId}
+                  </span>
+                </div>
+                <div>
+                  <label
+                    htmlFor="co-justification"
+                    className="text-[10px] text-slate-400 block mb-1"
+                  >
+                    Business Justification (ระบุเหตุผลทางธุรกิจอย่างน้อย 5 ตัวอักษร)
+                  </label>
+                  <textarea
+                    id="co-justification"
+                    data-testid="co-justification-input"
+                    value={justification}
+                    onChange={(e) => setJustification(e.target.value)}
+                    placeholder="ระบุเหตุผลทางธุรกิจ เช่น เพิ่มขั้นตอน Fraud Check เพื่อลดความเสี่ยงการฉ้อโกง..."
+                    rows={2}
+                    className="w-full text-xs bg-slate-900 border border-slate-700 rounded-lg p-2 text-slate-200 placeholder-slate-500 focus:outline-none focus:border-indigo-500 resize-none"
+                  />
+                </div>
+                <button
+                  type="button"
+                  data-testid="create-change-order-btn"
+                  disabled={
+                    !canPerformAction(state.activeEnterpriseRole, "co:draft") ||
+                    justification.trim().length < 5 ||
+                    !sowDiff?.hasDrift
+                  }
+                  onClick={() => {
+                    const res = state.createChangeOrderDraft(justification);
+                    if (res.ok) setJustification("");
+                  }}
+                  className="w-full py-2 px-3 rounded-xl bg-amber-600 hover:bg-amber-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer"
+                >
+                  <span>Create Change-Order Draft ({nextCoId})</span>
+                </button>
+              </div>
+            )}
+
+            {/* Change-Order Ledgers List & Actions */}
+            {state.changeOrders.length > 0 && (
+              <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-bold text-indigo-400 uppercase tracking-wider">
+                    Change-Order Ledgers ({state.changeOrders.length})
+                  </span>
+                </div>
+                <div className="space-y-2">
+                  {state.changeOrders.map((co) => (
+                    <div
+                      key={co.id}
+                      className="p-2.5 rounded-lg bg-slate-900 border border-slate-800 space-y-1.5"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-mono font-bold text-amber-300">
+                          {co.changeOrderNumber}
+                        </span>
+                        <span
+                          className={`text-[9px] px-1.5 py-0.5 rounded font-mono border ${
+                            co.status === "APPROVED"
+                              ? "bg-emerald-950/80 text-emerald-300 border-emerald-700"
+                              : co.status === "PENDING_CLIENT_APPROVAL"
+                                ? "bg-amber-950/80 text-amber-300 border-amber-700"
+                                : co.status === "REJECTED"
+                                  ? "bg-rose-950/80 text-rose-300 border-rose-700"
+                                  : "bg-slate-800 text-slate-300 border-slate-700"
+                          }`}
+                        >
+                          {co.status}
+                        </span>
+                      </div>
+                      {co.clientSignatureName && (
+                        <div className="text-[10px] text-emerald-300 flex items-center gap-1 bg-emerald-950/40 px-2 py-1 rounded border border-emerald-800/50">
+                          <CheckCircle2 className="w-3 h-3 text-emerald-400 shrink-0" />
+                          <span className="truncate">
+                            Signed by: {co.clientSignatureName}
+                            {co.clientSignedAt
+                              ? ` (${new Date(co.clientSignedAt).toLocaleDateString()})`
+                              : ""}
+                          </span>
+                        </div>
+                      )}
+                      <p className="text-[11px] text-slate-300 italic line-clamp-2">
+                        &ldquo;{co.businessJustification}&rdquo;
+                      </p>
+                      <div className="flex justify-between text-[10px] font-mono text-slate-400 pt-1">
+                        <span>
+                          Delta: {co.deltaCostThb >= 0 ? "+" : ""}
+                          {co.deltaCostThb.toLocaleString()} THB
+                        </span>
+                        <span>
+                          {co.deltaNodes >= 0 ? "+" : ""}
+                          {co.deltaNodes} States /{" "}
+                          {co.deltaEdges >= 0 ? "+" : ""}
+                          {co.deltaEdges} Edges
+                        </span>
+                      </div>
+                      {/* Review & Portal Actions */}
+                      <div className="grid grid-cols-2 gap-1.5 pt-1">
+                        <button
+                          type="button"
+                          data-testid="send-co-review-btn"
+                          onClick={() =>
+                            state.publishChangeOrderForReview(co.id)
+                          }
+                          className="py-1 px-2 rounded-lg bg-indigo-950 hover:bg-indigo-900 text-[10px] font-medium text-indigo-200 border border-indigo-700/60 flex items-center justify-center gap-1 cursor-pointer transition"
+                          title="Publish Change Order for client review or copy shareable link"
+                        >
+                          <Send className="w-3 h-3" />
+                          <span>
+                            {co.clientReviewToken
+                              ? "Copy Review Link"
+                              : "Send to Client / Copy Review Link"}
+                          </span>
+                        </button>
+
+                        <button
+                          type="button"
+                          data-testid="sync-co-status-btn"
+                          onClick={() => state.syncChangeOrderStatus(co.id)}
+                          className="py-1 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-[10px] font-medium text-cyan-300 border border-slate-700 flex items-center justify-center gap-1 cursor-pointer transition"
+                          title="Sync client approval status from review API"
+                        >
+                          <RefreshCw className="w-3 h-3" />
+                          <span>Sync Status</span>
+                        </button>
+                      </div>
+
+                      {/* Open Portal Link if reviewToken exists */}
+                      {co.clientReviewToken && (
+                        <a
+                          href={`/projects/stateflow-ai/review/${co.clientReviewToken}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          data-testid="open-co-portal-btn"
+                          className="w-full py-1 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-[10px] font-medium text-amber-200 border border-slate-700 flex items-center justify-center gap-1 cursor-pointer transition"
+                        >
+                          <ExternalLink className="w-3 h-3" />
+                          <span data-testid="open-co-portal-link">
+                            Open Portal ({co.clientReviewToken.slice(0, 8)}...)
+                          </span>
+                        </a>
+                      )}
+
+                      {/* 1-Click Promotion Button for Approved Change Orders */}
+                      {co.status === "APPROVED" && (
+                        <button
+                          type="button"
+                          data-testid="promote-co-baseline-btn"
+                          onClick={() =>
+                            state.promoteApprovedChangeOrderToBaseline(co.id)
+                          }
+                          className="w-full py-1.5 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-[11px] font-bold text-white border border-emerald-400/60 shadow-lg flex items-center justify-center gap-1.5 cursor-pointer transition"
+                        >
+                          <Check className="w-3.5 h-3.5" />
+                          <span>
+                            Promote Approved CO to Baseline v
+                            {(state.activeSowBaseline?.baselineVersion ?? 1) +
+                              1}
+                          </span>
+                        </button>
+                      )}
+                      <div className="grid grid-cols-2 gap-1.5 pt-1.5">
+                        <button
+                          type="button"
+                          data-testid="export-change-order-md-btn"
+                          onClick={() => {
+                            if (!state.activeSowBaseline) return;
+                            const md = generateChangeOrderQuotationMarkdown(
+                              preset,
+                              co,
+                              state.activeSowBaseline,
+                              {
+                                currentNodes: nodes,
+                                currentEdges: edges,
+                                currentMetrics: metrics,
+                                diff: sowDiff ?? undefined,
+                              },
+                            );
+                            downloadTextFile(
+                              `${preset.workflowSlug}-${co.changeOrderNumber}.md`,
+                              md,
+                              "text/markdown;charset=utf-8",
+                            );
+                          }}
+                          className="py-1 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-[10px] font-medium text-amber-300 border border-slate-700 flex items-center justify-center gap-1 cursor-pointer transition"
+                        >
+                          <Download className="w-3 h-3" />
+                          <span>Export Change-Order (.md)</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (typeof window !== "undefined") {
+                              window.print();
+                            }
+                          }}
+                          className="py-1 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-[10px] font-medium text-slate-200 border border-slate-700 flex items-center justify-center gap-1 cursor-pointer transition"
+                        >
+                          <Printer className="w-3 h-3" />
+                          <span>Print / Save PDF</span>
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* AI Cost & Impact Advisor */}
             <div
@@ -559,14 +936,16 @@ export function RightInspectorSidebar({
             <div className="flex bg-slate-950 p-1 rounded-lg border border-slate-800 gap-1">
               {(
                 [
-                  { id: "paths", label: "Test Paths", Icon: Rocket },
+                  { id: "paths", label: "Paths", Icon: Rocket },
                   { id: "playwright", label: "Playwright", Icon: FileCode2 },
                   { id: "mermaid", label: "Mermaid", Icon: GitBranch },
+                  { id: "compliance", label: "Compliance", Icon: ShieldCheck },
                 ] as const
               ).map(({ id, label, Icon }) => (
                 <button
                   key={id}
                   type="button"
+                  data-testid={`qa-subtab-${id}`}
                   onClick={() => setQaSubTab(id)}
                   className={`flex-1 py-1.5 px-2 rounded-md text-[11px] font-medium inline-flex items-center justify-center gap-1 cursor-pointer transition ${
                     qaSubTab === id
@@ -640,7 +1019,26 @@ export function RightInspectorSidebar({
               </>
             )}
 
-            {qaSubTab !== "paths" && (
+            {qaSubTab === "compliance" && (
+              <ComplianceEvidencePanel
+                preset={preset}
+                nodes={nodes}
+                edges={edges}
+                requirements={state.requirements}
+                baseline={state.activeSowBaseline}
+                changeOrders={state.changeOrders}
+                onSelectTransition={(edgeId, targetNodeId) => {
+                  state.selectNode(targetNodeId);
+                  useStateFlowStore.setState({
+                    highlightedNodeId: targetNodeId,
+                    highlightedEdgeIds: [edgeId],
+                  });
+                }}
+                onDownloadFile={downloadTextFile}
+              />
+            )}
+
+            {(qaSubTab === "playwright" || qaSubTab === "mermaid") && (
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-semibold text-slate-300">
@@ -842,14 +1240,19 @@ export function RightInspectorSidebar({
               ).map((item) => {
                 const [borderHover, titleColor, badgeBg, badgeText] =
                   item.colorClass.split(" ");
+                const canRunMcp = canPerformAction(
+                  state.activeEnterpriseRole,
+                  "mcp:execute",
+                );
                 return (
                   <button
                     key={item.tool}
                     type="button"
+                    disabled={!canRunMcp}
                     onClick={() =>
                       state.runMcpToolWithParams(item.tool, mcpArgsInput)
                     }
-                    className={`w-full text-left p-2.5 rounded-xl bg-slate-950 hover:bg-slate-900 border border-slate-800 ${borderHover} cursor-pointer transition-all`}
+                    className={`w-full text-left p-2.5 rounded-xl bg-slate-950 hover:bg-slate-900 border border-slate-800 ${borderHover} cursor-pointer transition-all disabled:opacity-40 disabled:cursor-not-allowed`}
                   >
                     <div className="flex justify-between items-center">
                       <span
@@ -860,7 +1263,8 @@ export function RightInspectorSidebar({
                       <span
                         className={`text-[10px] ${badgeBg} ${badgeText} px-1.5 py-0.5 rounded inline-flex items-center gap-1`}
                       >
-                        Run <Play className="w-2.5 h-2.5" />
+                        {canRunMcp ? "Run" : "Locked"}{" "}
+                        <Play className="w-2.5 h-2.5" />
                       </span>
                     </div>
                     <p className="text-[11px] text-slate-400 mt-1">
@@ -955,6 +1359,78 @@ export function RightInspectorSidebar({
           </table>
         </div>
       </div>
+
+      {/* Dedicated Print View for Window.print() */}
+      {state.activeSowBaseline && state.changeOrders.length > 0 && (
+        <div
+          id="change-order-print-view"
+          className="hidden print:block fixed inset-0 bg-white text-black p-8 font-sans z-50 overflow-y-auto"
+        >
+          <div className="border-b-2 border-slate-900 pb-4 mb-6">
+            <h1 className="text-xl font-bold tracking-tight">
+              StateFlow AI Change-Order Quotation &amp; Scope Revision
+            </h1>
+            <p className="text-sm text-slate-600 mt-1">
+              Workflow: {preset.name} ({preset.workflowSlug}) | Baseline:{" "}
+              {state.activeSowBaseline.name} (v
+              {state.activeSowBaseline.baselineVersion})
+            </p>
+          </div>
+          <div className="space-y-6">
+            {state.changeOrders.map((co) => (
+              <div
+                key={`print-${co.id}`}
+                className="space-y-4 border-b border-slate-300 pb-6"
+              >
+                <div className="flex justify-between items-center">
+                  <h2 className="text-base font-bold">
+                    {co.changeOrderNumber} - {co.status}
+                  </h2>
+                  <span className="text-xs text-slate-500">
+                    {new Date(co.requestedAt).toLocaleDateString()}
+                  </span>
+                </div>
+                <div className="bg-slate-100 p-3 rounded text-sm italic">
+                  &ldquo;{co.businessJustification}&rdquo;
+                </div>
+                <div className="grid grid-cols-2 gap-4 text-sm">
+                  <div>
+                    <span className="font-semibold">Budget Variance:</span>{" "}
+                    {co.deltaCostThb >= 0 ? "+" : ""}
+                    {co.deltaCostThb.toLocaleString()} THB ({co.deltaPoints}{" "}
+                    Pts)
+                  </div>
+                  <div>
+                    <span className="font-semibold">Scope Variance:</span>{" "}
+                    {co.deltaNodes >= 0 ? "+" : ""}
+                    {co.deltaNodes} States, {co.deltaEdges >= 0 ? "+" : ""}
+                    {co.deltaEdges} Edges
+                  </div>
+                </div>
+                <div className="pt-4 border-t border-slate-200 grid grid-cols-2 gap-8 text-xs">
+                  <div>
+                    <p className="font-bold mb-8">
+                      Authorized Client Representative
+                    </p>
+                    <p className="border-t border-slate-400 pt-1">
+                      Signature &amp; Date
+                    </p>
+                  </div>
+                  <div>
+                    <p className="font-bold mb-8">
+                      Lead Systems Architect (
+                      {state.activeSowBaseline?.lockedByUserName})
+                    </p>
+                    <p className="border-t border-slate-400 pt-1">
+                      Signature &amp; Date
+                    </p>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </aside>
   );
 }

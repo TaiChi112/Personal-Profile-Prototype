@@ -58,16 +58,34 @@ This document serves two authoritative purposes:
   - Automated WCAG Accessibility: 100% clean automated axe-core audit with full ARIA dialog attributes and Escape key dismissal across all modal dialogs.
   - Database Round-Trip: Seamless persistence of `businessRequirements` JSON arrays across workflow save/fetch cycles.
 
-### 2.5 EPIC-040 Baseline: Commercial Strategy & Additive Documentation (In Progress / Baseline Delivered)
+### 2.5 EPIC-040: Commercial Strategy & Additive Documentation (Delivered)
 - **Primary Milestone:** B2B commercial positioning, 4 Winning Wedges, scale roadmap, and Change-Order Impact Summary alignment.
 - **Key Modules Implemented:**
   - Product Strategy & Winning Position (`docs/03-PRODUCT-STRATEGY-AND-WINNING-POSITION.md`).
-  - Engineering Roadmap & Scale Backlog (`docs/04-ROADMAP-AND-SCALE-BACKLOG.md`).
+  - Engineering Roadmap & Scale BackLOG (`docs/04-ROADMAP-AND-SCALE-BACKLOG.md`).
+
+### 2.6 EPIC-041..045: Commercial Phases 1-4 & Design Spine (Delivered)
+- **EPIC-041 (Phase 1 - SOW Baseline & Visual Diff):** `engine/sowDiffEngine.ts` with immutable baseline locking, `+NEW`/`MOD`/`ghost REMOVED` visual diff badges, and CO-0001 quotation ledger.
+- **EPIC-042 (Phase 2 - Client Approval Portal):** `app/projects/stateflow-ai/review/[reviewToken]/page.tsx`, `app/lib/stateflow/reviewRepository.ts`, optional PIN hashing, and SHA-256 tamper-evident approval chain.
+- **EPIC-043 (Phase 3 - Compliance Evidence Pack):** `engine/complianceEngine.ts` and `/api/stateflow/compliance` producing BR-to-transition traceability matrices, HITL classifications, and `.compliance.json`/`.md`/`.csv` exports.
+- **EPIC-044 (Design System + DDIA Platform Spine):** `app/components/primitives/`, `app/components/shell/MicroAppShell.tsx`, `app/lib/platform/`, and `/projects` registry sync enforcement.
+- **EPIC-045 (Phase 4 - Multi-Tenant RBAC & Enterprise Control Plane):** `engine/rbacEngine.ts` (5 roles x 8 permissions), `app/lib/stateflow/governanceRepository.ts` (tenants, quotas, SSO profiles, SHA-256 hashed MCP Gateway keys), `/api/stateflow/workspaces`, `/api/stateflow/mcp-gateway`, tenant-isolated `/api/stateflow/workflows*`, and `components/GovernanceControlPlaneModal.tsx`.
+- **EPIC-046 (Production PostgreSQL & Fail-Open Prisma Adapters):** Added `workspaceId` on `StateFlowWorkflow` plus 6 normalized Prisma models (`StateFlowWorkspace`, `StateFlowWorkspaceMember`, `StateFlowMcpToken`, `StateFlowReviewPackage`, `StateFlowReviewComment`, `StateFlowApprovalAuditEvent`) in `prisma/schema.prisma`, durable Prisma adapters (`prismaGovernanceAdapter.ts`, `prismaReviewAdapter.ts`), and 2500ms DDIA fail-open failover parity.
+- **EPIC-047 (Auth.js v5 Session & Zero-Trust RBAC Binding):** Implemented `app/lib/stateflow/sessionAuth.ts` binding NextAuth v5 `auth()` sessions and `StateFlowWorkspaceMember` lookup authoritatively over `x-actor-*` headers across 6 StateFlow REST routes with Hybrid Fail-Open guest demo preview, `STATEFLOW_ENFORCE_AUTH` strict 401 gating, and Studio Governance session indicators.
   - Additive cross-reference update in `docs/00-PROJECT-OVERVIEW-AND-PROBLEM.md`.
   - UI Copy & Quotation Alignment: Added `Change-Order Impact Summary` (`Baseline vs. Scope Impact`) cards to `RightInspectorSidebar.tsx` and quotation markdown generation in `engine/codegenEngine.ts`.
   - Verification Gates: 100% pass across documentation validator, unit tests, and scoped TypeScript checks.
 
-### 2.6 Delivered Capability Ledger Table
+### 2.6 EPIC-041 Phase 1: SOW Baseline Diff & Change-Order Quotation Engine (Delivered)
+- **Primary Milestone:** 1-Click SOW Baseline locking, SVG visual delta highlighting (+NEW, MOD, ghost REMOVED), real-time Scope Drift alerting, sequential CO-XXXX drafting, and formal Change-Order quotation markdown export.
+- **Key Modules Implemented:**
+  - `engine/sowDiffEngine.ts`: Contract-first Zod schemas (`SowBaselineSchema`, `ChangeOrderDeltaSchema`), `computeSowDiff` with layout position invariance, and `buildChangeOrderDelta`.
+  - `engine/codegenEngine.ts`: `generateChangeOrderQuotationMarkdown` with SOW variance comparison, blast radius delta, and formal client sign-off table.
+  - `store/useStateFlowStore.ts`: Additive slices (`activeSowBaseline`, `changeOrders`, `isDiffHighlightEnabled`) with backward-compatible `migrate`.
+  - `components/StateCanvasSvg.tsx`: Emerald `+NEW`, Amber `MOD`, faint ghost `REMOVED` overlays, and floating Scope Drift alert pill.
+  - `components/RightInspectorSidebar.tsx`: Baseline lock controls, live diff-backed Impact Summary, Business Justification input, CO-XXXX drafting, and markdown export.
+
+### 2.7 Delivered Capability Ledger Table
 
 | EPIC | Focus Area | Key Delivered Capabilities | Primary Production Artifacts |
 | :--- | :--- | :--- | :--- |
@@ -76,6 +94,9 @@ This document serves two authoritative purposes:
 | **EPIC-038** | Requirement Studio & DB | `BR-xx` mapping, Dim/Isolate slicing, `.stateflow.json` v2 bundle, Resilient Repo failover | `bundleEngine.ts`, `workflowRepository.ts`, `schema.prisma` |
 | **EPIC-039** | Progressive 2-Step UX | Dedicated Project Hub, floating drawers (>=70% canvas), WCAG axe audit, neutral naming | `ProjectGridHubAndRequirements.tsx`, `CustomStateModal.tsx` |
 | **EPIC-040** | Commercial Strategy & Docs | 4 Winning Wedges, ICP tiers, Change-Order Impact Summary framing, Future DB Blueprint | `docs/03-*`, `docs/04-*`, `RightInspectorSidebar.tsx` |
+| **EPIC-041 Phase 1** | Baseline Diff & Change-Order | 1-Click SOW lock, SVG diff (+NEW/MOD/REMOVED), Scope Drift alert, CO-0001 drafting, quotation .md | `sowDiffEngine.ts`, `StateCanvasSvg.tsx`, `RightInspectorSidebar.tsx` |
+| **EPIC-042 Phase 2** | Client Approval Portal | Shareable review URL + optional PIN, Side-by-Side/Overlay SVG diff, inline node/edge comments, immutable SHA-256 sign-off, Baseline v2 promotion | `review/[reviewToken]/page.tsx`, `ClientApprovalPortal.tsx`, `reviewRepository.ts` |
+| **EPIC-043 Phase 3** | Compliance Evidence Pack | Full BR-to-transition traceability matrix, HITL checkpoint matrix, SHA-256 chain verifier, MBT regression attestation, .compliance.json/.md/.csv exports | `complianceEngine.ts`, `/api/stateflow/compliance`, `ComplianceEvidencePanel.tsx` |
 
 ---
 
@@ -90,22 +111,40 @@ To scale StateFlow AI from a single-user studio into an enterprise-grade multi-t
   - **Visual Graph Delta Highlighter:** When nodes or edges are added or modified, the SVG canvas visually highlights new states (Emerald border) and deleted/rerouted transitions (Amber dashed strokes).
   - **Automated Scope Creep Alerting:** Real-time banner displaying cost variance: `Scope Exceeds Baseline by +2 States, +4 Transitions (+34,500 THB)`.
   - **Commercial SOW Change-Order PDF Export:** Formatted client-ready quotation document with agency branding, scope breakdown table, and signature line for client sign-off.
+- **Delivery Status Checklist:**
+  - [x] Contract-First Zod schemas for SowBaseline and ChangeOrderDelta (`engine/sowDiffEngine.ts`).
+  - [x] Pure set-diff calculation ignoring pure X/Y coordinate drag (`computeSowDiff`).
+  - [x] SVG visual diff badges (+NEW, MOD, ghost REMOVED) and floating Scope Drift alert (`StateCanvasSvg.tsx`).
+  - [x] Client ROI Baseline lock, CO-XXXX drafting, and markdown quotation export (`RightInspectorSidebar.tsx`).
+  - [x] Full unit and Playwright E2E test verification with zero emojis and zero DB migration.
 
-### 3.2 Phase 2: Client Approval Portal & Signed Change-Order Workflow
+### 3.2 Phase 2: Client Approval Portal & Signed Change-Order Workflow (Delivered - EPIC-042)
 - **Objective:** Provide clients and project sponsors with a dedicated, zero-friction review portal to approve or reject proposed scope changes.
 - **Core Capabilities:**
-  - **Shareable Client Review Link:** Public or password-protected read-only URL (`/projects/stateflow-ai/review/[reviewToken]`).
-  - **Side-by-Side Visual Diff:** Client-facing comparative view displaying *Original Scope* vs. *Proposed Change-Order* with animated path toggles.
+  - **Shareable Client Review Link:** Public or PIN-protected read-only URL (`/projects/stateflow-ai/review/[reviewToken]`).
+  - **Side-by-Side Visual Diff:** Client-facing comparative view displaying *Original Scope* vs. *Proposed Change-Order* with Side-by-Side and Unified Overlay toggles.
   - **Inline Commenting & Revision Requests:** Stakeholders can click any state or transition to leave feedback (e.g., "Can we remove the SMS fallback to stay within original budget?").
-  - **Digital Approval Sign-Off:** Client authorization workflow capturing timestamp, IP address, and stakeholder name, generating an immutable approval event.
+  - **Digital Approval Sign-Off:** Client authorization workflow capturing timestamp and stakeholder name, generating an immutable approval event with SHA-256 hash chaining and Baseline v(N+1) promotion.
+- **Delivery Status Checklist:**
+  - [x] Contract-First Zod schemas and SHA-256 hash chain helpers (`engine/sowDiffEngine.ts`, `app/lib/stateflow/contracts.ts`).
+  - [x] Fail-open `StateFlowReviewRepository` seam and stateless `/api/stateflow/reviews` REST routes (`app/lib/stateflow/reviewRepository.ts`).
+  - [x] Shared stateless `<StateDiagramRenderer />` and Studio Sync + Baseline v2 Promotion (`StateDiagramRenderer.tsx`, `RightInspectorSidebar.tsx`).
+  - [x] Client Approval Portal with optional PIN gate, Side-by-Side / Overlay SVG diff, inline comments, and immutable sign-off (`review/[reviewToken]/page.tsx`, `ClientApprovalPortal.tsx`).
+  - [x] Unit, API integration, and full Playwright E2E lifecycle verification with zero DB migration.
 
-### 3.3 Phase 3: Compliance Evidence Pack & Immutable Audit Export
+### 3.3 Phase 3: Compliance Evidence Pack & Immutable Audit Export (Delivered - EPIC-043)
 - **Objective:** Enable regulated enterprise clients (FinTech, InsurTech, HR Tech) to generate one-click compliance verification packages for internal and external auditors.
 - **Core Capabilities:**
-  - **Complete Transition Traceability Report:** Comprehensive matrix showing every state transition, associated business requirement (`BR-xx`), acceptance criteria, and explicit guard conditions.
-  - **Human-in-the-Loop (HITL) Checkpoint Matrix:** Dedicated compliance summary detailing which transitions require manual human intervention vs. automated execution.
-  - **Cryptographic Audit Log Verification:** Tamper-evident verification report demonstrating that no workflow revisions were modified out of sequence.
-  - **Automated Regression Verification Artifact:** Bundled Playwright test execution log proving that 100% of defined state machine paths pass automated regression testing.
+  - **Complete Transition Traceability Report:** Comprehensive matrix showing every state transition, associated business requirement (`BR-xx`), acceptance criteria, explicit/inferred guard conditions, and orphan detection (`UNMAPPED_TO_BR`, `MISSING_GUARD_CONDITION`).
+  - **Human-in-the-Loop (HITL) Checkpoint Matrix:** Dedicated compliance summary classifying `HITL_APPROVAL`, `HYBRID_GUARD`, and `AUTOMATED` transitions (`StateEdge.controlMode`).
+  - **Cryptographic Audit Log Verification:** Tamper-evident verification report (`verifyApprovalAuditChain`) demonstrating that no workflow revisions or `ApprovalAuditEvent` digests were modified out of sequence.
+  - **Automated Regression Verification Artifact:** Deterministic MBT spec hash (`mbtSpecSha256`) + CI Playwright receipt ingestion (`bun run stateflow:compliance:pack`) with signed `.compliance.json`, `.md`, and `.csv` downloads.
+- **Delivery Status Checklist:**
+  - [x] Contract-First Zod schemas and `TransitionControlMode` annotations (`engine/types.ts`, `app/lib/stateflow/contracts.ts`, `store/presets.ts`).
+  - [x] Pure BR traceability, HITL matrix, SHA-256 chain verifier, and Markdown/CSV formatters (`engine/complianceEngine.ts`).
+  - [x] Stateless API `/api/stateflow/compliance` + `COMPLIANCE_PACK_EXPORTED` audit append (`app/lib/stateflow/reviewRepository.ts`).
+  - [x] Studio Compliance sub-tab (`ComplianceEvidencePanel.tsx`, `RightInspectorSidebar.tsx`), Portal export button (`ClientApprovalPortal.tsx`), and CLI bundler (`scripts/stateflow/export-compliance-pack.ts`).
+  - [x] Unit, API integration, and full Playwright E2E verification with zero DB migration.
 
 ### 3.4 Phase 4: Multi-Tenant Workspace RBAC & Enterprise Control Plane
 - **Objective:** Provide large enterprise architecture and platform teams with centralized governance across all distributed business workflows.
@@ -379,3 +418,13 @@ The commercial scale backlog will be executed according to the following phased 
 - [01-ARCHITECTURE-AND-DB-CONTRACT.md](./01-ARCHITECTURE-AND-DB-CONTRACT.md) — Canonical AST Schema & DDIA Fail-Open Persistence
 - [02-USER-MANUAL-AND-WORKFLOWS.md](./02-USER-MANUAL-AND-WORKFLOWS.md) — Studio Operations & Progressive Two-Step UX
 - [03-PRODUCT-STRATEGY-AND-WINNING-POSITION.md](./03-PRODUCT-STRATEGY-AND-WINNING-POSITION.md) — Red Ocean Non-Goals & The 4 Winning Wedges
+
+---
+
+## 7. Delivery Log Updates
+
+- **EPIC-048 (Live PostgreSQL Cutover & Health Diagnostics):** Added `/api/stateflow/health` 8-table schema & latency readiness probe, `STATEFLOW_STRICT_DB` RFC 7807 `503` toggleable guard across Workflow/Governance/Review repositories, idempotent `seedStateFlowPresetsAndWorkspaces` + `db:stateflow:bootstrap` / `db:stateflow:doctor` CLI scripts, and live DB probe diagnostics inside Studio Engine & Hub popovers.
+- **EPIC-049 (Enterprise Quota Metering & Tier Upgrades):** Unified workspace quota accounting (`quotaMetering.ts`), 80% `soft_warning` headers + toggleable `STATEFLOW_QUOTA_HARD_LIMIT` (`429`) across workflows, AI intent, compliance exports, client reviews, and MCP Gateway, plus tier upgrade cards, utilization bar, billing reset, and recent metered ledger inside `GovernanceControlPlaneModal`.
+- **EPIC-050 (Production Billing Webhooks & Checkout Flow):** Added Stripe-compatible HMAC-SHA256 webhook verification (`billingWebhook.ts`, `/api/stateflow/webhooks/billing`) with `300s` replay guard, `eventId` idempotent deduplication, Hybrid Fail-Open / `STATEFLOW_BILLING_STRICT_WEBHOOK` gating, self-serve Checkout + Sandbox simulator (`billingCheckout.ts`, `/api/stateflow/billing/checkout`), and live billing receipts inside `GovernanceBillingPanel`.
+- **EPIC-051 (Outbound Signed Workspace Event Webhooks):** Added per-workspace webhook subscriptions with SSRF URL validation, masked one-time signing secrets (`whsec_out_*`), HMAC-SHA256 `X-StateFlow-Signature` bounded dispatch (`2000ms` fail-open + 60s quota dedup), 5 lifecycle triggers (`workflow.saved`, `review.decided`, `billing.fulfilled`, `quota.soft_warning`, `quota.exceeded`), `/api/stateflow/webhooks/outbound` REST route, and `GovernanceWebhooksPanel` audit UI.
+- **EPIC-052 (Durable Prisma Billing/Webhook Persistence & Async Retries):** Added 4 additive StateFlow Prisma models (`stateflow_billing_events`, `stateflow_usage_ledger_entries`, `stateflow_webhook_endpoints`, `stateflow_webhook_deliveries`), expanded `/api/stateflow/health` to 12 required tables, implemented AES-256-GCM at-rest webhook secret encryption (`STATEFLOW_WEBHOOK_ENCRYPTION_KEY`), fail-open `withDbFallback` repositories, bounded exponential-backoff retries (`STATEFLOW_WEBHOOK_MAX_ATTEMPTS`, `STATEFLOW_WEBHOOK_RETRY_BASE_MS`), and `ADMIN`-gated DLQ replay (`/api/stateflow/webhooks/outbound/replay` + `GovernanceWebhooksPanel` controls).

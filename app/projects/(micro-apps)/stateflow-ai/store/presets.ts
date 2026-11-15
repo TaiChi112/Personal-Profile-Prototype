@@ -59,6 +59,8 @@ export const WORKFLOW_PRESETS: Record<WorkflowPresetId, WorkflowPreset> = {
         label: "ยืนยันคำสั่งซื้อ",
         type: "forward",
         prob: "68%",
+        guardCondition: "cart.items.length > 0 && grandTotalThb > 0",
+        controlMode: "AUTOMATED",
       },
       {
         id: "e2",
@@ -67,6 +69,8 @@ export const WORKFLOW_PRESETS: Record<WorkflowPresetId, WorkflowPreset> = {
         label: "ชำระเงินสำเร็จ",
         type: "forward",
         prob: "79%",
+        guardCondition: "payment.verified === true && slipAmountMatch === true",
+        controlMode: "HYBRID_GUARD",
       },
       {
         id: "e3",
@@ -75,6 +79,8 @@ export const WORKFLOW_PRESETS: Record<WorkflowPresetId, WorkflowPreset> = {
         label: "แพ็คของเสร็จ",
         type: "forward",
         prob: "94%",
+        guardCondition: "warehouse.qcPassed === true && trackingNo != null",
+        controlMode: "HITL_APPROVAL",
       },
       {
         id: "e4",
@@ -83,6 +89,8 @@ export const WORKFLOW_PRESETS: Record<WorkflowPresetId, WorkflowPreset> = {
         label: "ลูกค้ารับของ",
         type: "forward",
         prob: "96%",
+        guardCondition: "pod.recipientSignaturePresent === true",
+        controlMode: "HYBRID_GUARD",
       },
       {
         id: "e5",
@@ -353,6 +361,8 @@ export const WORKFLOW_PRESETS: Record<WorkflowPresetId, WorkflowPreset> = {
         label: "หัวหน้า & พนักงานยืนยัน",
         type: "forward",
         prob: "92%",
+        guardCondition: "kpiWeightsSum === 100 && managerAck === true",
+        controlMode: "HITL_APPROVAL",
       },
       {
         id: "p2",
@@ -361,6 +371,8 @@ export const WORKFLOW_PRESETS: Record<WorkflowPresetId, WorkflowPreset> = {
         label: "ปิดรอบประเมินผล",
         type: "forward",
         prob: "90%",
+        guardCondition: "cycleWindow.closed === true && evidenceCount >= 1",
+        controlMode: "AUTOMATED",
       },
       {
         id: "p3",
@@ -369,6 +381,8 @@ export const WORKFLOW_PRESETS: Record<WorkflowPresetId, WorkflowPreset> = {
         label: "ส่งผลให้ผู้บริหาร",
         type: "forward",
         prob: "88%",
+        guardCondition: "aiDraftScoreReady && directManagerReviewed === true",
+        controlMode: "HITL_APPROVAL",
       },
       {
         id: "p4",
@@ -377,6 +391,8 @@ export const WORKFLOW_PRESETS: Record<WorkflowPresetId, WorkflowPreset> = {
         label: "อนุมัติ Curve สุดท้าย",
         type: "forward",
         prob: "98%",
+        guardCondition: "calibrationCommitteeQuorum >= 2 && curveApproved",
+        controlMode: "HITL_APPROVAL",
       },
       {
         id: "p5",
@@ -615,6 +631,8 @@ export const WORKFLOW_PRESETS: Record<WorkflowPresetId, WorkflowPreset> = {
         label: "NDID ผ่านเกณฑ์",
         type: "forward",
         prob: "74%",
+        guardCondition: "ndid.livenessScore >= 0.92 && amlSanctionClear",
+        controlMode: "HYBRID_GUARD",
       },
       {
         id: "f3",
@@ -623,6 +641,8 @@ export const WORKFLOW_PRESETS: Record<WorkflowPresetId, WorkflowPreset> = {
         label: "NCB ตอบกลับ",
         type: "forward",
         prob: "65%",
+        guardCondition: "ncb.consentTokenValid && dtiRatio <= 0.45",
+        controlMode: "AUTOMATED",
       },
       {
         id: "f4",
@@ -631,6 +651,8 @@ export const WORKFLOW_PRESETS: Record<WorkflowPresetId, WorkflowPreset> = {
         label: "อนุมัติวงเงิน",
         type: "forward",
         prob: "73%",
+        guardCondition: "creditOfficerSignOff === true && dualControlVerified",
+        controlMode: "HITL_APPROVAL",
       },
       {
         id: "f5",

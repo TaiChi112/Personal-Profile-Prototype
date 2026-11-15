@@ -1,6 +1,5 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
   ArrowLeft,
@@ -15,21 +14,28 @@ import {
   PanelLeft,
   PanelRight,
   Plug,
+  RefreshCw,
   RotateCcw,
   Save,
   Server,
   Share2,
+  Shield,
   SlidersHorizontal,
   TestTube2,
   Workflow,
   X,
 } from "lucide-react";
+import type React from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { AlertBanner } from "@/app/components/primitives";
 import { isPresetSlug } from "@/app/lib/stateflow/contracts";
 import { calculateComplexityMetrics } from "../engine/complexityEngine";
+import { canPerformAction } from "../engine/rbacEngine";
 import type { RolePerspective, WorkflowPresetId } from "../engine/types";
 import { WORKFLOW_PRESETS } from "../store/presets";
 import { composeGraph, useStateFlowStore } from "../store/useStateFlowStore";
 import { CustomStateModal } from "./CustomStateModal";
+import { GovernanceControlPlaneModal } from "./GovernanceControlPlaneModal";
 import {
   JsonBundleAndCrudModal,
   StateFlowToastAndFallbackBanner,
@@ -64,7 +70,12 @@ export function StateFlowWorkbench({
   const state = useStateFlowStore();
   const [isCustomModalOpen, setIsCustomModalOpen] = useState(false);
   const [isBundleModalOpen, setIsBundleModalOpen] = useState(false);
+  const [isGovernanceModalOpen, setIsGovernanceModalOpen] = useState(false);
   const [bundleModalTab, setBundleModalTab] = useState<"io" | "crud">("io");
+  const canWriteWorkflow = canPerformAction(
+    state.activeEnterpriseRole,
+    "workflow:write",
+  );
   const [isEnginePopoverOpen, setIsEnginePopoverOpen] = useState(false);
   const [viewSurface, setViewSurface] = useState<"hub" | "studio">(
     initialPresetId ? "studio" : "hub",
@@ -142,6 +153,7 @@ export function StateFlowWorkbench({
       }
 
       setIsHydrated(true);
+      await store.syncSessionGovernance();
       await store.loadWorkflowsFromApi();
     };
 
@@ -461,10 +473,29 @@ export function StateFlowWorkbench({
 
               <button
                 type="button"
+                data-testid="open-governance-btn"
+                onClick={() => setIsGovernanceModalOpen(true)}
+                title="Enterprise Multi-Tenant Workspaces, RBAC & MCP Gateway"
+                className="px-2 py-1.5 rounded-lg bg-slate-950 hover:bg-slate-800 border border-indigo-500/40 text-indigo-200 text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer"
+              >
+                <Shield className="w-3.5 h-3.5 text-indigo-400" />
+                <span className="hidden xl:inline font-mono">
+                  {state.activeWorkspaceId} · {state.activeEnterpriseRole}
+                </span>
+                <span className="xl:hidden">RBAC</span>
+              </button>
+
+              <button
+                type="button"
                 data-testid="save-workflow-btn"
-                disabled={state.isWorkflowSyncing}
+                disabled={state.isWorkflowSyncing || !canWriteWorkflow}
+                title={
+                  canWriteWorkflow
+                    ? "Save Workflow Snapshot"
+                    : `Role ${state.activeEnterpriseRole} lacks workflow:write permission`
+                }
                 onClick={handleSaveSnapshot}
-                className="px-2 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/40 text-emerald-300 text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                className="px-2 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/40 text-emerald-300 text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 <Save className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">
@@ -505,7 +536,13 @@ export function StateFlowWorkbench({
                 aria-label="Engine Status & Diagnostics"
                 aria-haspopup="dialog"
                 aria-expanded={isEnginePopoverOpen}
-                onClick={() => setIsEnginePopoverOpen((v) => !v)}
+                onClick={() => {
+                  const nextOpen = !isEnginePopoverOpen;
+                  setIsEnginePopoverOpen(nextOpen);
+                  if (nextOpen) {
+                    void state.fetchDbHealth();
+                  }
+                }}
                 title="Engineer Diagnostics & Guardrails Status"
                 className="hidden md:inline-flex px-2 py-1.5 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-700 text-slate-400 hover:text-white text-xs cursor-pointer"
               >
@@ -570,12 +607,52 @@ export function StateFlowWorkbench({
                     </button>
                   </div>
                   <div className="bg-slate-950 border border-slate-800 rounded-lg p-2.5 space-y-1 text-[11px] font-mono text-slate-300">
-                    <div>
-                      Storage:{" "}
-                      {state.persistenceModeBadge === "postgresql"
-                        ? "PostgreSQL (Prisma)"
-                        : "In-Memory Fallback (DB Ready)"}
+                    <div className="flex items-center justify-between gap-2">
+                      <span>
+                        Storage:{" "}
+                        {state.persistenceModeBadge === "postgresql"
+                          ? "PostgreSQL (Prisma)"
+                          : "In-Memory Fallback (DB Ready)"}
+                      </span>
+                      <button
+                        type="button"
+                        data-testid="refresh-db-health-btn"
+                        aria-label="Refresh Database Health"
+                        onClick={() => void state.fetchDbHealth()}
+                        className="text-cyan-400 hover:text-cyan-300 inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <RefreshCw
+                          className={`w-3 h-3 ${
+                            state.isDbHealthChecking ? "animate-spin" : ""
+                          }`}
+                        />
+                        <span>Probe</span>
+                      </button>
                     </div>
+                    {state.dbHealth && (
+                      <div className="text-[10px] text-slate-400 space-y-0.5 pt-0.5 border-t border-slate-800/80">
+                        <div>
+                          DB Probe: {state.dbHealth.status.toUpperCase()}{" "}
+                          (tables {state.dbHealth.presentTables.length}/8
+                          {state.dbHealth.latencyMs !== null
+                            ? `, ${state.dbHealth.latencyMs}ms`
+                            : ""}
+                          )
+                        </div>
+                        <div>
+                          Strict Policy:{" "}
+                          {state.dbHealth.strictMode
+                            ? "ON (503 Fail-Closed)"
+                            : "OFF (Fail-Open)"}
+                        </div>
+                        {state.dbHealth.counts && (
+                          <div>
+                            Seeded: {state.dbHealth.counts.workspaces} ws /{" "}
+                            {state.dbHealth.counts.workflows} wf
+                          </div>
+                        )}
+                      </div>
+                    )}
                     <div>
                       AI Bridge: {state.aiMode} ({state.aiSourceBadge})
                     </div>
@@ -619,6 +696,67 @@ export function StateFlowWorkbench({
               )}
             </div>
           </header>
+
+          {state.authEnforced && !state.authenticatedUserEmail && (
+            <div
+              data-testid="auth-required-banner"
+              className="px-3 pt-2 shrink-0"
+            >
+              <AlertBanner tone="warning">
+                Enterprise Auth enforcement is active for this environment.{" "}
+                <a
+                  href="/api/auth/signin"
+                  className="underline font-semibold text-white hover:text-blue-200"
+                >
+                  Sign in with Auth.js
+                </a>{" "}
+                to sync workspace snapshots and quotas.
+              </AlertBanner>
+            </div>
+          )}
+
+          {!canWriteWorkflow && (
+            <div
+              data-testid="rbac-readonly-banner"
+              className="px-3 pt-2 shrink-0"
+            >
+              <AlertBanner tone="warning">
+                Read-only RBAC preview active ({state.activeEnterpriseRole} in{" "}
+                {state.activeWorkspaceId}): workflow topology mutations and
+                snapshot saves are locked. Open RBAC to switch role.
+              </AlertBanner>
+            </div>
+          )}
+
+          {state.workspaceQuota &&
+            (state.workspaceQuota.softWarning ||
+              state.workspaceQuota.exceedsQuota) && (
+              <div
+                data-testid="workspace-quota-banner"
+                className="px-3 pt-2 shrink-0"
+              >
+                <AlertBanner
+                  tone={
+                    state.workspaceQuota.exceedsQuota ? "danger" : "warning"
+                  }
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span>
+                      {state.workspaceQuota.exceedsQuota
+                        ? `Workspace quota exhausted (${state.workspaceQuota.usedPoints} / ${state.workspaceQuota.quotaPoints} pts).`
+                        : `Workspace quota warning: ${state.workspaceQuota.utilizationPercent}% used (${state.workspaceQuota.remainingPoints} pts remaining).`}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setIsGovernanceModalOpen(true)}
+                      className="underline font-semibold text-white hover:text-cyan-200 cursor-pointer"
+                    >
+                      Manage Plan &amp; Quota
+                    </button>
+                  </div>
+                </AlertBanner>
+              </div>
+            )}
 
           {/* Compact Single-Strip Business Requirements Bar (Default = All Workflow) */}
           {state.panelVisibility.requirementBar && (
@@ -679,10 +817,9 @@ export function StateFlowWorkbench({
             </div>
 
             {/* Left Floating Drawer: Orchestrator Control Plane */}
-            <aside
+            <section
               id="panel-build"
               data-testid="panel-build"
-              role="region"
               aria-label="Orchestrator Control Plane Drawer"
               className={`${
                 state.activeMobileTab === "build"
@@ -698,13 +835,12 @@ export function StateFlowWorkbench({
                 onOpenCustomModal={() => setIsCustomModalOpen(true)}
                 onClose={() => state.toggleCanvasPanel("leftSidebar")}
               />
-            </aside>
+            </section>
 
             {/* Right Floating Drawer: Engineer & Client Inspector */}
-            <aside
+            <section
               id="panel-inspect"
               data-testid="panel-inspect"
-              role="region"
               aria-label="Inspector Drawer"
               className={`${
                 state.activeMobileTab === "inspect"
@@ -719,11 +855,11 @@ export function StateFlowWorkbench({
               <RightInspectorSidebar
                 onClose={() => state.toggleCanvasPanel("rightSidebar")}
               />
-            </aside>
+            </section>
           </div>
 
           {/* Mobile Bottom Tab Bar (Thumb-zone Navigation above z-40 floating terminal toggle) */}
-          <nav
+          <div
             data-testid="mobile-workbench-tabs"
             role="tablist"
             aria-label="Mobile Workbench Navigation"
@@ -768,7 +904,7 @@ export function StateFlowWorkbench({
                 </button>
               );
             })}
-          </nav>
+          </div>
         </>
       )}
 
@@ -792,6 +928,12 @@ export function StateFlowWorkbench({
             setViewSurface("studio");
           }
         }}
+      />
+
+      {/* Enterprise Governance & Multi-Tenant RBAC Modal */}
+      <GovernanceControlPlaneModal
+        open={isGovernanceModalOpen}
+        onClose={() => setIsGovernanceModalOpen(false)}
       />
 
       {/* Resilient Toast & Manual Clipboard Fallback Banner */}

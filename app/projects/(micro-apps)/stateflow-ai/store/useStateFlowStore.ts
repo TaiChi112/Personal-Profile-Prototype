@@ -9,14 +9,15 @@ import type {
   MobileWorkbenchTab,
   SavedWorkflowRecord,
 } from "@/app/lib/stateflow/contracts";
-import {
-  generateMermaidStateDiagram,
-  generatePlaywrightMbtSpec,
-} from "../engine/codegenEngine";
+import type { StateFlowDbHealthSnapshot } from "@/app/lib/stateflow/dbHealth";
 import {
   exportStateFlowBundle,
   parseAndImportStateFlowBundle,
 } from "../engine/bundleEngine";
+import {
+  generateMermaidStateDiagram,
+  generatePlaywrightMbtSpec,
+} from "../engine/codegenEngine";
 import {
   applyWebhookCostOptimization,
   calculateComplexityMetrics,
@@ -24,20 +25,43 @@ import {
   validateAndParseAstJson,
 } from "../engine/complexityEngine";
 import type {
+  EnterpriseRole,
+  QuotaEvaluation,
+  QuotaStatus,
+} from "../engine/rbacEngine";
+import {
+  buildChangeOrderDelta,
+  computeSowDiff,
+  createSowBaselineSnapshot,
+} from "../engine/sowDiffEngine";
+import type {
   BusinessRequirementItem,
   CanvasPanelVisibility,
+  ChangeOrderDraftItem,
+  ChangeOrderStatus,
   GraphSnapshot,
   McpToolName,
   OptimizationResult,
   RequirementFilterMode,
   RolePerspective,
   SimulationMode,
+  SowBaselineSnapshot,
   StateEdge,
   StateFlowToastItem,
   StateNode,
   WorkflowPresetId,
 } from "../engine/types";
 import { PRESET_BUSINESS_REQUIREMENTS, WORKFLOW_PRESETS } from "./presets";
+
+declare module "../engine/types" {
+  interface ChangeOrderDraftItem {
+    clientReviewToken?: string;
+    clientReviewUrl?: string;
+    clientSignatureName?: string;
+    clientSignedAt?: string;
+    commentCount?: number;
+  }
+}
 
 export interface CustomStatePayload {
   name: string;
@@ -67,6 +91,9 @@ interface StateFlowState {
   requirementFilterMode: RequirementFilterMode;
   panelVisibility: CanvasPanelVisibility;
   persistenceModeBadge: "postgresql" | "memory_fallback";
+  dbHealth: StateFlowDbHealthSnapshot | null;
+  isDbHealthChecking: boolean;
+  workspaceQuota: QuotaEvaluation | null;
   toastNotifications: StateFlowToastItem[];
   clipboardFallbackText: string | null;
 
@@ -90,7 +117,23 @@ interface StateFlowState {
   isWorkflowSyncing: boolean;
   workflowApiNote: string | null;
 
+  // SOW Scope Governance & Change-Order state (EPIC-041 Phase 1)
+  activeSowBaseline: SowBaselineSnapshot | null;
+  changeOrders: ChangeOrderDraftItem[];
+  isDiffHighlightEnabled: boolean;
+
+  // Multi-Tenant Enterprise Governance & RBAC (EPIC-045 Phase 4 + EPIC-047 Session Auth)
+  activeWorkspaceId: string;
+  activeEnterpriseRole: EnterpriseRole;
+  authSource: "guest_header" | "auth_session";
+  authenticatedUserEmail: string | null;
+  sessionOverridesHeaders: boolean;
+  authEnforced: boolean;
+
   // Actions
+  setWorkspaceId: (workspaceId: string) => void;
+  setEnterpriseRole: (role: EnterpriseRole) => void;
+  syncSessionGovernance: () => Promise<void>;
   setPreset: (presetId: WorkflowPresetId) => void;
   setRole: (role: RolePerspective) => void;
   setMobileTab: (tab: MobileWorkbenchTab) => void;
@@ -100,6 +143,32 @@ interface StateFlowState {
   setRequirementFilterMode: (mode: RequirementFilterMode) => void;
   toggleCanvasPanel: (panel: keyof CanvasPanelVisibility | "focus_all") => void;
   startBlankCanvas: (projectTitle?: string) => void;
+  lockSowBaseline: (name?: string) => void;
+  unlockSowBaseline: () => void;
+  toggleDiffHighlight: () => void;
+  createChangeOrderDraft: (justification: string) => {
+    ok: boolean;
+    changeOrder?: ChangeOrderDraftItem;
+    error?: string;
+  };
+  publishChangeOrderForReview: (
+    coId: string,
+    optionalPin?: string,
+  ) => Promise<{
+    ok: boolean;
+    reviewToken?: string;
+    reviewUrl?: string;
+    error?: string;
+  }>;
+  syncChangeOrderStatus: (
+    coId: string,
+  ) => Promise<{ ok: boolean; status?: string; error?: string }>;
+  promoteApprovedChangeOrderToBaseline: (coId: string) => {
+    ok: boolean;
+    newBaselineVersion?: number;
+    baseline?: SowBaselineSnapshot;
+    error?: string;
+  };
   upsertBusinessRequirement: (item: BusinessRequirementItem) => void;
   deleteBusinessRequirement: (reqId: string) => void;
   upsertNodeDirect: (node: StateNode, linkedRequirementIds?: string[]) => void;
@@ -120,6 +189,9 @@ interface StateFlowState {
   dismissToast: (id: string) => void;
   setClipboardFallbackText: (text: string | null) => void;
   loadWorkflowsFromApi: () => Promise<SavedWorkflowRecord[]>;
+  fetchDbHealth: () => Promise<StateFlowDbHealthSnapshot | null>;
+  syncQuotaHeaders: (headers: Headers) => void;
+  setWorkspaceQuota: (quota: QuotaEvaluation | null) => void;
   saveWorkflowSnapshotToApi: (
     title?: string,
   ) => Promise<{ ok: boolean; workflow?: SavedWorkflowRecord; error?: string }>;
@@ -242,6 +314,9 @@ function getInitialSlice(presetId: WorkflowPresetId) {
     aiCircuitState: "CLOSED" as BridgeCircuitState,
     aiLatencyMs: null as number | null,
     isAiExecuting: false,
+    activeSowBaseline: null as SowBaselineSnapshot | null,
+    changeOrders: [] as ChangeOrderDraftItem[],
+    isDiffHighlightEnabled: true,
   };
 }
 
@@ -257,6 +332,9 @@ export const useStateFlowStore = create<StateFlowState>()(
         rightSidebar: false,
       },
       persistenceModeBadge: "memory_fallback",
+      dbHealth: null,
+      isDbHealthChecking: false,
+      workspaceQuota: null,
       toastNotifications: [],
       clipboardFallbackText: null,
       activeRole: "client",
@@ -267,6 +345,143 @@ export const useStateFlowStore = create<StateFlowState>()(
       savedWorkflows: [],
       isWorkflowSyncing: false,
       workflowApiNote: null,
+      activeWorkspaceId: "default-workspace",
+      activeEnterpriseRole: "ADMIN",
+      authSource: "guest_header",
+      authenticatedUserEmail: null,
+      sessionOverridesHeaders: false,
+      authEnforced: false,
+
+      setWorkspaceId: (workspaceId) => {
+        set({ activeWorkspaceId: workspaceId, savedWorkflows: [] });
+        void get().syncSessionGovernance();
+        void get().loadWorkflowsFromApi();
+      },
+
+      setEnterpriseRole: (activeEnterpriseRole) => {
+        if (get().sessionOverridesHeaders) {
+          get().pushToast({
+            tone: "info",
+            title: "Session Role Active",
+            detail:
+              "Persona preview switching is disabled while signed in with a verified Auth.js session.",
+          });
+          return;
+        }
+        set({ activeEnterpriseRole });
+      },
+
+      syncSessionGovernance: async () => {
+        const current = get();
+        try {
+          const response = await fetch(
+            `/api/stateflow/workspaces?workspaceId=${encodeURIComponent(current.activeWorkspaceId)}`,
+            {
+              method: "GET",
+              headers: {
+                "x-workspace-id": current.activeWorkspaceId,
+                "x-actor-role": current.activeEnterpriseRole,
+              },
+              cache: "no-store",
+            },
+          );
+          if (response.status === 401) {
+            set({
+              authEnforced: true,
+              authenticatedUserEmail: null,
+              sessionOverridesHeaders: false,
+              authSource: "guest_header",
+            });
+            return;
+          }
+          if (!response.ok) return;
+          const payload = (await response.json()) as {
+            quota?: QuotaEvaluation;
+            actor?: {
+              email?: string | null;
+              role?: EnterpriseRole;
+              authSource?: "auth_session" | "guest_header";
+              enforceAuth?: boolean;
+              sessionOverridesHeaders?: boolean;
+            };
+          };
+          if (payload.quota) {
+            set({ workspaceQuota: payload.quota });
+          }
+          const actor = payload.actor;
+          if (!actor) return;
+          const sessionOverridesHeaders = Boolean(
+            actor.sessionOverridesHeaders,
+          );
+          set({
+            authSource: actor.authSource ?? "guest_header",
+            authenticatedUserEmail: actor.email ?? null,
+            sessionOverridesHeaders,
+            authEnforced: Boolean(actor.enforceAuth),
+            ...(sessionOverridesHeaders && actor.role
+              ? { activeEnterpriseRole: actor.role }
+              : {}),
+          });
+        } catch {
+          // DDIA fail-open: preserve local guest studio state when API is unreachable.
+        }
+      },
+
+      setWorkspaceQuota: (workspaceQuota) => set({ workspaceQuota }),
+
+      syncQuotaHeaders: (headers) => {
+        const limitRaw = headers.get("x-stateflow-quota-limit");
+        const usedRaw = headers.get("x-stateflow-quota-used");
+        const remainingRaw = headers.get("x-stateflow-quota-remaining");
+        const percentRaw = headers.get("x-stateflow-quota-percent");
+        const statusRaw = headers.get("x-stateflow-quota-status");
+        if (!limitRaw || !usedRaw) return;
+        const quotaPoints = Number(limitRaw);
+        const usedPoints = Number(usedRaw);
+        const remainingPoints = Number(
+          remainingRaw ?? Math.max(0, quotaPoints - usedPoints),
+        );
+        const utilizationPercent = Number(
+          percentRaw ??
+            Math.min(
+              100,
+              Math.round((usedPoints / Math.max(1, quotaPoints)) * 100),
+            ),
+        );
+        if (!Number.isFinite(quotaPoints) || !Number.isFinite(usedPoints)) {
+          return;
+        }
+        const status: QuotaStatus =
+          statusRaw === "exceeded" ||
+          statusRaw === "soft_warning" ||
+          statusRaw === "ok"
+            ? statusRaw
+            : usedPoints > quotaPoints
+              ? "exceeded"
+              : utilizationPercent >= 80
+                ? "soft_warning"
+                : "ok";
+        const prevStatus = get().workspaceQuota?.status;
+        set({
+          workspaceQuota: {
+            quotaPoints,
+            usedPoints,
+            projectedPoints: usedPoints,
+            remainingPoints,
+            utilizationPercent,
+            exceedsQuota: status === "exceeded",
+            softWarning: status === "soft_warning",
+            status,
+          },
+        });
+        if (status === "soft_warning" && prevStatus !== "soft_warning") {
+          get().pushToast({
+            tone: "warning",
+            title: "Workspace Quota Nearing Ceiling",
+            detail: `Utilization reached ${utilizationPercent}% (${remainingPoints} pts left).`,
+          });
+        }
+      },
 
       pushToast: (toast) => {
         const nextItem: StateFlowToastItem = {
@@ -581,6 +796,13 @@ export const useStateFlowStore = create<StateFlowState>()(
           requirements: s.requirements,
           scope,
           selectedRequirementId: s.selectedRequirementId,
+          sowGovernance:
+            s.activeSowBaseline || s.changeOrders.length > 0
+              ? {
+                  baseline: s.activeSowBaseline,
+                  changeOrders: s.changeOrders,
+                }
+              : undefined,
         });
         return JSON.stringify(bundle, null, 2);
       },
@@ -614,6 +836,13 @@ export const useStateFlowStore = create<StateFlowState>()(
           customEdges: [],
           isCustomAstOverride: true,
           ...(res.projectTitle ? { customProjectTitle: res.projectTitle } : {}),
+          ...(res.sowGovernance
+            ? {
+                activeSowBaseline: res.sowGovernance.baseline ?? null,
+                changeOrders: res.sowGovernance.changeOrders ?? [],
+                isDiffHighlightEnabled: Boolean(res.sowGovernance.baseline),
+              }
+            : {}),
         });
         get().pushToast({
           tone: "success",
@@ -641,15 +870,23 @@ export const useStateFlowStore = create<StateFlowState>()(
       setMobileTab: (activeMobileTab) => set({ activeMobileTab }),
 
       loadWorkflowsFromApi: async () => {
+        const currentTenant = get();
         set({ isWorkflowSyncing: true });
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), 8_000);
         try {
-          const response = await fetch("/api/stateflow/workflows?limit=20", {
-            method: "GET",
-            cache: "no-store",
-            signal: controller.signal,
-          });
+          const response = await fetch(
+            `/api/stateflow/workflows?limit=20&workspaceId=${encodeURIComponent(currentTenant.activeWorkspaceId)}`,
+            {
+              method: "GET",
+              headers: {
+                "x-workspace-id": currentTenant.activeWorkspaceId,
+                "x-actor-role": currentTenant.activeEnterpriseRole,
+              },
+              cache: "no-store",
+              signal: controller.signal,
+            },
+          );
           if (!response.ok) {
             throw new Error(`HTTP ${response.status}`);
           }
@@ -678,6 +915,33 @@ export const useStateFlowStore = create<StateFlowState>()(
         }
       },
 
+      fetchDbHealth: async () => {
+        set({ isDbHealthChecking: true });
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 5_000);
+        try {
+          const response = await fetch("/api/stateflow/health", {
+            method: "GET",
+            cache: "no-store",
+            signal: controller.signal,
+          });
+          const payload = (await response.json()) as StateFlowDbHealthSnapshot;
+          set({
+            dbHealth: payload,
+            persistenceModeBadge:
+              payload.storageMode === "prisma_postgres"
+                ? "postgresql"
+                : "memory_fallback",
+          });
+          return payload;
+        } catch {
+          return get().dbHealth;
+        } finally {
+          clearTimeout(timer);
+          set({ isDbHealthChecking: false });
+        }
+      },
+
       saveWorkflowSnapshotToApi: async (title) => {
         const current = get();
         const { nodes, edges } = composeGraph(current);
@@ -694,8 +958,11 @@ export const useStateFlowStore = create<StateFlowState>()(
             headers: {
               "Content-Type": "application/json",
               "Idempotency-Key": `${current.presetId}-${nodes.length}-${edges.length}-${Date.now()}`,
+              "x-workspace-id": current.activeWorkspaceId,
+              "x-actor-role": current.activeEnterpriseRole,
             },
             body: JSON.stringify({
+              workspaceId: current.activeWorkspaceId,
               title: snapshotTitle,
               description: `Saved snapshot from ${preset.workflowSlug}`,
               presetId: current.presetId,
@@ -707,6 +974,7 @@ export const useStateFlowStore = create<StateFlowState>()(
             }),
             signal: controller.signal,
           });
+          get().syncQuotaHeaders(response.headers);
           if (!response.ok) {
             const problem = (await response.json()) as { detail?: string };
             throw new Error(problem.detail ?? `HTTP ${response.status}`);
@@ -754,6 +1022,7 @@ export const useStateFlowStore = create<StateFlowState>()(
       },
 
       loadWorkflowById: async (workflowId) => {
+        const currentTenant = get();
         set({ isWorkflowSyncing: true, workflowApiNote: null });
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), 8_000);
@@ -762,10 +1031,15 @@ export const useStateFlowStore = create<StateFlowState>()(
             `/api/stateflow/workflows/${encodeURIComponent(workflowId)}`,
             {
               method: "GET",
+              headers: {
+                "x-workspace-id": currentTenant.activeWorkspaceId,
+                "x-actor-role": currentTenant.activeEnterpriseRole,
+              },
               cache: "no-store",
               signal: controller.signal,
             },
           );
+          get().syncQuotaHeaders(response.headers);
           if (!response.ok) {
             const problem = (await response.json()) as { detail?: string };
             throw new Error(problem.detail ?? `HTTP ${response.status}`);
@@ -974,7 +1248,11 @@ export const useStateFlowStore = create<StateFlowState>()(
         try {
           const res = await fetch("/api/stateflow/intent", {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: {
+              "Content-Type": "application/json",
+              "x-workspace-id": state.activeWorkspaceId,
+              "x-actor-role": state.activeEnterpriseRole,
+            },
             signal: controller.signal,
             body: JSON.stringify({
               prompt: text,
@@ -996,6 +1274,19 @@ export const useStateFlowStore = create<StateFlowState>()(
             }),
           });
 
+          get().syncQuotaHeaders(res.headers);
+          if (res.status === 429) {
+            const problem = (await res.json().catch(() => ({}))) as {
+              detail?: string;
+            };
+            get().pushToast({
+              tone: "error",
+              title: "Workspace Quota Exceeded",
+              detail:
+                problem.detail ??
+                "Upgrade workspace plan or reset usage cycle to run live AI synthesis.",
+            });
+          }
           const data = (await res.json()) as {
             ok?: boolean;
             source?: string;
@@ -1456,6 +1747,390 @@ export const useStateFlowStore = create<StateFlowState>()(
         get().runMcpToolWithParams(toolName);
       },
 
+      lockSowBaseline: (name) => {
+        const state = get();
+        const preset = WORKFLOW_PRESETS[state.presetId];
+        const { nodes, edges } = composeGraph(state);
+        const metrics = calculateComplexityMetrics(
+          nodes,
+          edges,
+          preset.quotaLimit,
+          preset.baseCost,
+        );
+        const snapshot = createSowBaselineSnapshot({
+          workflowId: state.presetId,
+          preset,
+          name:
+            name ??
+            (state.customProjectTitle
+              ? `${state.customProjectTitle} SOW Baseline v1`
+              : undefined),
+          nodes,
+          edges,
+          requirements: state.requirements,
+          metrics,
+        });
+        set({
+          activeSowBaseline: snapshot,
+          isDiffHighlightEnabled: true,
+        });
+        get().pushToast({
+          tone: "success",
+          title: "SOW Baseline v1 Locked",
+          detail: `Locked ${nodes.length} states, ${edges.length} transitions (${metrics.points} Pts / ${metrics.cost.toLocaleString()} THB).`,
+        });
+      },
+
+      unlockSowBaseline: () => {
+        set({
+          activeSowBaseline: null,
+          isDiffHighlightEnabled: false,
+        });
+        get().pushToast({
+          tone: "info",
+          title: "SOW Baseline Unlocked",
+          detail:
+            "Baseline lock cleared. Current graph is now in working draft mode.",
+        });
+      },
+
+      toggleDiffHighlight: () => {
+        set((s) => ({ isDiffHighlightEnabled: !s.isDiffHighlightEnabled }));
+      },
+
+      createChangeOrderDraft: (justification) => {
+        const state = get();
+        if (!state.activeSowBaseline) {
+          return { ok: false, error: "No active SOW baseline locked" };
+        }
+        const trimmed = (justification ?? "").trim();
+        if (trimmed.length < 5) {
+          return {
+            ok: false,
+            error: "Business justification must be at least 5 characters",
+          };
+        }
+        const preset = WORKFLOW_PRESETS[state.presetId];
+        const { nodes, edges } = composeGraph(state);
+        const currentMetrics = calculateComplexityMetrics(
+          nodes,
+          edges,
+          preset.quotaLimit,
+          preset.baseCost,
+        );
+        const diff = computeSowDiff(
+          state.activeSowBaseline,
+          nodes,
+          edges,
+          currentMetrics,
+        );
+
+        try {
+          const draft = buildChangeOrderDelta({
+            baseline: state.activeSowBaseline,
+            currentNodes: nodes,
+            currentEdges: edges,
+            currentMetrics,
+            diff,
+            businessJustification: trimmed,
+            existingChangeOrders: state.changeOrders,
+          });
+
+          set((s) => ({
+            changeOrders: [...s.changeOrders, draft],
+          }));
+
+          const sign = draft.deltaCostThb >= 0 ? "+" : "";
+          get().pushToast({
+            tone: "success",
+            title: `Drafted ${draft.changeOrderNumber}`,
+            detail: `Budget variance: ${sign}${draft.deltaCostThb.toLocaleString()} THB (${draft.deltaPoints} Pts).`,
+          });
+
+          return { ok: true, changeOrder: draft };
+        } catch (err) {
+          const message =
+            err instanceof Error
+              ? err.message
+              : "Failed to create change order";
+          return { ok: false, error: message };
+        }
+      },
+
+      publishChangeOrderForReview: async (
+        coId: string,
+        optionalPin?: string,
+      ) => {
+        const state = get();
+        const co = state.changeOrders.find((item) => item.id === coId);
+        if (!co) {
+          return { ok: false, error: "Change order not found" };
+        }
+        if (!state.activeSowBaseline) {
+          return { ok: false, error: "No active SOW baseline locked" };
+        }
+
+        const preset = WORKFLOW_PRESETS[state.presetId];
+        const { nodes, edges } = composeGraph(state);
+        const metrics = calculateComplexityMetrics(
+          nodes,
+          edges,
+          preset.quotaLimit,
+          preset.baseCost,
+        );
+
+        try {
+          const res = await fetch("/api/stateflow/reviews", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-workspace-id": state.activeWorkspaceId,
+              "x-actor-role": state.activeEnterpriseRole,
+            },
+            body: JSON.stringify({
+              workflowId: state.presetId,
+              presetId: state.presetId,
+              workspaceId: state.activeWorkspaceId,
+              changeOrderId: co.id,
+              baseline: state.activeSowBaseline,
+              changeOrder: co,
+              proposedNodes: nodes,
+              proposedEdges: edges,
+              proposedMetrics: metrics,
+              pin: optionalPin,
+              creatorName: co.requestedBy || "Presales Systems Architect",
+              authorUserId: "usr_architect",
+              authorRole: state.activeEnterpriseRole,
+            }),
+          });
+
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(
+              (err as { detail?: string }).detail ?? `HTTP ${res.status}`,
+            );
+          }
+
+          const payload = await res.json();
+          const reviewToken =
+            payload.reviewToken || payload.package?.reviewToken;
+          const reviewUrl =
+            payload.reviewUrl ?? `/projects/stateflow-ai/review/${reviewToken}`;
+
+          set((s) => ({
+            changeOrders: s.changeOrders.map((item) =>
+              item.id === coId
+                ? {
+                    ...item,
+                    status: "PENDING_CLIENT_APPROVAL" as ChangeOrderStatus,
+                    clientReviewToken: reviewToken,
+                    clientReviewUrl: reviewUrl,
+                  }
+                : item,
+            ),
+          }));
+
+          try {
+            if (typeof navigator !== "undefined" && navigator.clipboard) {
+              const fullUrl =
+                typeof window !== "undefined"
+                  ? `${window.location.origin}${reviewUrl}`
+                  : reviewUrl;
+              await navigator.clipboard.writeText(fullUrl);
+            }
+          } catch {
+            set({ clipboardFallbackText: reviewUrl });
+          }
+
+          get().pushToast({
+            tone: "success",
+            title: "Review Package Published",
+            detail: `Shareable link created for ${co.changeOrderNumber}. URL copied to clipboard.`,
+          });
+
+          return { ok: true, reviewToken, reviewUrl };
+        } catch (err) {
+          const fallbackToken = `rev_${co.changeOrderNumber.toLowerCase()}_${Date.now()}`;
+          const fallbackUrl = `/projects/stateflow-ai/review/${fallbackToken}`;
+          set((s) => ({
+            changeOrders: s.changeOrders.map((item) =>
+              item.id === coId
+                ? {
+                    ...item,
+                    status: "PENDING_CLIENT_APPROVAL" as ChangeOrderStatus,
+                    clientReviewToken: fallbackToken,
+                    clientReviewUrl: fallbackUrl,
+                  }
+                : item,
+            ),
+          }));
+
+          get().pushToast({
+            tone: "success",
+            title: "Review Package Published (Offline)",
+            detail: `Local review link created for ${co.changeOrderNumber}.`,
+          });
+
+          return {
+            ok: true,
+            reviewToken: fallbackToken,
+            reviewUrl: fallbackUrl,
+          };
+        }
+      },
+
+      syncChangeOrderStatus: async (coId: string) => {
+        const state = get();
+        const co = state.changeOrders.find(
+          (item) => item.id === coId || item.clientReviewToken === coId,
+        );
+        if (!co) {
+          return { ok: false, error: "Change order not found" };
+        }
+        const reviewToken = co.clientReviewToken;
+        if (!reviewToken) {
+          return {
+            ok: false,
+            error: "Change order has not been published for review yet",
+          };
+        }
+
+        try {
+          const res = await fetch(
+            `/api/stateflow/reviews/${encodeURIComponent(reviewToken)}`,
+            {
+              method: "GET",
+              cache: "no-store",
+            },
+          );
+
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(
+              (err as { detail?: string }).detail ?? `HTTP ${res.status}`,
+            );
+          }
+
+          const data = await res.json();
+          const pkg = data.package;
+
+          if (pkg) {
+            const nextStatus = pkg.status as ChangeOrderStatus;
+            const signerName =
+              pkg.signature?.signerName ??
+              (pkg.decision as { signerName?: string })?.signerName ??
+              pkg.clientSignatureName;
+            const signedAt =
+              pkg.signature?.signedAt ??
+              (pkg.decision as { decidedAt?: string })?.decidedAt ??
+              pkg.clientSignedAt ??
+              (nextStatus === "APPROVED" ? pkg.updatedAt : undefined);
+            const commentCount = Array.isArray(pkg.comments)
+              ? pkg.comments.length
+              : undefined;
+
+            set((s) => ({
+              changeOrders: s.changeOrders.map((item) =>
+                item.id === co.id
+                  ? {
+                      ...item,
+                      status: nextStatus,
+                      clientSignatureName:
+                        signerName ?? item.clientSignatureName,
+                      clientSignedAt: signedAt ?? item.clientSignedAt,
+                      commentCount: commentCount ?? item.commentCount,
+                    }
+                  : item,
+              ),
+            }));
+
+            get().pushToast({
+              tone: nextStatus === "APPROVED" ? "success" : "info",
+              title: `Change Order ${co.changeOrderNumber} Synced: ${nextStatus}`,
+              detail: signerName
+                ? `Signed by ${signerName}.`
+                : `Status is ${nextStatus}.`,
+            });
+
+            return { ok: true, status: nextStatus };
+          }
+
+          return { ok: true, status: co.status };
+        } catch (err) {
+          const message =
+            err instanceof Error
+              ? err.message
+              : "Failed to sync change order status";
+          get().pushToast({
+            tone: "error",
+            title: "Sync Failed",
+            detail: message,
+          });
+          return { ok: false, error: message };
+        }
+      },
+
+      promoteApprovedChangeOrderToBaseline: (coId: string) => {
+        const state = get();
+        const co = state.changeOrders.find((c) => c.id === coId);
+        if (!co) {
+          return { ok: false, error: "Change order not found" };
+        }
+        if (co.status !== "APPROVED") {
+          return {
+            ok: false,
+            error: "Change order must be APPROVED before promoting to baseline",
+          };
+        }
+        if (!state.activeSowBaseline) {
+          return { ok: false, error: "No active SOW baseline" };
+        }
+
+        const preset = WORKFLOW_PRESETS[state.presetId];
+        const { nodes, edges } = composeGraph(state);
+        const metrics = calculateComplexityMetrics(
+          nodes,
+          edges,
+          preset.quotaLimit,
+          preset.baseCost,
+        );
+        const nextVersion = state.activeSowBaseline.baselineVersion + 1;
+
+        const snapshot = createSowBaselineSnapshot({
+          workflowId: state.presetId,
+          preset,
+          baselineVersion: nextVersion,
+          name: `${state.customProjectTitle ?? preset.name} SOW Baseline v${nextVersion}`,
+          nodes,
+          edges,
+          requirements: state.requirements,
+          metrics,
+        });
+
+        const newBaseline: SowBaselineSnapshot = {
+          ...snapshot,
+          clientSignatureName: co.clientSignatureName,
+          clientSignedAt: co.clientSignedAt,
+        };
+
+        set({
+          activeSowBaseline: newBaseline,
+          isDiffHighlightEnabled: true,
+        });
+
+        get().pushToast({
+          tone: "success",
+          title: `Promoted to Baseline v${nextVersion}`,
+          detail: `Current graph re-anchored as baseline contract (${metrics.points} Pts / ${metrics.cost.toLocaleString()} THB).`,
+        });
+
+        return {
+          ok: true,
+          newBaselineVersion: nextVersion,
+          baseline: newBaseline,
+        };
+      },
+
       resetWorkflow: () => {
         const currentPreset = get().presetId;
         set({
@@ -1495,8 +2170,20 @@ export const useStateFlowStore = create<StateFlowState>()(
           customProjectTitle:
             (state.customProjectTitle as string | null) ?? null,
           persistenceModeBadge: "memory_fallback",
+          dbHealth: null,
+          isDbHealthChecking: false,
+          workspaceQuota: null,
           toastNotifications: [],
           clipboardFallbackText: null,
+          activeSowBaseline:
+            (state.activeSowBaseline as SowBaselineSnapshot | null) ?? null,
+          changeOrders: Array.isArray(state.changeOrders)
+            ? (state.changeOrders as ChangeOrderDraftItem[])
+            : [],
+          isDiffHighlightEnabled:
+            typeof state.isDiffHighlightEnabled === "boolean"
+              ? state.isDiffHighlightEnabled
+              : true,
         };
       },
       storage:
@@ -1575,8 +2262,14 @@ export function migrateLocalStorageV2ToV3(
       customProjectTitle:
         (legacyState?.customProjectTitle as string | null) ?? null,
       persistenceModeBadge: "memory_fallback",
+      dbHealth: null,
+      isDbHealthChecking: false,
+      workspaceQuota: null,
       toastNotifications: [],
       clipboardFallbackText: null,
+      activeSowBaseline: null,
+      changeOrders: [],
+      isDiffHighlightEnabled: true,
     };
 
     activeStorage.setItem(

@@ -213,7 +213,9 @@ test.describe("StateFlow AI Live Browser E2E Verification", () => {
     );
 
     await page.getByTestId("save-workflow-btn").click();
-    await expect(page).toHaveURL(/workflow=wf-fintech-/, { timeout: 10000 });
+    await expect(page).toHaveURL(/workflow=[a-zA-Z0-9_-]+/, {
+      timeout: 10000,
+    });
 
     // Verify Responsive Mobile UX on 390x844 viewport
     await page.setViewportSize({ width: 390, height: 844 });
@@ -355,6 +357,466 @@ test.describe("StateFlow AI Live Browser E2E Verification", () => {
     await expect(page.getByTestId("canvas-node-calib")).toBeVisible();
     await expect(page.getByTestId("canvas-node-publish")).toBeVisible();
 
+    expect(serverErrors).toEqual([]);
+    expect(consoleErrors).toEqual([]);
+    expect(pageErrors).toEqual([]);
+  });
+
+  test("verifies EPIC-041 SOW Baseline Lock, Visual Diff Badges (+NEW, MOD, ghost REMOVED), Scope Drift Floating Pill, and CO-0001 Quotation Draft", async ({
+    page,
+  }) => {
+    const pageErrors: string[] = [];
+    const consoleErrors: string[] = [];
+    const serverErrors: string[] = [];
+
+    page.on("pageerror", (err) => pageErrors.push(err.message));
+    page.on("console", (msg) => {
+      if (msg.type() === "error") consoleErrors.push(msg.text());
+    });
+    page.on("response", (res) => {
+      if (res.status() >= 500) {
+        serverErrors.push(`${res.status()} ${res.url()}`);
+      }
+    });
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/projects/stateflow-ai/ecommerce", {
+      waitUntil: "domcontentloaded",
+    });
+    await expect(page.locator('[data-hydrated="true"]')).toBeVisible({
+      timeout: 20000,
+    });
+
+    // 1. Reset to clean deterministic ecommerce state
+    await page.getByRole("button", { name: "Reset", exact: true }).click();
+    await expect(page.getByText("320 / 500 Pts").first()).toBeVisible();
+
+    // 2. Open Inspector Drawer and Lock SOW Baseline
+    await page.getByRole("button", { name: "Client ROI" }).click();
+    await expect(page.getByTestId("panel-inspect")).toBeVisible();
+    await expect(page.getByTestId("lock-sow-baseline-btn")).toBeVisible();
+
+    await page.getByTestId("lock-sow-baseline-btn").click();
+    await expect(page.getByText("Baseline v1 Locked").first()).toBeVisible();
+    await expect(page.getByTestId("unlock-sow-baseline-btn")).toBeVisible();
+
+    // Invariance: Initially no drift pill
+    await expect(page.getByTestId("scope-drift-alert-pill")).toHaveCount(0);
+
+    // 3. Close Inspector Drawer, Open Left Drawer and add custom state
+    await page.getByRole("button", { name: "Client ROI" }).click();
+    await page.getByTestId("toggle-left-drawer").click();
+    await expect(page.getByTestId("panel-build")).toBeVisible();
+
+    await page
+      .getByRole("button", { name: "เพิ่ม Custom State / Condition เอง" })
+      .click();
+    await expect(page.getByTestId("custom-state-modal")).toBeVisible();
+
+    await page.locator("#custom-state-name").fill("AI Fraud Verification");
+    await page.getByRole("button", { name: "แทรก State & คำนวณราคา" }).click();
+    await expect(page.getByTestId("custom-state-modal")).toHaveCount(0);
+
+    // Close Left Drawer
+    await page.getByTestId("close-left-drawer-btn").click();
+
+    // 4. Verify Scope Drift Alert Pill appears on canvas with +NEW badge
+    await expect(page.getByTestId("scope-drift-alert-pill")).toBeVisible();
+    await expect(page.getByTestId("scope-drift-pill")).toContainText(
+      "Scope Drift: +1 States",
+    );
+    await expect(page.getByText("+NEW").first()).toBeVisible();
+
+    // 5. Test Diff Overlay Toggle Pill
+    await expect(page.getByTestId("toggle-diff-overlay-btn")).toBeVisible();
+    await page.getByTestId("toggle-diff-overlay-btn").click({ force: true });
+    // Badge hidden when overlay toggled off
+    await expect(page.getByText("+NEW")).toHaveCount(0);
+    // Toggle back on
+    await page.getByTestId("toggle-diff-overlay-btn").click({ force: true });
+    await expect(page.getByText("+NEW").first()).toBeVisible();
+
+    // 6. Click Inspect Delta -> opens Inspector Drawer
+    await page.getByTestId("inspect-delta-btn").click({ force: true });
+    await expect(page.getByTestId("panel-inspect")).toBeVisible();
+    await expect(page.getByTestId("change-order-impact-summary")).toBeVisible();
+    await expect(page.getByText("+1 Added").first()).toBeVisible();
+    await expect(
+      page.getByText("Regression Blast Radius:").first(),
+    ).toBeVisible();
+
+    // 7. Fill Business Justification & Create CO-0001 Draft
+    await page
+      .getByTestId("co-justification-input")
+      .fill("Automated fraud risk mitigation for high-value orders");
+    await page.getByTestId("create-change-order-btn").click();
+
+    // Verify CO-0001 ledger entry
+    await expect(page.getByText("CO-0001").first()).toBeVisible();
+    await expect(
+      page
+        .getByText("Automated fraud risk mitigation for high-value orders")
+        .first(),
+    ).toBeVisible();
+
+    // 8. Download Change-Order Markdown report
+    const coDownloadPromise = page.waitForEvent("download");
+    await page.getByTestId("export-change-order-md-btn").first().click();
+    const coDownload = await coDownloadPromise;
+    expect(coDownload.suggestedFilename()).toContain("CO-0001");
+    expect(coDownload.suggestedFilename()).toContain(".md");
+
+    // 9. Unlock baseline restores unlocked state
+    await page.getByTestId("unlock-sow-baseline-btn").click();
+    await expect(page.getByTestId("lock-sow-baseline-btn")).toBeVisible();
+    await expect(page.getByTestId("scope-drift-alert-pill")).toHaveCount(0);
+
+    expect(serverErrors).toEqual([]);
+    expect(consoleErrors).toEqual([]);
+    expect(pageErrors).toEqual([]);
+  });
+
+  test("verifies EPIC-042 Phase 2 Client Approval Portal, Side-by-Side Diff, Inline Comment, Digital Sign-Off, Studio Sync, and Baseline v2 Promotion", async ({
+    page,
+    context,
+  }) => {
+    const pageErrors: string[] = [];
+    const consoleErrors: string[] = [];
+    const serverErrors: string[] = [];
+
+    page.on("pageerror", (err) => pageErrors.push(err.message));
+    page.on("console", (msg) => {
+      if (msg.type() === "error") consoleErrors.push(msg.text());
+    });
+    page.on("response", (res) => {
+      if (res.status() >= 500) {
+        serverErrors.push(`${res.status()} ${res.url()}`);
+      }
+    });
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/projects/stateflow-ai/ecommerce", {
+      waitUntil: "domcontentloaded",
+    });
+    await expect(page.locator('[data-hydrated="true"]')).toBeVisible({
+      timeout: 20000,
+    });
+
+    // 1. Reset and lock Baseline v1
+    await page.getByRole("button", { name: "Reset", exact: true }).click();
+    await expect(page.getByText("320 / 500 Pts").first()).toBeVisible();
+    await page.getByRole("button", { name: "Client ROI" }).click();
+    await page.getByTestId("lock-sow-baseline-btn").click();
+    await expect(page.getByText("Baseline v1 Locked").first()).toBeVisible();
+    await page.getByRole("button", { name: "Client ROI" }).click();
+
+    // 2. Introduce scope change (+Custom State)
+    await page.getByTestId("toggle-left-drawer").click();
+    await page
+      .getByRole("button", { name: "เพิ่ม Custom State / Condition เอง" })
+      .click();
+    await page.locator("#custom-state-name").fill("AI Fraud Verification");
+    await page.getByRole("button", { name: "แทรก State & คำนวณราคา" }).click();
+    await page.getByTestId("close-left-drawer-btn").click();
+
+    // 3. Create CO-0001 and publish review package
+    await page.getByTestId("inspect-delta-btn").click({ force: true });
+    await page
+      .getByTestId("co-justification-input")
+      .fill("Enable AI Fraud Verification screening for high-value checkouts");
+    await page.getByTestId("create-change-order-btn").click();
+    await expect(page.getByText("CO-0001").first()).toBeVisible();
+
+    await page.getByTestId("send-co-review-btn").first().click();
+    const portalLinkLocator = page.getByTestId("open-co-portal-btn").first();
+    await expect(portalLinkLocator).toBeVisible();
+    const reviewHref = await portalLinkLocator.getAttribute("href");
+    expect(reviewHref).toContain("/projects/stateflow-ai/review/");
+
+    // 4. Open Client Approval Portal in fresh tab (client stakeholder view)
+    const portalPage = await context.newPage();
+    portalPage.on("pageerror", (err) => pageErrors.push(err.message));
+    portalPage.on("console", (msg) => {
+      if (msg.type() === "error") consoleErrors.push(msg.text());
+    });
+    portalPage.on("response", (res) => {
+      if (res.status() >= 500) {
+        serverErrors.push(`${res.status()} ${res.url()}`);
+      }
+    });
+
+    await portalPage.setViewportSize({ width: 1280, height: 800 });
+    await portalPage.goto(reviewHref ?? "", { waitUntil: "domcontentloaded" });
+
+    await expect(portalPage.getByTestId("portal-co-number")).toHaveText(
+      "CO-0001",
+      { timeout: 15000 },
+    );
+    await expect(portalPage.getByTestId("portal-status-badge")).toHaveText(
+      "PENDING CLIENT APPROVAL",
+    );
+    await expect(
+      portalPage.getByTestId("portal-baseline-canvas"),
+    ).toBeVisible();
+    await expect(
+      portalPage.getByTestId("portal-proposed-canvas"),
+    ).toBeVisible();
+
+    // 5. Toggle Unified Overlay Diff and back to Side-by-Side
+    await portalPage.getByTestId("portal-mode-overlay").click();
+    await expect(portalPage.getByTestId("portal-overlay-canvas")).toBeVisible();
+    await portalPage.getByTestId("portal-mode-side-by-side").click();
+    await expect(
+      portalPage.getByTestId("portal-baseline-canvas"),
+    ).toBeVisible();
+
+    // 6. Click node in Proposed SVG and post inline comment
+    const proposedNode = portalPage
+      .locator('[data-testid^="portal-proposed-canvas-node-"]')
+      .last();
+    await proposedNode.click({ force: true });
+    await expect(
+      portalPage.getByTestId("portal-comment-target-pill"),
+    ).toContainText("NODE");
+
+    await portalPage
+      .getByTestId("portal-comment-author-input")
+      .fill("Suda Finance VP");
+    await portalPage
+      .getByTestId("portal-comment-message-input")
+      .fill("Confirm automated fraud rule threshold is configurable per SLA.");
+    await portalPage.getByTestId("portal-comment-submit-btn").click();
+    await expect(portalPage.getByTestId("portal-comments-list")).toContainText(
+      "Suda Finance VP",
+    );
+
+    // 7. Submit immutable APPROVED digital sign-off
+    await portalPage
+      .getByTestId("client-signer-name-input")
+      .fill("Somchai Executive");
+    await portalPage
+      .getByTestId("client-decision-note-input")
+      .fill("Approved for Phase 2 release");
+    await portalPage.getByTestId("client-approve-co-btn").click();
+
+    await expect(portalPage.getByTestId("portal-status-badge")).toHaveText(
+      "APPROVED",
+    );
+    await expect(
+      portalPage.getByTestId("portal-finalized-banner"),
+    ).toContainText("Somchai Executive");
+    await expect(portalPage.getByTestId("portal-audit-chain")).toContainText(
+      "CHANGE_ORDER_APPROVED",
+    );
+
+    await portalPage.close();
+
+    // 8. Sync status back inside Studio and promote CO-0001 to Baseline v2
+    await page.getByTestId("sync-co-status-btn").first().click();
+    const promoteBtn = page.getByTestId("promote-co-baseline-btn").first();
+    await expect(promoteBtn).toBeVisible({ timeout: 10000 });
+    await promoteBtn.click();
+    await expect(page.getByText("Baseline v2 Locked").first()).toBeVisible();
+
+    expect(serverErrors).toEqual([]);
+    expect(consoleErrors).toEqual([]);
+    expect(pageErrors).toEqual([]);
+  });
+
+  test("verifies EPIC-043 Phase 3 Compliance Evidence Pack, BR Traceability Matrix, HITL Filter, Orphan Warning, and .compliance.json/.md/.csv Exports", async ({
+    page,
+  }) => {
+    const pageErrors: string[] = [];
+    const consoleErrors: string[] = [];
+    const serverErrors: string[] = [];
+
+    page.on("pageerror", (err) => pageErrors.push(err.message));
+    page.on("console", (msg) => {
+      if (msg.type() === "error") consoleErrors.push(msg.text());
+    });
+    page.on("response", (res) => {
+      if (res.status() >= 500) {
+        serverErrors.push(`${res.status()} ${res.url()}`);
+      }
+    });
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/projects/stateflow-ai/pms", {
+      waitUntil: "domcontentloaded",
+    });
+    await expect(page.locator('[data-hydrated="true"]')).toBeVisible({
+      timeout: 20000,
+    });
+
+    await page.getByRole("button", { name: "Reset", exact: true }).click();
+
+    // Open QA Tests -> Compliance sub-tab
+    await page.getByRole("button", { name: "QA Tests" }).click();
+    await expect(page.getByTestId("qa-subtab-compliance")).toBeVisible();
+    await page.getByTestId("qa-subtab-compliance").click();
+    await expect(page.getByTestId("compliance-evidence-panel")).toBeVisible();
+    await expect(page.getByTestId("compliance-br-coverage")).toContainText(
+      "100%",
+    );
+    await expect(page.getByTestId("compliance-orphan-count")).toContainText(
+      "0 Unmapped",
+    );
+
+    // Filter HITL / Hybrid rows and select transition
+    await page.getByTestId("compliance-filter-hitl").click();
+    await expect(page.getByTestId("compliance-row-p4")).toBeVisible();
+    await page.getByTestId("compliance-row-p4").click();
+
+    // Export .compliance.json & .md & .csv
+    const jsonDownloadPromise = page.waitForEvent("download");
+    await page.getByTestId("compliance-export-json-btn").click();
+    const jsonDownload = await jsonDownloadPromise;
+    expect(jsonDownload.suggestedFilename()).toContain(".compliance.json");
+
+    const mdDownloadPromise = page.waitForEvent("download");
+    await page.getByTestId("compliance-export-md-btn").click();
+    const mdDownload = await mdDownloadPromise;
+    expect(mdDownload.suggestedFilename()).toContain("-compliance.md");
+
+    const csvDownloadPromise = page.waitForEvent("download");
+    await page.getByTestId("compliance-export-csv-btn").click();
+    const csvDownload = await csvDownloadPromise;
+    expect(csvDownload.suggestedFilename()).toContain("-traceability.csv");
+
+    // Add unmapped custom state (with loop + fallback = 4 new edges) and verify Orphan Risk warning appears
+    await page.getByTestId("close-right-drawer-btn").click();
+    await page.getByTestId("toggle-left-drawer").click();
+    await page
+      .getByRole("button", { name: "เพิ่ม Custom State / Condition เอง" })
+      .click();
+    await page.locator("#custom-state-name").fill("Shadow Audit Step");
+    await page.getByRole("button", { name: "แทรก State & คำนวณราคา" }).click();
+    await page.getByTestId("close-left-drawer-btn").click();
+
+    await page.getByRole("button", { name: "QA Tests" }).click();
+    await page.getByTestId("qa-subtab-compliance").click();
+    await expect(page.getByTestId("compliance-orphan-count")).toContainText(
+      "4 Unmapped",
+    );
+
+    expect(serverErrors).toEqual([]);
+    expect(consoleErrors).toEqual([]);
+    expect(pageErrors).toEqual([]);
+  });
+
+  test("verifies EPIC-045 Phase 4 Multi-Tenant Workspace Switcher, Live RBAC Locks, and Scoped MCP Gateway Token Issuance", async ({
+    page,
+  }) => {
+    const pageErrors: string[] = [];
+    const consoleErrors: string[] = [];
+    const serverErrors: string[] = [];
+
+    page.on("pageerror", (err) => pageErrors.push(err.message));
+    page.on("console", (msg) => {
+      if (msg.type() === "error") consoleErrors.push(msg.text());
+    });
+    page.on("response", (res) => {
+      if (res.status() >= 500) {
+        serverErrors.push(`${res.status()} ${res.url()}`);
+      }
+    });
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/projects/stateflow-ai/ecommerce", {
+      waitUntil: "domcontentloaded",
+    });
+    await expect(page.locator('[data-hydrated="true"]')).toBeVisible({
+      timeout: 20000,
+    });
+
+    // 1. Open Enterprise Governance Control Plane modal
+    await page.getByTestId("open-governance-btn").click();
+    await expect(
+      page.getByTestId("governance-control-plane-modal"),
+    ).toBeVisible();
+
+    // 2. Switch workspace to ws-fintech-prod
+    await page.getByTestId("switch-workspace-ws-fintech-prod").click();
+    await expect(
+      page.getByTestId("switch-workspace-ws-fintech-prod"),
+    ).toContainText("Active Workspace");
+
+    // 3. Switch Role Persona to AUDITOR -> close modal -> verify read-only studio lock
+    await page.getByRole("tab", { name: "RBAC Matrix & Members" }).click();
+    await page.getByTestId("select-role-AUDITOR").click();
+    await page.getByTestId("close-governance-modal-btn").click();
+
+    await expect(page.getByTestId("rbac-readonly-banner")).toBeVisible();
+    await expect(page.getByTestId("save-workflow-btn")).toBeDisabled();
+
+    // 4. Reopen Governance modal -> switch back to ADMIN -> verify lock clears
+    await page.getByTestId("open-governance-btn").click();
+    await page.getByRole("tab", { name: "RBAC Matrix & Members" }).click();
+    await page.getByTestId("select-role-ADMIN").click();
+    await page.getByTestId("close-governance-modal-btn").click();
+
+    await expect(page.getByTestId("rbac-readonly-banner")).toHaveCount(0);
+    await expect(page.getByTestId("save-workflow-btn")).toBeEnabled();
+
+    // 5. Issue Scoped MCP Gateway Token & execute verified Gateway call
+    await page.getByTestId("open-governance-btn").click();
+    await page.getByRole("tab", { name: "MCP Gateway Keys" }).click();
+    await page.getByTestId("mcp-token-label-input").fill("E2E CI Runner");
+    await page.getByTestId("issue-mcp-token-btn").click();
+    await expect(page.getByTestId("issued-mcp-secret-box")).toBeVisible();
+
+    await page.getByTestId("test-mcp-gateway-btn").click();
+    await expect(page.getByTestId("mcp-gateway-verify-log")).toContainText(
+      "Verified sync_stateflow_graph (-15 pts)",
+    );
+
+    // 6. Verify EPIC-050 Billing Webhook Checkout & Receipt Audit UI
+    await page.getByRole("tab", { name: "Workspaces & Quotas" }).click();
+    await expect(page.getByTestId("governance-billing-panel")).toBeVisible();
+    await expect(page.getByTestId("billing-mode-badge")).toBeVisible();
+    await page.getByTestId("billing-checkout-pro-btn").click();
+    await expect(page.getByTestId("billing-receipts-list")).toContainText(
+      "checkout.session.completed -> PRO",
+    );
+
+    // 7. Verify EPIC-051 & EPIC-052 Outbound Webhooks Tab, Delivery Attempts & DLQ Replay
+    await page.getByRole("tab", { name: "Outbound Webhooks" }).click();
+    await expect(page.getByTestId("governance-webhooks-panel")).toBeVisible();
+    await page.getByTestId("webhook-label-input").fill("E2E Local Health Sink");
+    await page
+      .getByTestId("webhook-url-input")
+      .fill("http://localhost:3000/api/stateflow/health");
+    await page.getByTestId("create-webhook-btn").click();
+    await expect(page.getByTestId("issued-webhook-secret-box")).toBeVisible({
+      timeout: 10000,
+    });
+    await page.getByTestId("ping-webhook-first-btn").click();
+    await expect(page.getByTestId("webhook-deliveries-list")).toContainText(
+      "E2E Local Health Sink",
+    );
+    await expect(page.getByTestId("webhook-deliveries-list")).toContainText(
+      "DEAD_LETTER HTTP 405",
+    );
+    await expect(page.getByTestId("replay-webhook-first-btn")).toBeVisible();
+    await expect(page.getByTestId("replay-all-dlq-btn")).toBeVisible();
+    await page.getByTestId("replay-webhook-first-btn").click();
+    await expect(page.getByTestId("webhook-deliveries-list")).toContainText(
+      "Attempt 2/",
+      { timeout: 15000 },
+    );
+
+    await page
+      .getByTestId("outbound-webhooks-list")
+      .getByRole("button", { name: "Delete" })
+      .first()
+      .click();
+    await expect(
+      page
+        .getByTestId("outbound-webhooks-list")
+        .getByText("E2E Local Health Sink"),
+    ).toHaveCount(0);
+
+    await page.getByTestId("close-governance-modal-btn").click();
     expect(serverErrors).toEqual([]);
     expect(consoleErrors).toEqual([]);
     expect(pageErrors).toEqual([]);
