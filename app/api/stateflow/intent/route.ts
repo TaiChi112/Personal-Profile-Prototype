@@ -4,6 +4,12 @@ import {
   executeGeminiBridge,
   redactPiiPayload,
 } from "@/app/lib/ai/bridgeRuntime";
+import { checkAndMeterWorkspaceQuota } from "@/app/lib/stateflow/quotaMetering";
+import {
+  authorizeStateFlowRequest,
+  buildVerifiedStateFlowHeaders,
+} from "@/app/lib/stateflow/sessionAuth";
+import { METERED_OPERATION_COSTS } from "@/app/projects/(micro-apps)/stateflow-ai/engine/rbacEngine";
 
 const RequestSchema = z.object({
   prompt: z.string().trim().min(1).max(2000),
@@ -64,6 +70,14 @@ const StateFlowPatchSchema = z.object({
 });
 
 export async function POST(req: Request) {
+  const authz = await authorizeStateFlowRequest(req, {
+    instance: "/api/stateflow/intent",
+    permission: "workflow:write",
+  });
+  if (!authz.ok) return authz.response;
+
+  const { tenant, meta } = authz;
+
   let body: unknown;
   try {
     body = await req.json();
@@ -85,6 +99,16 @@ export async function POST(req: Request) {
       { status: 400 },
     );
   }
+
+  const preflightQuota = await checkAndMeterWorkspaceQuota({
+    workspaceId: tenant.workspaceId,
+    costPoints: METERED_OPERATION_COSTS.AI_INTENT,
+    operation: "AI_INTENT",
+    detail: `AI Intent (${parsed.data.presetId})`,
+    instance: "/api/stateflow/intent",
+    commit: false,
+  });
+  if (!preflightQuota.ok) return preflightQuota.response;
 
   const { sanitized } = redactPiiPayload(parsed.data, [], {
     routeKey: "stateflow:intent",
@@ -110,21 +134,56 @@ export async function POST(req: Request) {
   });
 
   if (!bridgeResult.ok) {
-    return NextResponse.json({
-      ok: false,
-      source: bridgeResult.source,
-      reason: bridgeResult.reason,
-      detail: bridgeResult.detail,
-      circuitState: bridgeResult.circuitState,
-      latencyMs: bridgeResult.latencyMs,
-    });
+    return NextResponse.json(
+      {
+        ok: false,
+        source: bridgeResult.source,
+        reason: bridgeResult.reason,
+        detail: bridgeResult.detail,
+        circuitState: bridgeResult.circuitState,
+        latencyMs: bridgeResult.latencyMs,
+      },
+      {
+        headers: {
+          ...buildVerifiedStateFlowHeaders(
+            "memory_fallback",
+            meta,
+            tenant.workspaceId,
+          ),
+          ...preflightQuota.headers,
+        },
+      },
+    );
   }
 
-  return NextResponse.json({
-    ok: true,
-    source: bridgeResult.source,
-    circuitState: bridgeResult.circuitState,
-    latencyMs: bridgeResult.latencyMs,
-    patch: bridgeResult.data,
+  const committedQuota = await checkAndMeterWorkspaceQuota({
+    workspaceId: tenant.workspaceId,
+    costPoints: METERED_OPERATION_COSTS.AI_INTENT,
+    operation: "AI_INTENT",
+    detail: `AI Intent (${sanitized.presetId})`,
+    instance: "/api/stateflow/intent",
+    commit: true,
   });
+
+  return NextResponse.json(
+    {
+      ok: true,
+      source: bridgeResult.source,
+      circuitState: bridgeResult.circuitState,
+      latencyMs: bridgeResult.latencyMs,
+      patch: bridgeResult.data,
+    },
+    {
+      headers: {
+        ...buildVerifiedStateFlowHeaders(
+          "memory_fallback",
+          meta,
+          tenant.workspaceId,
+        ),
+        ...(committedQuota.ok
+          ? committedQuota.headers
+          : preflightQuota.headers),
+      },
+    },
+  );
 }

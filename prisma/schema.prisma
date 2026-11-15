@@ -228,9 +228,10 @@ model AiBridgeDailyUsage {
   @@map("ai_bridge_daily_usage")
 }
 
-// --- EPIC-038: StateFlow AI Durable Workflow & Revision Tables (Global DB) ---
+// --- EPIC-038 & EPIC-046: StateFlow AI Durable Multi-Tenant Tables (Global DB) ---
 model StateFlowWorkflow {
   id           String                      @id @default(cuid())
+  workspaceId  String                      @default("default-workspace")
   presetId     String
   title        String
   description  String                      @default("")
@@ -246,6 +247,7 @@ model StateFlowWorkflow {
   updatedAt    DateTime                    @updatedAt
   revisions    StateFlowWorkflowRevision[]
 
+  @@index([workspaceId, updatedAt(sort: Desc)])
   @@index([presetId, updatedAt(sort: Desc)])
   @@map("stateflow_workflows")
 }
@@ -262,4 +264,200 @@ model StateFlowWorkflowRevision {
   @@unique([workflowId, version])
   @@index([workflowId, createdAt(sort: Desc)])
   @@map("stateflow_workflow_revisions")
+}
+
+model StateFlowWorkspace {
+  id                 String                       @id
+  slug               String                       @unique
+  name               String
+  tier               String                       @default("PRO")
+  quotaPoints        Int                          @default(5000)
+  usedPoints         Int                          @default(0)
+  ssoProvider        String                       @default("NONE")
+  ssoDomain          String?
+  ssoIssuerUrl       String?
+  ssoEnabled         Boolean                      @default(false)
+  createdAt          DateTime                     @default(now())
+  updatedAt          DateTime                     @updatedAt
+  members            StateFlowWorkspaceMember[]
+  mcpTokens          StateFlowMcpToken[]
+  billingEvents      StateFlowBillingEvent[]
+  usageLedgerEntries StateFlowUsageLedgerEntry[]
+  webhookEndpoints   StateFlowWebhookEndpoint[]
+  webhookDeliveries  StateFlowWebhookDelivery[]
+
+  @@map("stateflow_workspaces")
+}
+
+model StateFlowWorkspaceMember {
+  id          String             @id @default(cuid())
+  workspaceId String
+  email       String
+  displayName String
+  role        String
+  addedAt     DateTime           @default(now())
+  workspace   StateFlowWorkspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, email])
+  @@index([workspaceId])
+  @@map("stateflow_workspace_members")
+}
+
+model StateFlowMcpToken {
+  id          String             @id @default(cuid())
+  workspaceId String
+  label       String
+  tokenPrefix String
+  tokenHash   String             @unique
+  scopesJson  Json               @default("[]")
+  createdBy   String
+  createdAt   DateTime           @default(now())
+  lastUsedAt  DateTime?
+  revoked     Boolean            @default(false)
+  workspace   StateFlowWorkspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, revoked])
+  @@map("stateflow_mcp_tokens")
+}
+
+model StateFlowReviewPackage {
+  id                  String                        @id @default(cuid())
+  reviewToken         String                        @unique
+  workflowId          String
+  workspaceId         String                        @default("default-workspace")
+  presetId            String
+  changeOrderId       String
+  status              String                        @default("PENDING_CLIENT_APPROVAL")
+  pinHash             String?
+  baselineJson        Json
+  changeOrderJson     Json
+  proposedNodesJson   Json
+  proposedEdgesJson   Json
+  proposedMetricsJson Json
+  diffSummaryJson     Json
+  creatorName         String
+  decisionSignerName  String?
+  decisionComment     String?
+  decidedAt           DateTime?
+  createdAt           DateTime                      @default(now())
+  updatedAt           DateTime                      @updatedAt
+  comments            StateFlowReviewComment[]
+  auditTrail          StateFlowApprovalAuditEvent[]
+
+  @@index([workspaceId, status])
+  @@index([workflowId])
+  @@map("stateflow_review_packages")
+}
+
+model StateFlowReviewComment {
+  id          String                 @id @default(cuid())
+  reviewToken String
+  targetType  String
+  targetId    String
+  targetLabel String?
+  authorName  String
+  authorRole  String
+  body        String
+  createdAt   DateTime               @default(now())
+  package     StateFlowReviewPackage @relation(fields: [reviewToken], references: [reviewToken], onDelete: Cascade)
+
+  @@index([reviewToken, createdAt(sort: Asc)])
+  @@map("stateflow_review_comments")
+}
+
+model StateFlowApprovalAuditEvent {
+  id           String                 @id @default(cuid())
+  reviewToken  String
+  workflowId   String
+  workspaceId  String
+  eventType    String
+  actorUserId  String
+  actorRole    String
+  metadataJson Json
+  previousHash String?
+  currentHash  String
+  createdAt    DateTime               @default(now())
+  package      StateFlowReviewPackage @relation(fields: [reviewToken], references: [reviewToken], onDelete: Cascade)
+
+  @@index([reviewToken, createdAt(sort: Asc)])
+  @@index([workspaceId, createdAt(sort: Desc)])
+  @@map("stateflow_approval_audit_events")
+}
+
+model StateFlowBillingEvent {
+  id                 String             @id @default(cuid())
+  eventId            String             @unique
+  eventType          String
+  workspaceId        String
+  previousTier       String
+  appliedTier        String
+  appliedQuotaPoints Int
+  resetApplied       Boolean            @default(false)
+  amountUsdCents     Int?
+  currency           String             @default("usd")
+  invoiceRef         String?
+  verificationMode   String
+  processedAt        DateTime           @default(now())
+  workspace          StateFlowWorkspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, processedAt(sort: Desc)])
+  @@map("stateflow_billing_events")
+}
+
+model StateFlowUsageLedgerEntry {
+  id              String             @id
+  workspaceId     String
+  operation       String
+  costPoints      Int
+  detail          String
+  remainingPoints Int
+  recordedAt      DateTime           @default(now())
+  workspace       StateFlowWorkspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, recordedAt(sort: Desc)])
+  @@map("stateflow_usage_ledger_entries")
+}
+
+model StateFlowWebhookEndpoint {
+  id                   String                     @id
+  workspaceId          String
+  label                String
+  url                  String
+  secretHash           String
+  encryptedSecret      String
+  secretPreview        String
+  subscribedEventsJson Json                       @default("[]")
+  enabled              Boolean                    @default(true)
+  createdAt            DateTime                   @default(now())
+  lastDeliveryAt       DateTime?
+  workspace            StateFlowWorkspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  deliveries           StateFlowWebhookDelivery[]
+
+  @@index([workspaceId, enabled])
+  @@map("stateflow_webhook_endpoints")
+}
+
+model StateFlowWebhookDelivery {
+  deliveryId    String                   @id
+  workspaceId   String
+  webhookId     String
+  endpointLabel String
+  targetUrl     String
+  eventId       String
+  eventType     String
+  status        String
+  attemptCount  Int                      @default(1)
+  maxAttempts   Int                      @default(3)
+  nextRetryAt   DateTime?
+  httpStatus    Int?
+  durationMs    Int                      @default(0)
+  errorDetail   String?
+  payloadJson   Json?
+  attemptedAt   DateTime                 @default(now())
+  workspace     StateFlowWorkspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  endpoint      StateFlowWebhookEndpoint @relation(fields: [webhookId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, attemptedAt(sort: Desc)])
+  @@index([status, nextRetryAt])
+  @@map("stateflow_webhook_deliveries")
 }

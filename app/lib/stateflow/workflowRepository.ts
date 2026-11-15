@@ -1,4 +1,11 @@
+import {
+  isStrictDbMode,
+  type PlatformStorageMode,
+  withDbFallback,
+  withTimeoutGuard,
+} from "@/app/lib/platform/resilientRepo";
 import { prisma as defaultPrisma } from "@/app/lib/prisma";
+import type { SavedWorkflowRecord } from "@/app/lib/stateflow/contracts";
 import { calculateComplexityMetrics } from "@/app/projects/(micro-apps)/stateflow-ai/engine/complexityEngine";
 import type {
   BusinessRequirementItem,
@@ -8,14 +15,14 @@ import {
   PRESET_BUSINESS_REQUIREMENTS,
   WORKFLOW_PRESETS,
 } from "@/app/projects/(micro-apps)/stateflow-ai/store/presets";
-import type { SavedWorkflowRecord } from "@/app/lib/stateflow/contracts";
 
-export type StateFlowStorageMode = "prisma_postgres" | "memory_fallback";
+export type StateFlowStorageMode = PlatformStorageMode;
 
 export const STATEFLOW_DB_TIMEOUT_MS = 2500;
 
 export interface ListWorkflowsInput {
   presetId?: WorkflowPresetId;
+  workspaceId?: string;
   limit: number;
   cursor?: string;
 }
@@ -27,6 +34,7 @@ export interface ListWorkflowsResult {
 }
 
 export interface CreateWorkflowInput {
+  workspaceId?: string;
   title: string;
   description: string;
   presetId: WorkflowPresetId;
@@ -156,6 +164,7 @@ function buildSeedRecords(): SavedWorkflowRecord[] {
     );
     return {
       id: seed.id,
+      workspaceId: "default-workspace",
       title: seed.title,
       description: seed.description,
       presetId: seed.presetId,
@@ -188,9 +197,16 @@ export class MemoryStateFlowWorkflowRepository
   }
 
   async list(query: ListWorkflowsInput): Promise<ListWorkflowsResult> {
-    const filtered = query.presetId
-      ? this.records.filter((item) => item.presetId === query.presetId)
-      : this.records;
+    let filtered = this.records;
+    if (query.presetId) {
+      filtered = filtered.filter((item) => item.presetId === query.presetId);
+    }
+    if (query.workspaceId) {
+      filtered = filtered.filter(
+        (item) =>
+          (item.workspaceId ?? "default-workspace") === query.workspaceId,
+      );
+    }
 
     let startIndex = 0;
     if (query.cursor) {
@@ -243,6 +259,7 @@ export class MemoryStateFlowWorkflowRepository
 
     const created: SavedWorkflowRecord = {
       id,
+      workspaceId: input.workspaceId ?? "default-workspace",
       title: input.title,
       description: input.description,
       presetId: input.presetId,
@@ -314,6 +331,7 @@ export class MemoryStateFlowWorkflowRepository
 
 interface PrismaWorkflowRow {
   id: string;
+  workspaceId?: string;
   presetId: string;
   title: string;
   description: string;
@@ -363,6 +381,7 @@ function mapPrismaRowToSavedWorkflow(
       : computeRecordMetrics(presetId, nodes, edges);
   return {
     id: row.id,
+    workspaceId: row.workspaceId ?? "default-workspace",
     title: row.title,
     description: row.description ?? "",
     presetId,
@@ -404,7 +423,11 @@ export class PrismaStateFlowWorkflowRepository
   }
 
   async list(query: ListWorkflowsInput): Promise<ListWorkflowsResult> {
-    const where = query.presetId ? { presetId: query.presetId } : undefined;
+    const whereFilters: Record<string, unknown> = {};
+    if (query.presetId) whereFilters.presetId = query.presetId;
+    if (query.workspaceId) whereFilters.workspaceId = query.workspaceId;
+    const where =
+      Object.keys(whereFilters).length > 0 ? whereFilters : undefined;
     const [rows, total] = await Promise.all([
       this.prismaClient.stateFlowWorkflow.findMany({
         where,
@@ -457,6 +480,7 @@ export class PrismaStateFlowWorkflowRepository
 
     const created = await this.prismaClient.stateFlowWorkflow.create({
       data: {
+        workspaceId: input.workspaceId ?? "default-workspace",
         presetId: input.presetId,
         title: input.title,
         description: input.description,
@@ -570,34 +594,20 @@ export class PrismaStateFlowWorkflowRepository
         where: { id: workflowId },
       });
       return true;
-    } catch {
-      return false;
-    }
-  }
-}
-
-async function withTimeoutGuard<T>(
-  operation: Promise<T>,
-  timeoutMs: number,
-  label: string,
-): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    return await Promise.race([
-      operation,
-      new Promise<never>((_, reject) => {
-        timer = setTimeout(() => {
-          reject(
-            new Error(
-              `[stateflow-repo] ${label} timed out after ${timeoutMs}ms`,
-            ),
-          );
-        }, timeoutMs);
-      }),
-    ]);
-  } finally {
-    if (timer !== undefined) {
-      clearTimeout(timer);
+    } catch (err) {
+      // Only treat "not found" as false; rethrow connection/infra errors so failover triggers
+      const code =
+        typeof err === "object" && err !== null && "code" in err
+          ? (err as { code?: unknown }).code
+          : undefined;
+      const message = err instanceof Error ? err.message : "";
+      if (
+        code === "P2025" ||
+        /record to delete does not exist/i.test(message)
+      ) {
+        return false;
+      }
+      throw err;
     }
   }
 }
@@ -607,6 +617,7 @@ export interface ResilientRepositoryOptions {
   fallback?: MemoryStateFlowWorkflowRepository;
   timeoutMs?: number;
   hasDatabaseConnection?: () => boolean;
+  strictMode?: boolean | (() => boolean);
 }
 
 export class ResilientStateFlowWorkflowRepository
@@ -616,6 +627,7 @@ export class ResilientStateFlowWorkflowRepository
   private readonly fallback: MemoryStateFlowWorkflowRepository;
   private readonly timeoutMs: number;
   private readonly hasDatabaseConnection: () => boolean;
+  private readonly strictMode: boolean | (() => boolean);
   private lastStorageMode: StateFlowStorageMode;
 
   constructor(options: ResilientRepositoryOptions = {}) {
@@ -625,6 +637,7 @@ export class ResilientStateFlowWorkflowRepository
     this.hasDatabaseConnection =
       options.hasDatabaseConnection ??
       (() => Boolean(process.env.DATABASE_URL?.trim()));
+    this.strictMode = options.strictMode ?? isStrictDbMode;
     this.lastStorageMode = this.hasDatabaseConnection()
       ? "prisma_postgres"
       : "memory_fallback";
@@ -643,27 +656,23 @@ export class ResilientStateFlowWorkflowRepository
     primaryCall: () => Promise<T>,
     fallbackCall: () => Promise<T>,
   ): Promise<T> {
-    if (!this.hasDatabaseConnection()) {
-      this.lastStorageMode = "memory_fallback";
-      return fallbackCall();
-    }
-    try {
-      const result = await withTimeoutGuard(
-        primaryCall(),
-        this.timeoutMs,
-        label,
-      );
-      this.lastStorageMode = "prisma_postgres";
-      return result;
-    } catch (error) {
-      this.lastStorageMode = "memory_fallback";
-      const message =
-        error instanceof Error ? error.message : String(error ?? "unknown");
-      console.warn(
-        `[stateflow-repo] Failover to MemoryStateFlowWorkflowRepository on ${label}: ${message}`,
-      );
-      return fallbackCall();
-    }
+    const result = await withDbFallback({
+      label: `stateflow-repo:${label}`,
+      primary: primaryCall,
+      fallback: fallbackCall,
+      timeoutMs: this.timeoutMs,
+      hasDatabaseConnection: this.hasDatabaseConnection,
+      strictMode: this.strictMode,
+      onFallback: (mode, message) => {
+        this.lastStorageMode = mode;
+        if (mode === "memory_fallback" && message) {
+          console.warn(
+            `[stateflow-repo] Failover to MemoryStateFlowWorkflowRepository on ${label}: ${message}`,
+          );
+        }
+      },
+    });
+    return result.value;
   }
 
   list(query: ListWorkflowsInput): Promise<ListWorkflowsResult> {

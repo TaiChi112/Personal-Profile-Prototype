@@ -27,6 +27,8 @@
     "script:check-db": "bun run scripts/db/check_db.js",
     "script:link-dummy-user": "bun run scripts/db/link_dummy_user.js",
     "script:seed-stateflow": "bun run scripts/db/seed-stateflow.ts",
+    "db:stateflow:bootstrap": "bun run scripts/db/stateflow-bootstrap.ts",
+    "db:stateflow:doctor": "bun run scripts/db/stateflow-bootstrap.ts --doctor",
     "script:compile-mdx": "bun run scripts/docs/compile-all-mdx.js",
     "script:test-mdx": "bun run scripts/testing/test-mdx.js",
     "script:test-page": "bun run scripts/testing/test-page.ts",

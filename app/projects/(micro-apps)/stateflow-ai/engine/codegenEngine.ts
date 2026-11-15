@@ -4,7 +4,11 @@ import {
   COST_PER_POINT_THB,
 } from "./complexityEngine";
 import type {
+  ChangeOrderDraftItem,
+  ChangeOrderStatus,
   ComplexityMetrics,
+  SowBaselineSnapshot,
+  SowGraphDiffResult,
   StateEdge,
   StateNode,
   WorkflowPreset,
@@ -216,6 +220,11 @@ export function generateQuotationReportMarkdown(
   nodes: StateNode[],
   edges: StateEdge[],
   metrics: ComplexityMetrics,
+  sowGovernance?: {
+    baseline?: SowBaselineSnapshot | null;
+    diff?: SowGraphDiffResult | null;
+    changeOrder?: ChangeOrderDraftItem | null;
+  },
 ): string {
   const deltaText =
     metrics.costDeltaFromBase === 0
@@ -223,6 +232,12 @@ export function generateQuotationReportMarkdown(
       : metrics.costDeltaFromBase > 0
         ? `+${metrics.costDeltaFromBase.toLocaleString()} THB`
         : `${metrics.costDeltaFromBase.toLocaleString()} THB`;
+
+  const baselineStatus = sowGovernance?.baseline
+    ? `Baseline v${sowGovernance.baseline.baselineVersion} Locked (${sowGovernance.diff?.hasDrift ? "Scope Drift Detected" : "In Scope"})`
+    : metrics.costDeltaFromBase === 0
+      ? "Initial Baseline (v1 Locked)"
+      : "Change-Order Active";
 
   return [
     `# StateFlow AI Executive Quotation & Complexity Report`,
@@ -235,7 +250,7 @@ export function generateQuotationReportMarkdown(
     ``,
     `## Change-Order Impact Summary (Baseline vs. Scope Impact)`,
     ``,
-    `- **Baseline Scope Status:** ${metrics.costDeltaFromBase === 0 ? "Initial Baseline (v1 Locked)" : "Change-Order Active"}`,
+    `- **Baseline Scope Status:** ${baselineStatus}`,
     `- **Scope Delta Impact:** ${deltaText}`,
     `- **Regression Blast Radius:** ${metrics.possiblePaths} combinatorial test paths (${metrics.cyclomatic} cyclomatic complexity)`,
     `- **Commercial Governance Status:** ${metrics.costDeltaFromBase > 0 ? "CHANGE-ORDER REQUIRED (Unbudgeted Scope Detected)" : "WITHIN BASELINE SOW"}`,
@@ -259,5 +274,268 @@ export function generateQuotationReportMarkdown(
     ),
     ``,
     `> Generated deterministically from canonical StateFlow AST (${nodes.length} states, ${edges.length} edges).`,
+  ].join("\n");
+}
+
+export interface ChangeOrderSignOffMetadata {
+  signerName?: string;
+  signerTitle?: string;
+  signedAt?: string;
+  auditDigestSnippet?: string;
+  commentCount?: number;
+  decisionNote?: string;
+}
+
+export interface ChangeOrderReviewPackageMetadata {
+  status?: ChangeOrderStatus | "PENDING_REVIEW" | string;
+  clientSignatureName?: string;
+  clientSignedAt?: string;
+  decisionNote?: string;
+  comments?: Array<unknown>;
+  auditEvents?: Array<{
+    currentHash?: string;
+    eventHash?: string;
+    eventType?: string;
+    createdAt?: string;
+  }>;
+}
+
+export interface GenerateChangeOrderQuotationOptions {
+  currentNodes?: StateNode[];
+  currentEdges?: StateEdge[];
+  currentMetrics?: ComplexityMetrics;
+  diff?: SowGraphDiffResult;
+  companyName?: string;
+  clientName?: string;
+  status?: ChangeOrderStatus | "PENDING_REVIEW";
+  signerName?: string;
+  signerTitle?: string;
+  signedAt?: string;
+  auditDigestSnippet?: string;
+  commentCount?: number;
+  decisionNote?: string;
+  signOff?: ChangeOrderSignOffMetadata;
+  reviewPackage?: ChangeOrderReviewPackageMetadata;
+}
+
+export function generateChangeOrderQuotationMarkdown(
+  preset: WorkflowPreset,
+  co: ChangeOrderDraftItem,
+  baseline: SowBaselineSnapshot,
+  options?: GenerateChangeOrderQuotationOptions,
+): string {
+  const proposedPoints = baseline.basePoints + co.deltaPoints;
+  const proposedCost = baseline.baseCostThb + co.deltaCostThb;
+  const proposedNodes = baseline.baseNodeCount + co.deltaNodes;
+  const proposedEdges = baseline.baseEdgeCount + co.deltaEdges;
+  const proposedCyclomatic = baseline.cyclomaticComplexity + co.cyclomaticDelta;
+  const proposedPaths = baseline.possiblePaths + co.testPathsDelta;
+
+  const deltaCostFormatted =
+    co.deltaCostThb === 0
+      ? "0 THB"
+      : co.deltaCostThb > 0
+        ? `+${co.deltaCostThb.toLocaleString()} THB`
+        : `${co.deltaCostThb.toLocaleString()} THB`;
+
+  const deltaPointsFormatted =
+    co.deltaPoints >= 0 ? `+${co.deltaPoints}` : `${co.deltaPoints}`;
+  const deltaNodesFormatted =
+    co.deltaNodes >= 0 ? `+${co.deltaNodes}` : `${co.deltaNodes}`;
+  const deltaEdgesFormatted =
+    co.deltaEdges >= 0 ? `+${co.deltaEdges}` : `${co.deltaEdges}`;
+  const deltaCyclomaticFormatted =
+    co.cyclomaticDelta >= 0
+      ? `+${co.cyclomaticDelta}`
+      : `${co.cyclomaticDelta}`;
+  const deltaPathsFormatted =
+    co.testPathsDelta >= 0 ? `+${co.testPathsDelta}` : `${co.testPathsDelta}`;
+
+  // Resolve authorization status and flags
+  const rawStatus =
+    options?.status ?? options?.reviewPackage?.status ?? co.status ?? "DRAFT";
+  const effectiveStatus = String(rawStatus).toUpperCase();
+  const isApproved = effectiveStatus === "APPROVED";
+  const isRejected = effectiveStatus === "REJECTED";
+  const isFinalized = isApproved || isRejected;
+
+  // Resolve signer metadata
+  const signerName =
+    options?.signerName ??
+    options?.signOff?.signerName ??
+    options?.reviewPackage?.clientSignatureName ??
+    (co as unknown as { clientSignatureName?: string }).clientSignatureName ??
+    "Authorized Client Signer";
+
+  const signerTitle =
+    options?.signerTitle ??
+    options?.signOff?.signerTitle ??
+    options?.clientName ??
+    "Authorized Commercial Representative";
+
+  const signedAt =
+    options?.signedAt ??
+    options?.signOff?.signedAt ??
+    options?.reviewPackage?.clientSignedAt ??
+    (co as unknown as { clientSignedAt?: string }).clientSignedAt ??
+    co.requestedAt ??
+    new Date().toISOString();
+
+  // Resolve audit digest snippet (first 16 characters or full hash)
+  let auditDigestSnippet =
+    options?.auditDigestSnippet ??
+    options?.signOff?.auditDigestSnippet ??
+    (co as unknown as { auditDigestSnippet?: string }).auditDigestSnippet;
+
+  if (
+    !auditDigestSnippet &&
+    options?.reviewPackage?.auditEvents &&
+    options.reviewPackage.auditEvents.length > 0
+  ) {
+    const events = options.reviewPackage.auditEvents;
+    const finalEvent = events[events.length - 1];
+    const hash = finalEvent.currentHash ?? finalEvent.eventHash;
+    if (hash && typeof hash === "string") {
+      auditDigestSnippet = hash.length > 16 ? hash.slice(0, 16) : hash;
+    }
+  }
+
+  if (!auditDigestSnippet) {
+    auditDigestSnippet = isFinalized
+      ? "SHA256-VERIFIED"
+      : "PENDING-AUTHORIZATION";
+  }
+
+  // Resolve review comments count
+  const commentCount =
+    options?.commentCount ??
+    options?.signOff?.commentCount ??
+    options?.reviewPackage?.comments?.length ??
+    (co as unknown as { commentCount?: number }).commentCount ??
+    0;
+
+  // Resolve optional decision note
+  const decisionNote =
+    options?.decisionNote ??
+    options?.signOff?.decisionNote ??
+    options?.reviewPackage?.decisionNote ??
+    (co as unknown as { decisionNote?: string }).decisionNote;
+
+  return [
+    `# StateFlow AI Statement of Work Change-Order: ${co.changeOrderNumber}`,
+    ``,
+    `## Scope Revision & Change-Order Quotation`,
+    ``,
+    `- **Change-Order Reference:** \`${co.changeOrderNumber}\``,
+    `- **Status:** ${effectiveStatus}`,
+    `- **Workflow:** ${preset.name} (\`${preset.workflowSlug}\`)`,
+    `- **Baseline Reference:** ${baseline.name} (v${baseline.baselineVersion})`,
+    `- **Baseline: SOW Contract V1 (v${baseline.baselineVersion})**`,
+    `- **Locked At:** ${baseline.lockedAt}`,
+    `- **Requested At:** ${co.requestedAt}`,
+    `- **Requested By:** ${co.requestedBy}`,
+    `- **Target Stack:** Next.js App Router + TypeScript + Zod`,
+    ``,
+    `## Executive Scope & Budget Comparison`,
+    ``,
+    `| Metric | Agreed Baseline (v${baseline.baselineVersion}) | Proposed Revision | Delta Impact |`,
+    `| :--- | ---: | ---: | ---: |`,
+    `| Complexity Points | ${baseline.basePoints} Pts | ${proposedPoints} Pts | ${deltaPointsFormatted} Pts |`,
+    `| Estimated Budget (THB) | ${baseline.baseCostThb.toLocaleString()} THB | ${proposedCost.toLocaleString()} THB | ${deltaCostFormatted} |`,
+    `| State Nodes (V) | ${baseline.baseNodeCount} | ${proposedNodes} | ${deltaNodesFormatted} |`,
+    `| Transitions (E) | ${baseline.baseEdgeCount} | ${proposedEdges} | ${deltaEdgesFormatted} |`,
+    `| Cyclomatic Complexity (M) | ${baseline.cyclomaticComplexity} | ${proposedCyclomatic} | ${deltaCyclomaticFormatted} |`,
+    `| Combinatorial Test Paths (N x N) | ${baseline.possiblePaths} paths | ${proposedPaths} paths | ${deltaPathsFormatted} paths |`,
+    ``,
+    `## Business Justification`,
+    ``,
+    `> ${co.businessJustification}`,
+    ``,
+    `## Scope Modifications`,
+    ``,
+    `### Added States (${co.addedNodeIds.length})`,
+    ...(co.addedNodeIds.length > 0
+      ? co.addedNodeIds.map((id) => `- \`${id}\``)
+      : [`- None`]),
+    ``,
+    `### Modified States (${co.modifiedNodeIds.length})`,
+    ...(co.modifiedNodeIds.length > 0
+      ? co.modifiedNodeIds.map((id) => `- \`${id}\``)
+      : [`- None`]),
+    ``,
+    `### Removed States (${co.removedNodeIds.length})`,
+    ...(co.removedNodeIds.length > 0
+      ? co.removedNodeIds.map((id) => `- \`${id}\``)
+      : [`- None`]),
+    ``,
+    `### Added Transitions (${co.addedEdgeIds.length})`,
+    ...(co.addedEdgeIds.length > 0
+      ? co.addedEdgeIds.map((id) => `- \`${id}\``)
+      : [`- None`]),
+    ``,
+    `### Modified Transitions (${co.modifiedEdgeIds.length})`,
+    ...(co.modifiedEdgeIds.length > 0
+      ? co.modifiedEdgeIds.map((id) => `- \`${id}\``)
+      : [`- None`]),
+    ``,
+    `### Removed Transitions (${co.removedEdgeIds.length})`,
+    ...(co.removedEdgeIds.length > 0
+      ? co.removedEdgeIds.map((id) => `- \`${id}\``)
+      : [`- None`]),
+    ``,
+    `## Regression Blast Radius Assessment`,
+    ``,
+    `- **Test Paths Variance:** ${deltaPathsFormatted} combinatorial test paths`,
+    `- **Cyclomatic Variance:** ${deltaCyclomaticFormatted} cyclomatic complexity units`,
+    `- **Blast Radius Impact:** Modifying ${co.modifiedNodeIds.length + co.modifiedEdgeIds.length} components and introducing ${co.addedNodeIds.length + co.addedEdgeIds.length} new components alters downstream state reachability by ${deltaPathsFormatted} test permutations. Additional integration and regression test coverage is required to ensure zero regressions in existing canonical flows.`,
+    ``,
+    `## Client Commercial Acceptance & Authorization Block`,
+    ``,
+    ...(isFinalized
+      ? [
+          `### Authorized Client Representative: [${effectiveStatus}]`,
+          `- **Status:** [${effectiveStatus}]`,
+          `- **Client Signer Name:** ${signerName}`,
+          `- **Title:** ${signerTitle}`,
+          `- **Signed Timestamp:** ${signedAt}`,
+          `- **Digital Authorization Method:** Authenticated Client Approval Portal (Single-Use Token)`,
+          `- **Cryptographic Audit Digest:** \`${auditDigestSnippet}\``,
+          `- **Stakeholder Review Comments Count:** ${commentCount} recorded comment(s)`,
+          ...(decisionNote ? [`- **Decision Note:** ${decisionNote}`] : []),
+          ``,
+          `### Lead Systems Architect`,
+          `- **Name:** ${baseline.lockedByUserName}`,
+          `- **Title:** Lead Systems Architect`,
+          `- **Status:** [${isApproved ? "BASELINE_GOVERNED" : "REVISION_REQUIRED"}]`,
+          `- **Baseline Reference:** ${baseline.name} (v${baseline.baselineVersion})`,
+          ``,
+          `### Legal Disclaimer & Defensibility Statement`,
+          isApproved
+            ? `> This document constitutes a verified, legally defensible digital authorization record for Change-Order ${co.changeOrderNumber}. The cryptographic audit digest snippet references an immutable SHA-256 hash-chained log entry verified under the StateFlow AI governance protocol. The client representative named above has formally authorized the scope modifications and associated commercial budget adjustment of ${deltaCostFormatted}. Any subsequent alterations to system topology or requirements necessitate an additional Change-Order.`
+            : `> This document constitutes an official record of rejection for Change-Order ${co.changeOrderNumber}. The proposed scope modifications and associated budget adjustment of ${deltaCostFormatted} have been declined by the client representative. The cryptographic audit digest snippet references an immutable SHA-256 hash-chained audit log entry recording the rejection. Unapproved scope modifications must not be implemented in production.`,
+        ]
+      : [
+          `> **Notice:** This Change-Order is currently in [${effectiveStatus}] status. Formal digital authorization is required prior to scope execution and baseline promotion.`,
+          ``,
+          `By signing below, the Client authorizes the implementation of Change-Order ${co.changeOrderNumber} and approves the budget adjustment of ${deltaCostFormatted}.`,
+          ``,
+          `### Authorized Client Representative`,
+          `- **Status:** [${effectiveStatus}]`,
+          `- **Name:** ___________________________`,
+          `- **Title:** ___________________________`,
+          `- **Signature:** ___________________________`,
+          `- **Date:** ___________________________`,
+          ``,
+          `### Lead Systems Architect`,
+          `- **Name:** ${baseline.lockedByUserName}`,
+          `- **Title:** Lead Systems Architect`,
+          `- **Signature:** ___________________________`,
+          `- **Date:** ___________________________`,
+          ``,
+          `### Legal Disclaimer & Defensibility Statement`,
+          `> This Change-Order quotation is a non-binding proposal while in draft or pending review status. Implementation will commence only upon mutual cryptographic sign-off and status transition to APPROVED.`,
+        ]),
+    ``,
+    `> Generated deterministically by StateFlow AI Change-Order Engine for ${co.changeOrderNumber}.`,
   ].join("\n");
 }

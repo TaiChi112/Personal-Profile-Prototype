@@ -1,4 +1,14 @@
 import { z } from "zod";
+import {
+  buildPlatformHeaders,
+  buildProblemResponse,
+  type PlatformStorageHeaderMode,
+} from "@/app/lib/platform/problem";
+import type {
+  ApprovalAuditEvent,
+  ChangeOrderDelta,
+  SowBaseline,
+} from "@/app/projects/(micro-apps)/stateflow-ai/engine/sowDiffEngine";
 import { WORKFLOW_PRESETS } from "@/app/projects/(micro-apps)/stateflow-ai/store/presets";
 
 export const EdgeTypeSchema = z.enum([
@@ -6,6 +16,12 @@ export const EdgeTypeSchema = z.enum([
   "loop",
   "fallback",
   "leapfrog",
+]);
+
+export const TransitionControlModeSchema = z.enum([
+  "AUTOMATED",
+  "HITL_APPROVAL",
+  "HYBRID_GUARD",
 ]);
 
 export const WorkflowPresetIdSchema = z.enum(["ecommerce", "pms", "fintech"]);
@@ -46,6 +62,7 @@ export const StateEdgeSchema = z.object({
   type: EdgeTypeSchema,
   prob: z.string().trim().min(1).max(32),
   guardCondition: z.string().trim().max(300).optional(),
+  controlMode: TransitionControlModeSchema.optional(),
 });
 
 export const BusinessRequirementPrioritySchema = z.enum([
@@ -103,6 +120,7 @@ export const CreateWorkflowSchema = z.object({
     .max(50)
     .optional()
     .default([]),
+  workspaceId: z.string().trim().min(1).max(80).optional(),
 });
 
 export const UpdateWorkflowSchema = z
@@ -123,12 +141,38 @@ export const UpdateWorkflowSchema = z
 
 export const WorkflowListQuerySchema = z.object({
   presetId: WorkflowPresetIdSchema.optional(),
+  workspaceId: z.string().trim().min(1).max(80).optional(),
   limit: z.coerce.number().int().min(1).max(50).default(20),
   cursor: z.string().trim().min(1).max(120).optional(),
 });
 
+export const SowBaselineSummarySchema = z.object({
+  isLocked: z.boolean(),
+  baselineVersion: z.number().int().positive().optional(),
+  lockedAt: z.string().datetime().optional(),
+  basePoints: z.number().int().nonnegative().optional(),
+  baseCostThb: z.number().int().nonnegative().optional(),
+  activeChangeOrderCount: z.number().int().nonnegative().optional(),
+  hasDrift: z.boolean().optional(),
+});
+export type SowBaselineSummary = z.infer<typeof SowBaselineSummarySchema>;
+
+export const WorkflowMetricsSchema = z.object({
+  nodeCount: z.number().int().nonnegative(),
+  edgeCount: z.number().int().nonnegative(),
+  cyclomatic: z.number().int().nonnegative(),
+  possiblePaths: z.number().int().nonnegative(),
+  points: z.number().int().nonnegative(),
+  cost: z.number().int().nonnegative(),
+  overQuota: z.boolean(),
+  costDeltaFromBase: z.number().int(),
+  baselineSummary: SowBaselineSummarySchema.optional(),
+});
+export type WorkflowMetrics = z.infer<typeof WorkflowMetricsSchema>;
+
 export interface SavedWorkflowRecord {
   id: string;
+  workspaceId?: string;
   title: string;
   description: string;
   presetId: z.infer<typeof WorkflowPresetIdSchema>;
@@ -137,16 +181,7 @@ export interface SavedWorkflowRecord {
   nodes: z.infer<typeof StateNodeSchema>[];
   edges: z.infer<typeof StateEdgeSchema>[];
   businessRequirements: z.infer<typeof BusinessRequirementSchema>[];
-  metrics: {
-    nodeCount: number;
-    edgeCount: number;
-    cyclomatic: number;
-    possiblePaths: number;
-    points: number;
-    cost: number;
-    overQuota: boolean;
-    costDeltaFromBase: number;
-  };
+  metrics: WorkflowMetrics;
   source: "MOCK_SEED" | "USER_SNAPSHOT";
   createdAt: string;
   updatedAt: string;
@@ -172,7 +207,7 @@ export function isPresetSlug(
   value?: string | null,
 ): value is keyof typeof WORKFLOW_PRESETS {
   if (!value) return false;
-  return Object.prototype.hasOwnProperty.call(WORKFLOW_PRESETS, value);
+  return Object.hasOwn(WORKFLOW_PRESETS, value);
 }
 
 export interface StateFlowProblemDetail {
@@ -187,13 +222,8 @@ export interface StateFlowProblemDetail {
 export function buildStateFlowProblem(
   problem: StateFlowProblemDetail,
 ): Response {
-  return new Response(JSON.stringify(problem), {
-    status: problem.status,
-    headers: {
-      "Content-Type": "application/problem+json; charset=utf-8",
-      "Cache-Control": "no-store, max-age=0",
-      "X-StateFlow-API-Version": "1.0",
-    },
+  return buildProblemResponse(problem, {
+    "X-StateFlow-API-Version": "1.0",
   });
 }
 
@@ -203,12 +233,153 @@ export const STATEFLOW_NO_STORE_HEADERS = {
   "X-StateFlow-Storage": "memory_fallback",
 } as const;
 
+export type StateFlowStorageHeaderMode = PlatformStorageHeaderMode;
+
 export function buildStateFlowResponseHeaders(
-  storageMode: "prisma_postgres" | "memory_fallback" = "memory_fallback",
+  storageMode: StateFlowStorageHeaderMode = "memory_fallback",
 ): Record<string, string> {
-  return {
-    "Cache-Control": "no-store, max-age=0",
-    "X-StateFlow-API-Version": "1.0",
-    "X-StateFlow-Storage": storageMode,
-  };
+  return buildPlatformHeaders({
+    apiVersion: "1.0",
+    versionHeaderName: "X-StateFlow-API-Version",
+    storageHeaderName: "X-StateFlow-Storage",
+    storageMode,
+  });
 }
+
+// ---------------------------------------------------------------------------
+// Client Review Portal Contracts & Polymorphic Action Union
+// ---------------------------------------------------------------------------
+
+export const CreateReviewPackageSchema = z.object({
+  workflowId: z.string().min(1),
+  presetId: WorkflowPresetIdSchema.default("ecommerce"),
+  workspaceId: z.string().min(1).default("default-workspace"),
+  changeOrderId: z.string().optional(),
+  baseline: z.custom<SowBaseline>(
+    (val) => Boolean(val && typeof val === "object"),
+    "Baseline snapshot is required",
+  ),
+  changeOrder: z.custom<ChangeOrderDelta>(
+    (val) => Boolean(val && typeof val === "object"),
+    "Change order delta is required",
+  ),
+  proposedNodes: z.array(StateNodeSchema).min(1),
+  proposedEdges: z.array(StateEdgeSchema),
+  proposedMetrics: WorkflowMetricsSchema.optional(),
+  accessPin: z.string().trim().min(4).max(8).optional(),
+  pin: z.string().trim().min(4).max(8).optional(),
+  creatorName: z
+    .string()
+    .trim()
+    .min(2)
+    .max(80)
+    .optional()
+    .default("Presales Systems Architect"),
+  authorUserId: z.string().min(1).optional().default("usr_architect"),
+  authorRole: z
+    .enum(["ADMIN", "ARCHITECT", "PRESALES"])
+    .optional()
+    .default("ARCHITECT"),
+});
+export type CreateReviewPackageInput = z.infer<
+  typeof CreateReviewPackageSchema
+>;
+
+export const ReviewDecisionSchema = z.object({
+  action: z.literal("SUBMIT_DECISION").optional(),
+  decision: z.enum(["APPROVED", "REJECTED"]),
+  signerName: z.string().trim().min(2).max(80),
+  note: z.string().trim().max(1000).optional(),
+  decisionNote: z.string().trim().max(1000).optional(),
+  pin: z.string().trim().min(4).max(8).optional(),
+});
+export type ReviewDecision = z.infer<typeof ReviewDecisionSchema>;
+export type ReviewDecisionInput = ReviewDecision;
+
+export const AddReviewCommentSchema = z.object({
+  action: z.literal("ADD_COMMENT").optional(),
+  targetType: z.enum(["WORKFLOW", "NODE", "EDGE"]).default("WORKFLOW"),
+  targetId: z.string().optional(),
+  targetLabel: z.string().optional(),
+  authorName: z.string().trim().min(2).max(80),
+  authorRole: z.enum(["CLIENT", "ARCHITECT", "PRESALES"]).default("CLIENT"),
+  message: z.string().trim().min(2).max(1000),
+  pin: z.string().trim().min(4).max(8).optional(),
+});
+export type AddReviewComment = z.infer<typeof AddReviewCommentSchema>;
+export type AddReviewCommentInput = AddReviewComment;
+
+export const VerifyPinSchema = z.object({
+  action: z.literal("VERIFY_PIN").optional(),
+  pin: z.string().trim().min(4).max(8),
+});
+export type VerifyPin = z.infer<typeof VerifyPinSchema>;
+export type VerifyPinInput = VerifyPin;
+
+export const ReviewTokenActionSchema = z.discriminatedUnion("action", [
+  ReviewDecisionSchema.extend({ action: z.literal("SUBMIT_DECISION") }),
+  AddReviewCommentSchema.extend({ action: z.literal("ADD_COMMENT") }),
+  VerifyPinSchema.extend({ action: z.literal("VERIFY_PIN") }),
+]);
+export type ReviewTokenAction = z.infer<typeof ReviewTokenActionSchema>;
+
+// ---------------------------------------------------------------------------
+// EPIC-043 Phase 3: Compliance Evidence Pack & Regression Receipt Contracts
+// ---------------------------------------------------------------------------
+
+export const TestExecutionReceiptSchema = z.object({
+  runner: z.enum(["playwright-mbt", "bun-unit", "synthetic-static"]),
+  status: z.enum(["PASSED", "FAILED", "NOT_EXECUTED"]),
+  executedAt: z.string().datetime(),
+  totalCases: z.number().int().nonnegative(),
+  passedCases: z.number().int().nonnegative(),
+  failedCases: z.number().int().nonnegative(),
+  mbtSpecSha256: z.string().length(64),
+  ciRunUrl: z.string().url().optional(),
+});
+export type TestExecutionReceipt = z.infer<typeof TestExecutionReceiptSchema>;
+
+export const ComplianceExportFormatSchema = z.enum(["json", "markdown", "csv"]);
+export type ComplianceExportFormat = z.infer<
+  typeof ComplianceExportFormatSchema
+>;
+
+export const ComplianceEvidenceRequestSchema = z.object({
+  workflowId: z.string().trim().min(1).max(120),
+  presetId: WorkflowPresetIdSchema.default("ecommerce"),
+  workspaceId: z.string().trim().min(1).max(120).default("default-workspace"),
+  nodes: z.array(StateNodeSchema).min(1).max(60),
+  edges: z.array(StateEdgeSchema).max(200),
+  businessRequirements: z.array(BusinessRequirementSchema).max(50).default([]),
+  baseline: z
+    .custom<SowBaseline>(
+      (val) => val === undefined || Boolean(val && typeof val === "object"),
+      "Invalid baseline snapshot",
+    )
+    .optional(),
+  changeOrders: z
+    .array(
+      z.custom<ChangeOrderDelta>(
+        (val) => Boolean(val && typeof val === "object"),
+        "Invalid change order item",
+      ),
+    )
+    .max(50)
+    .default([]),
+  reviewToken: z.string().trim().min(1).max(120).optional(),
+  auditEvents: z
+    .array(
+      z.custom<ApprovalAuditEvent>(
+        (val) => Boolean(val && typeof val === "object"),
+        "Invalid audit event item",
+      ),
+    )
+    .max(500)
+    .optional(),
+  ciTestReceipt: TestExecutionReceiptSchema.optional(),
+  auditorName: z.string().trim().min(2).max(80).default("Internal Auditor"),
+  format: ComplianceExportFormatSchema.default("json"),
+});
+export type ComplianceEvidenceRequest = z.infer<
+  typeof ComplianceEvidenceRequestSchema
+>;

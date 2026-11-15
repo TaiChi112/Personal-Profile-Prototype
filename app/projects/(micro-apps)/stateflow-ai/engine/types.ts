@@ -37,6 +37,11 @@ export interface StateNode {
   agentSpec?: NodeAgentSpec;
 }
 
+export type TransitionControlMode =
+  | "AUTOMATED"
+  | "HITL_APPROVAL"
+  | "HYBRID_GUARD";
+
 export interface StateEdge {
   id: string;
   from: string;
@@ -45,6 +50,7 @@ export interface StateEdge {
   type: EdgeType;
   prob: string;
   guardCondition?: string;
+  controlMode?: TransitionControlMode;
 }
 
 export interface BusinessRequirementItem {
@@ -178,4 +184,79 @@ export interface IntentParserAdapter {
     existingNodes: StateNode[],
     customSeqNumber: number,
   ): Promise<CompoundIntentResult> | CompoundIntentResult;
+}
+
+export type ChangeOrderStatus =
+  | "DRAFT"
+  | "PENDING_CLIENT_APPROVAL"
+  | "APPROVED"
+  | "REJECTED";
+
+export interface SowBaselineSnapshot {
+  id: string;
+  workflowId: string;
+  workspaceId: string;
+  baselineVersion: number;
+  name: string;
+  lockedAt: string;
+  lockedByUserId: string;
+  lockedByUserName: string;
+  basePoints: number;
+  baseCostThb: number;
+  baseNodeCount: number;
+  baseEdgeCount: number;
+  cyclomaticComplexity: number;
+  possiblePaths: number;
+  nodes: StateNode[];
+  edges: StateEdge[];
+  businessRequirements?: BusinessRequirementItem[];
+  snapshotBundleJson?: string;
+  clientSignatureName?: string;
+  clientSignedAt?: string;
+  version?: number;
+  nodeCount?: number;
+  edgeCount?: number;
+}
+
+export interface ChangeOrderDraftItem {
+  id: string;
+  baselineId: string;
+  workflowId: string;
+  workspaceId: string;
+  changeOrderNumber: string;
+  status: ChangeOrderStatus;
+  requestedAt: string;
+  requestedBy: string;
+  addedNodeIds: string[];
+  removedNodeIds: string[];
+  modifiedNodeIds: string[];
+  addedEdgeIds: string[];
+  removedEdgeIds: string[];
+  modifiedEdgeIds: string[];
+  deltaNodes: number;
+  deltaEdges: number;
+  deltaPoints: number;
+  deltaCostThb: number;
+  cyclomaticDelta: number;
+  testPathsDelta: number;
+  businessJustification: string;
+  clientReviewToken?: string;
+}
+
+export interface SowGraphDiffResult {
+  addedNodeIds: string[];
+  removedNodeIds: string[];
+  modifiedNodeIds: string[];
+  addedEdgeIds: string[];
+  removedEdgeIds: string[];
+  modifiedEdgeIds: string[];
+  deltaNodes: number;
+  deltaEdges: number;
+  deltaPoints: number;
+  deltaCostThb: number;
+  cyclomaticDelta: number;
+  testPathsDelta: number;
+  hasDrift: boolean;
+  removedNodes: StateNode[];
+  removedEdges: StateEdge[];
 }

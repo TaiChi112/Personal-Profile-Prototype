@@ -6,9 +6,11 @@ import {
 import { generateMermaidStateDiagram } from "./codegenEngine";
 import type {
   BusinessRequirementItem,
+  ChangeOrderDraftItem,
   ComplexityMetrics,
   EdgeType,
   RequirementFilterMode,
+  SowBaselineSnapshot,
   StateEdge,
   StateNode,
   WorkflowPresetId,
@@ -38,6 +40,11 @@ export interface StateFlowBundleV2 {
     targetStack: string;
     recommendedPrompt: string;
     mermaidDiagram: string;
+  };
+  sowGovernance?: {
+    baseline: SowBaselineSnapshot | null;
+    changeOrders: ChangeOrderDraftItem[];
+    activeChangeOrderNumber?: string;
   };
 }
 
@@ -171,6 +178,7 @@ export function exportStateFlowBundle(params: {
   requirements: BusinessRequirementItem[];
   scope: "FULL_PROJECT" | "REQUIREMENT_SLICE";
   selectedRequirementId?: string;
+  sowGovernance?: StateFlowBundleV2["sowGovernance"];
 }): StateFlowBundleV2 {
   const isSlice =
     params.scope === "REQUIREMENT_SLICE" &&
@@ -238,6 +246,7 @@ export function exportStateFlowBundle(params: {
         targetEdges,
       ),
     },
+    ...(params.sowGovernance ? { sowGovernance: params.sowGovernance } : {}),
   };
 }
 
@@ -263,6 +272,7 @@ export function parseAndImportStateFlowBundle(
   nodes?: StateNode[];
   edges?: StateEdge[];
   requirements?: BusinessRequirementItem[];
+  sowGovernance?: StateFlowBundleV2["sowGovernance"];
   summary?: string;
 } {
   let parsed: Record<string, unknown>;
@@ -525,12 +535,36 @@ export function parseAndImportStateFlowBundle(
       ? projectObj.name.trim()
       : undefined;
 
+  let sowGovernance: StateFlowBundleV2["sowGovernance"] = undefined;
+  if (
+    parsed.sowGovernance &&
+    typeof parsed.sowGovernance === "object" &&
+    !Array.isArray(parsed.sowGovernance)
+  ) {
+    const rawGov = parsed.sowGovernance as Record<string, unknown>;
+    const baseline =
+      rawGov.baseline && typeof rawGov.baseline === "object"
+        ? (rawGov.baseline as SowBaselineSnapshot)
+        : null;
+    const changeOrders = Array.isArray(rawGov.changeOrders)
+      ? (rawGov.changeOrders as ChangeOrderDraftItem[])
+      : [];
+    sowGovernance = {
+      baseline,
+      changeOrders,
+      ...(typeof rawGov.activeChangeOrderNumber === "string"
+        ? { activeChangeOrderNumber: rawGov.activeChangeOrderNumber }
+        : {}),
+    };
+  }
+
   return {
     valid: true,
     projectTitle,
     nodes: finalNodes,
     edges: finalEdges,
     requirements: finalReqs,
+    sowGovernance,
     summary:
       mode === "REPLACE"
         ? `Imported and replaced graph (${finalNodes.length} states, ${finalEdges.length} edges, ${finalReqs.length} requirements)`
