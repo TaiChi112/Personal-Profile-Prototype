@@ -6,11 +6,29 @@
 :root {
   --background: #ffffff;
   --foreground: #171717;
+  --surface-canvas: #f8fafc;
+  --surface-panel: #ffffff;
+  --surface-elevated: #f1f5f9;
+  --border-subtle: #e2e8f0;
+  --accent-primary: #4f46e5;
+  --accent-primary-hover: #4338ca;
+  --status-success: #10b981;
+  --status-warning: #f59e0b;
+  --status-danger: #f43f5e;
+  --focus-ring: #6366f1;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-surface-canvas: var(--surface-canvas);
+  --color-surface-panel: var(--surface-panel);
+  --color-surface-elevated: var(--surface-elevated);
+  --color-border-subtle: var(--border-subtle);
+  --color-accent-primary: var(--accent-primary);
+  --color-status-success: var(--status-success);
+  --color-status-warning: var(--status-warning);
+  --color-status-danger: var(--status-danger);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
@@ -23,6 +41,16 @@
 .dark {
   --background: #0a0a0a;
   --foreground: #ededed;
+  --surface-canvas: #020617;
+  --surface-panel: #0f172a;
+  --surface-elevated: #1e293b;
+  --border-subtle: #334155;
+  --accent-primary: #6366f1;
+  --accent-primary-hover: #818cf8;
+  --status-success: #34d399;
+  --status-warning: #fbbf24;
+  --status-danger: #fb7185;
+  --focus-ring: #818cf8;
 }
 
 body {
