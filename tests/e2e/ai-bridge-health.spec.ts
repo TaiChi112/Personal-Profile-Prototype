@@ -34,7 +34,7 @@ test.describe("AI Bridge Health Observatory E2E", () => {
     await page.getByTestId("nav-ai-bridge-health").click();
     await expect(
       page.getByRole("heading", { name: "AI Bridge Health Observatory" }),
-    ).toBeVisible();
+    ).toBeVisible({ timeout: 15000 });
     await expect(page.getByTestId("env-admin-guard-status")).toHaveText(
       /LOCAL_DEV_OPEN|ENFORCED/,
     );

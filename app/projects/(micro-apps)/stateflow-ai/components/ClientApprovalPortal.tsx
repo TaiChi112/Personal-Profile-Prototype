@@ -366,7 +366,7 @@ export function ClientApprovalPortal({
 
   if (isLoading && !pkg && !requiresPinGate) {
     return (
-      <div className="min-h-screen bg-slate-950 text-slate-300 flex items-center justify-center p-6 text-sm">
+      <div className="dark min-h-screen bg-slate-950 text-slate-300 flex items-center justify-center p-6 text-sm">
         Loading Client Change-Order Review Portal...
       </div>
     );
@@ -374,18 +374,20 @@ export function ClientApprovalPortal({
 
   if (requiresPinGate) {
     return (
-      <PortalPinGate
-        reviewToken={reviewToken}
-        isSubmitting={isPinSubmitting}
-        errorMessage={pinError}
-        onUnlock={handleUnlockPin}
-      />
+      <div className="dark">
+        <PortalPinGate
+          reviewToken={reviewToken}
+          isSubmitting={isPinSubmitting}
+          errorMessage={pinError}
+          onUnlock={handleUnlockPin}
+        />
+      </div>
     );
   }
 
   if (!pkg || !pkg.baseline || !pkg.changeOrder) {
     return (
-      <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-6">
+      <div className="dark min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-6">
         <div
           data-testid="portal-not-found"
           className="max-w-md w-full rounded-2xl border border-rose-500/40 bg-slate-900 p-6 space-y-4 text-center"
@@ -415,7 +417,7 @@ export function ClientApprovalPortal({
   const baseline = pkg.baseline;
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 pb-12">
+    <div className="dark min-h-screen bg-slate-950 text-slate-100 pb-12">
       {/* Executive Header */}
       <header className="border-b border-slate-800 bg-slate-900/80 backdrop-blur sticky top-0 z-20 print:static">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-4">

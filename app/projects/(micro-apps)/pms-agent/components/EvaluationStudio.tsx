@@ -1,6 +1,5 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
 import {
   AlertCircle,
   Award,
@@ -14,6 +13,14 @@ import {
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import {
+  Badge,
+  Button,
+  Card,
+  Input,
+  Textarea,
+} from "@/app/components/primitives";
 import { MOCK_EMPLOYEES } from "../store/mockData";
 import { usePmsStore } from "../store/usePmsStore";
 
@@ -104,7 +111,10 @@ export function EvaluationStudio() {
   return (
     <section className="flex flex-col gap-6">
       {/* Phase 3 Top Header: Evidence Synthesis & Effort Shift */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xs flex flex-wrap items-center justify-between gap-4">
+      <Card
+        tone="panel"
+        className="p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4"
+      >
         <div>
           <span className="text-xs font-mono uppercase tracking-wider text-purple-600 dark:text-purple-400 font-semibold flex items-center gap-1.5">
             <Award className="w-3.5 h-3.5" />
@@ -120,25 +130,26 @@ export function EvaluationStudio() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+          <Badge variant="success" className="px-3 py-1.5 rounded-xl text-xs">
             <ShieldCheck className="w-3.5 h-3.5" />
             <span>
               {maskPii
                 ? `PII Masked: ${employee.anonymizedId}`
                 : `Identity: ${employee.name}`}
             </span>
-          </span>
+          </Badge>
 
-          <button
-            type="button"
+          <Button
+            size="sm"
+            variant="primary"
             onClick={handleResynthesize}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-purple-600 hover:bg-purple-700 text-white shadow-sm transition-all cursor-pointer"
+            className="bg-purple-600 hover:bg-purple-700 border-purple-500/40"
           >
             <RefreshCw className="w-3.5 h-3.5" />
             <span>Re-synthesize from Cycle Evidence</span>
-          </button>
+          </Button>
         </div>
-      </div>
+      </Card>
 
       {/* Evaluation Cards */}
       <div className="grid grid-cols-1 gap-6">
@@ -151,39 +162,38 @@ export function EvaluationStudio() {
           const isEndorsed = evalItem.status === "ENDORSED_MANAGER";
           const isDisputed = evalItem.status === "DISPUTED";
 
-          const statusBadgeClass = isEndorsed
-            ? "bg-emerald-100 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800"
+          const statusVariant = isEndorsed
+            ? "success"
             : isDisputed
-              ? "bg-rose-100 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800"
+              ? "danger"
               : evalItem.status === "SELF_REVIEW_SUBMITTED"
-                ? "bg-blue-100 text-blue-700 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800"
-                : "bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700";
+                ? "info"
+                : "neutral";
 
           return (
-            <article
+            <Card
               key={evalItem.id}
-              className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xs flex flex-col gap-5"
+              tone="panel"
+              className="p-5 sm:p-6 flex flex-col gap-5"
             >
               {/* Card Header */}
               <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-4">
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <span
-                      className={`text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full border ${statusBadgeClass}`}
+                    <Badge
+                      variant={statusVariant}
+                      className="rounded-full px-2.5 py-0.5 text-[11px]"
                     >
                       {evalItem.status}
-                    </span>
-                    <span
-                      className={`text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full border ${
-                        isHighConfidence
-                          ? "bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/60 dark:text-purple-300 dark:border-purple-800"
-                          : "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800"
-                      }`}
+                    </Badge>
+                    <Badge
+                      variant={isHighConfidence ? "accent" : "warning"}
+                      className="rounded-full px-2.5 py-0.5 text-[11px]"
                     >
                       {isHighConfidence
                         ? `HIGH CONFIDENCE (${Math.round(evalItem.confidenceScore * 100)}%) · 1-Click Ready`
                         : `LOW CONFIDENCE (${Math.round(evalItem.confidenceScore * 100)}%) · Inspect Detail`}
-                    </span>
+                    </Badge>
                   </div>
                   <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 mt-2">
                     {goal ? goal.title : evalItem.goalId}
@@ -305,10 +315,11 @@ export function EvaluationStudio() {
                     </span>
                   </div>
 
-                  <textarea
+                  <Textarea
                     id={`self-review-${evalItem.id}`}
                     aria-label={`Self review for ${evalItem.goalId}`}
                     rows={5}
+                    controlSize="sm"
                     value={
                       reviewDrafts[evalItem.id] ?? evalItem.employeeSelfReview
                     }
@@ -318,39 +329,43 @@ export function EvaluationStudio() {
                         [evalItem.id]: e.target.value,
                       }))
                     }
-                    className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 p-3 text-xs leading-relaxed text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="text-xs leading-relaxed"
                   />
 
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <button
-                      type="button"
+                    <Button
+                      size="sm"
+                      variant="primary"
                       onClick={() => handleSubmitSelfReview(evalItem.id)}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white transition-all cursor-pointer"
                     >
                       <ClipboardCheck className="w-3.5 h-3.5" />
                       <span>Submit Self-Review</span>
-                    </button>
+                    </Button>
 
-                    <button
-                      type="button"
+                    <Button
+                      size="sm"
+                      variant="outline"
                       onClick={() =>
                         setShowAppealFor((prev) => ({
                           ...prev,
                           [evalItem.id]: !prev[evalItem.id],
                         }))
                       }
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all cursor-pointer"
                     >
                       <MessageSquareWarning className="w-3.5 h-3.5 text-rose-500" />
                       <span>Request Review / Appeal</span>
-                    </button>
+                    </Button>
                   </div>
 
                   {showAppealFor[evalItem.id] && (
-                    <div className="mt-1 p-3 rounded-xl border border-rose-200 dark:border-rose-800 bg-rose-50/50 dark:bg-rose-950/20 flex flex-col gap-2">
-                      <input
+                    <Card
+                      tone="subtle"
+                      className="mt-1 p-3 rounded-xl border-rose-200 dark:border-rose-800 bg-rose-50/50 dark:bg-rose-950/20 flex flex-col gap-2"
+                    >
+                      <Input
                         type="text"
                         aria-label="Appeal reason"
+                        controlSize="sm"
                         placeholder="ระบุเหตุผลหรือหลักฐานเพิ่มเติมที่ต้องการให้หัวหน้าทบทวน..."
                         value={appealNotes[evalItem.id] ?? ""}
                         onChange={(e) =>
@@ -359,18 +374,17 @@ export function EvaluationStudio() {
                             [evalItem.id]: e.target.value,
                           }))
                         }
-                        className="w-full rounded-lg border border-rose-200 dark:border-rose-800 bg-white dark:bg-slate-950 px-3 py-1.5 text-xs text-slate-800 dark:text-slate-200"
                       />
                       <div className="flex justify-end">
-                        <button
-                          type="button"
+                        <Button
+                          size="xs"
+                          variant="danger"
                           onClick={() => handleRaiseAppeal(evalItem.id)}
-                          className="px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white cursor-pointer"
                         >
                           Submit Appeal
-                        </button>
+                        </Button>
                       </div>
-                    </div>
+                    </Card>
                   )}
 
                   {evalItem.appealNote && (
@@ -390,13 +404,15 @@ export function EvaluationStudio() {
                   >
                     Final Score:
                   </label>
-                  <input
+                  <Input
                     id={`override-score-${evalItem.id}`}
                     aria-label="Manager final score"
                     type="number"
                     min="1.0"
                     max="5.0"
                     step="0.1"
+                    controlSize="sm"
+                    wrapperClassName="w-20"
                     value={
                       overrideScores[evalItem.id] ??
                       String(evalItem.proposedScore)
@@ -407,11 +423,13 @@ export function EvaluationStudio() {
                         [evalItem.id]: e.target.value,
                       }))
                     }
-                    className="w-20 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 py-1.5 text-xs font-mono font-bold text-slate-900 dark:text-slate-100"
+                    className="font-mono font-bold"
                   />
-                  <input
+                  <Input
                     type="text"
                     aria-label="Manager rationale note"
+                    controlSize="sm"
+                    wrapperClassName="flex-1 min-w-[200px]"
                     placeholder="เหตุผลประกอบการรับรองหรือปรับแก้คะแนน (HITL Note)..."
                     value={managerNotes[evalItem.id] ?? ""}
                     onChange={(e) =>
@@ -420,29 +438,30 @@ export function EvaluationStudio() {
                         [evalItem.id]: e.target.value,
                       }))
                     }
-                    className="flex-1 min-w-[200px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-1.5 text-xs text-slate-800 dark:text-slate-200"
                   />
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
+                  <Button
+                    size="sm"
+                    variant="primary"
                     onClick={() => handleOneClickEndorse(evalItem.id)}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition-all cursor-pointer"
+                    className="bg-emerald-600 hover:bg-emerald-700 border-emerald-500/40"
                   >
                     <CheckCircle2 className="w-3.5 h-3.5" />
                     <span>Endorse AI Score (HITL)</span>
-                  </button>
+                  </Button>
 
-                  <button
-                    type="button"
+                  <Button
+                    size="sm"
+                    variant="outline"
                     onClick={() =>
                       handleOverrideEndorse(evalItem.id, evalItem.proposedScore)
                     }
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border border-emerald-600 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition-all cursor-pointer"
+                    className="border-emerald-600 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
                   >
                     <span>Override &amp; Endorse</span>
-                  </button>
+                  </Button>
                 </div>
               </div>
 
@@ -458,13 +477,13 @@ export function EvaluationStudio() {
                   </span>
                 </div>
               )}
-            </article>
+            </Card>
           );
         })}
       </div>
 
       {/* Layer 5 Audit Ledger */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-xs flex flex-col gap-3">
+      <Card tone="panel" className="p-5 flex flex-col gap-3">
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
             <History className="w-4 h-4 text-slate-500" />
@@ -482,9 +501,7 @@ export function EvaluationStudio() {
               className="flex flex-wrap items-center justify-between gap-2 text-xs border border-slate-100 dark:border-slate-800 rounded-xl px-3 py-2 bg-slate-50/70 dark:bg-slate-800/40"
             >
               <div className="flex items-center gap-2">
-                <span className="font-mono font-bold text-[10px] px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200">
-                  {log.actorRole}
-                </span>
+                <Badge variant="neutral">{log.actorRole}</Badge>
                 <span className="font-mono font-semibold text-purple-700 dark:text-purple-300">
                   {log.action}
                 </span>
@@ -498,7 +515,7 @@ export function EvaluationStudio() {
             </div>
           ))}
         </div>
-      </div>
+      </Card>
     </section>
   );
 }

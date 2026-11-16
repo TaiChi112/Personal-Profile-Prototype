@@ -29,6 +29,15 @@ import {
   Target,
 } from "lucide-react";
 import { motion } from "framer-motion";
+import { MicroAppShell } from "@/app/components/layout/MicroAppShell";
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  Input,
+  StatCard,
+} from "@/app/components/primitives";
 import type {
   AiExecutionMode,
   AiRuntimeSource,
@@ -295,281 +304,282 @@ export default function AgenticTestingPage() {
   };
 
   return (
-    <div className="flex h-[calc(100vh-4rem)] bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-200 font-sans">
-      {/* LEFT SIDEBAR: QA Scorecard & Risk Panel */}
-      <div className="w-80 border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 flex flex-col overflow-y-auto">
-        <div className="p-5 border-b border-slate-200 dark:border-slate-800">
-          <h2 className="text-sm font-bold text-slate-400 uppercase tracking-wider mb-4 flex items-center gap-2">
-            <Target className="w-4 h-4" /> QA Performance
-          </h2>
-
-          <div className="bg-indigo-50 dark:bg-indigo-900/20 p-4 rounded-xl border border-indigo-100 dark:border-indigo-800">
-            <div className="flex justify-between items-end mb-2">
-              <span className="text-indigo-600 dark:text-indigo-400 font-medium">
-                Sprint Score
-              </span>
-              <span className="text-3xl font-black text-indigo-700 dark:text-indigo-300">
-                {metrics.qaScore}
-              </span>
-            </div>
-            <div className="w-full bg-indigo-200 dark:bg-indigo-900/50 h-2 rounded-full overflow-hidden">
-              <div
-                className="bg-indigo-600 h-full"
-                style={{ width: `${metrics.qaScore}%` }}
-              />
-            </div>
-            <div className="mt-4 grid grid-cols-2 gap-2 text-sm">
-              <div className="flex flex-col">
-                <span className="text-slate-500">Coverage</span>
-                <span className="font-bold">{metrics.coverage}%</span>
-              </div>
-              <div className="flex flex-col">
-                <span className="text-slate-500">Edge Cases</span>
-                <span className="font-bold">{metrics.edgeCasesFound}</span>
-              </div>
-            </div>
-          </div>
-
-          <button
-            onClick={handleExportPMS}
-            className="mt-4 w-full bg-slate-900 dark:bg-white text-white dark:text-slate-900 py-2.5 rounded-lg text-sm font-semibold flex items-center justify-center gap-2 hover:bg-slate-800 dark:hover:bg-slate-200 transition-colors"
+    <MicroAppShell
+      title="Agentic Testing Simulator"
+      statusLabel="ENTERPRISE"
+      statusVariant="info"
+      backHref="/projects"
+      backLabel="Projects"
+      headerActions={
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge
+            data-testid="agentic-testing-ai-source-badge"
+            variant={
+              aiSourceBadge === "LIVE_GEMINI"
+                ? "success"
+                : aiSourceBadge === "LOCAL_FALLBACK"
+                  ? "warning"
+                  : "neutral"
+            }
           >
-            <Download className="w-4 h-4" /> Export to PMS
-          </button>
-        </div>
+            {aiSourceBadge}
+          </Badge>
 
-        <div className="p-5 flex-1">
-          <h2 className="text-sm font-bold text-slate-400 uppercase tracking-wider mb-4 flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4" /> Risk-Based Weighting
-          </h2>
-          <div className="space-y-3">
-            <div className="p-3 rounded-lg border border-red-200 bg-red-50 dark:bg-red-900/10 dark:border-red-900/30">
-              <div className="flex justify-between items-center mb-1">
-                <span className="font-semibold text-red-700 dark:text-red-400">
-                  High Risk Nodes
-                </span>
-                <span className="px-2 py-0.5 bg-red-200 dark:bg-red-900/50 text-red-800 dark:text-red-300 rounded text-xs font-bold">
-                  {metrics.highRiskNodes}
-                </span>
-              </div>
-              <p className="text-xs text-red-600/80 dark:text-red-400/80">
-                Requires exhaustive path testing. (+{metrics.highRiskNodes * 5}{" "}
-                TC)
-              </p>
-            </div>
-
-            <div className="p-3 rounded-lg border border-amber-200 bg-amber-50 dark:bg-amber-900/10 dark:border-amber-900/30">
-              <div className="flex justify-between items-center mb-1">
-                <span className="font-semibold text-amber-700 dark:text-amber-400">
-                  Medium Risk Nodes
-                </span>
-                <span className="px-2 py-0.5 bg-amber-200 dark:bg-amber-900/50 text-amber-800 dark:text-amber-300 rounded text-xs font-bold">
-                  {metrics.medRiskNodes}
-                </span>
-              </div>
-              <p className="text-xs text-amber-600/80 dark:text-amber-400/80">
-                Requires positive & negative testing. (+
-                {metrics.medRiskNodes * 3} TC)
-              </p>
-            </div>
-
-            <div className="p-3 rounded-lg border border-green-200 bg-green-50 dark:bg-green-900/10 dark:border-green-900/30">
-              <div className="flex justify-between items-center mb-1">
-                <span className="font-semibold text-green-700 dark:text-green-400">
-                  Low Risk Nodes
-                </span>
-                <span className="px-2 py-0.5 bg-green-200 dark:bg-green-900/50 text-green-800 dark:text-green-300 rounded text-xs font-bold">
-                  {metrics.lowRiskNodes}
-                </span>
-              </div>
-              <p className="text-xs text-green-600/80 dark:text-green-400/80">
-                Happy path testing only. (+{metrics.lowRiskNodes * 1} TC)
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* CENTER PANEL: Visual Diff Diagram */}
-      <div className="flex-1 flex flex-col">
-        {/* Header & Version Control */}
-        <div className="h-16 px-6 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <Bot className="text-blue-600 w-6 h-6" />
-            <h1 className="text-lg font-bold">Agentic Testing Simulator</h1>
-            <span className="px-2 py-1 bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400 rounded-md text-xs font-bold ml-1">
-              ENTERPRISE
-            </span>
-            <span
-              data-testid="agentic-testing-ai-source-badge"
-              className={`px-2 py-0.5 rounded font-mono text-[11px] border ${
-                aiSourceBadge === "LIVE_GEMINI"
-                  ? "bg-emerald-100 text-emerald-700 border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-700"
-                  : aiSourceBadge === "LOCAL_FALLBACK"
-                    ? "bg-amber-100 text-amber-700 border-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-700"
-                    : "bg-slate-100 text-slate-600 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700"
-              }`}
+          <div className="inline-flex rounded-lg bg-slate-100 dark:bg-slate-900 p-1 border border-slate-200 dark:border-slate-800 gap-1">
+            <Button
+              type="button"
+              size="xs"
+              variant={aiMode === "AUTO" ? "primary" : "ghost"}
+              onClick={() => {
+                setAiMode("AUTO");
+                setAiSourceBadge("IDLE");
+              }}
+              className="font-mono"
             >
-              {aiSourceBadge}
-            </span>
+              AUTO
+            </Button>
+            <Button
+              type="button"
+              size="xs"
+              variant={aiMode === "LOCAL_ONLY" ? "primary" : "ghost"}
+              onClick={() => {
+                setAiMode("LOCAL_ONLY");
+                setAiSourceBadge("LOCAL_ONLY");
+              }}
+              className="font-mono"
+            >
+              LOCAL_ONLY
+            </Button>
           </div>
 
-          <div className="flex items-center gap-2">
-            <div className="inline-flex rounded-lg bg-slate-100 dark:bg-slate-900 p-1 border border-slate-200 dark:border-slate-800">
-              <button
-                type="button"
-                onClick={() => {
-                  setAiMode("AUTO");
-                  setAiSourceBadge("IDLE");
-                }}
-                className={`px-2.5 py-1 text-[11px] font-mono rounded-md transition ${aiMode === "AUTO" ? "bg-blue-600 text-white font-semibold" : "text-slate-500 hover:text-slate-800 dark:hover:text-white"}`}
-              >
-                AUTO
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setAiMode("LOCAL_ONLY");
-                  setAiSourceBadge("LOCAL_ONLY");
-                }}
-                className={`px-2.5 py-1 text-[11px] font-mono rounded-md transition ${aiMode === "LOCAL_ONLY" ? "bg-indigo-600 text-white font-semibold" : "text-slate-500 hover:text-slate-800 dark:hover:text-white"}`}
-              >
-                LOCAL_ONLY
-              </button>
-            </div>
-
-            <div className="flex bg-slate-100 dark:bg-slate-900 p-1 rounded-lg">
-              <button
-                onClick={() => setVersion("v1.0")}
-                className={`px-4 py-1.5 text-sm font-medium rounded-md transition-all ${version === "v1.0" ? "bg-white dark:bg-slate-800 shadow text-slate-900 dark:text-white" : "text-slate-500 hover:text-slate-700"}`}
-              >
-                v1.0 Current
-              </button>
-              <button
-                onClick={() => setVersion("v2.0")}
-                disabled={v2Nodes.length === 0}
-                className={`px-4 py-1.5 text-sm font-medium rounded-md transition-all flex items-center gap-2 ${version === "v2.0" ? "bg-blue-600 shadow text-white" : "text-slate-500 hover:text-slate-700 disabled:opacity-30"}`}
-              >
-                <GitBranch className="w-4 h-4" /> v2.0 Proposed
-              </button>
-            </div>
+          <div className="flex bg-slate-100 dark:bg-slate-900 p-1 rounded-lg border border-slate-200 dark:border-slate-800 gap-1">
+            <Button
+              type="button"
+              size="xs"
+              variant={version === "v1.0" ? "secondary" : "ghost"}
+              onClick={() => setVersion("v1.0")}
+            >
+              v1.0 Current
+            </Button>
+            <Button
+              type="button"
+              size="xs"
+              variant={version === "v2.0" ? "primary" : "ghost"}
+              onClick={() => setVersion("v2.0")}
+              disabled={v2Nodes.length === 0}
+            >
+              <GitBranch className="w-3.5 h-3.5" /> v2.0 Proposed
+            </Button>
           </div>
         </div>
+      }
+    >
+      <div className="flex flex-col lg:flex-row min-h-[calc(100vh-4rem)] text-slate-800 dark:text-slate-200 font-sans">
+        {/* LEFT SIDEBAR: QA Scorecard & Risk Panel */}
+        <aside className="w-full lg:w-80 border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 flex flex-col overflow-y-auto">
+          <div className="p-5 border-b border-slate-200 dark:border-slate-800">
+            <h2 className="text-sm font-bold text-slate-400 uppercase tracking-wider mb-4 flex items-center gap-2">
+              <Target className="w-4 h-4" /> QA Performance
+            </h2>
 
-        {/* Diagram Canvas */}
-        <div className="flex-1 relative bg-slate-50/50 dark:bg-slate-900/50">
-          <ReactFlow
-            nodes={version === "v1.0" ? nodes : v2Nodes}
-            edges={version === "v1.0" ? edges : v2Edges}
-            onNodesChange={onNodesChange}
-            onEdgesChange={onEdgesChange}
-            fitView
-            colorMode="system"
-          >
-            <Background gap={16} size={1.5} color="#cbd5e1" />
-            <Controls />
-            {version === "v2.0" && (
-              <Panel
-                position="top-center"
-                className="bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-300 px-4 py-2 rounded-full font-semibold text-sm shadow-sm flex items-center gap-2 mt-4 border border-emerald-200 dark:border-emerald-800"
-              >
-                <CheckSquare className="w-4 h-4" /> Visual Diff: Highlighted
-                changes generated by AI
-              </Panel>
-            )}
-          </ReactFlow>
-        </div>
-
-        {/* NLP Input Bar */}
-        <div className="p-4 bg-white dark:bg-slate-950 border-t border-slate-200 dark:border-slate-800">
-          <form
-            onSubmit={handleProcessIntent}
-            className="flex gap-3 max-w-4xl mx-auto"
-          >
-            <div className="relative flex-1">
-              <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                <Settings
-                  className={`w-5 h-5 ${isProcessing ? "text-blue-500 animate-spin" : "text-slate-400"}`}
+            <Card tone="accent" className="p-4">
+              <div className="flex justify-between items-end mb-2">
+                <span className="text-indigo-600 dark:text-indigo-400 font-medium">
+                  Sprint Score
+                </span>
+                <span className="text-3xl font-black text-indigo-700 dark:text-indigo-300">
+                  {metrics.qaScore}
+                </span>
+              </div>
+              <div className="w-full bg-indigo-200 dark:bg-indigo-900/50 h-2 rounded-full overflow-hidden">
+                <div
+                  className="bg-indigo-600 h-full"
+                  style={{ width: `${metrics.qaScore}%` }}
                 />
               </div>
-              <input
-                type="text"
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                placeholder="Instruct AI to modify workflow (e.g., 'Add a manual review step before order fulfillment')"
-                disabled={isProcessing}
-                className="w-full pl-12 pr-4 py-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 focus:ring-2 focus:ring-blue-500 outline-none disabled:opacity-50 text-sm shadow-sm"
+              <div className="mt-4 grid grid-cols-2 gap-2 text-sm">
+                <div className="flex flex-col">
+                  <span className="text-slate-500">Coverage</span>
+                  <span className="font-bold">{metrics.coverage}%</span>
+                </div>
+                <div className="flex flex-col">
+                  <span className="text-slate-500">Edge Cases</span>
+                  <span className="font-bold">{metrics.edgeCasesFound}</span>
+                </div>
+              </div>
+            </Card>
+
+            <Button
+              type="button"
+              variant="secondary"
+              size="md"
+              onClick={handleExportPMS}
+              className="mt-4 w-full"
+            >
+              <Download className="w-4 h-4" /> Export to PMS
+            </Button>
+          </div>
+
+          <div className="p-5 flex-1">
+            <h2 className="text-sm font-bold text-slate-400 uppercase tracking-wider mb-4 flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4" /> Risk-Based Weighting
+            </h2>
+            <div className="space-y-3">
+              <div className="p-3 rounded-lg border border-red-200 bg-red-50 dark:bg-red-900/10 dark:border-red-900/30">
+                <div className="flex justify-between items-center mb-1">
+                  <span className="font-semibold text-red-700 dark:text-red-400">
+                    High Risk Nodes
+                  </span>
+                  <Badge variant="danger">{metrics.highRiskNodes}</Badge>
+                </div>
+                <p className="text-xs text-red-600/80 dark:text-red-400/80">
+                  Requires exhaustive path testing. (+
+                  {metrics.highRiskNodes * 5} TC)
+                </p>
+              </div>
+
+              <div className="p-3 rounded-lg border border-amber-200 bg-amber-50 dark:bg-amber-900/10 dark:border-amber-900/30">
+                <div className="flex justify-between items-center mb-1">
+                  <span className="font-semibold text-amber-700 dark:text-amber-400">
+                    Medium Risk Nodes
+                  </span>
+                  <Badge variant="warning">{metrics.medRiskNodes}</Badge>
+                </div>
+                <p className="text-xs text-amber-600/80 dark:text-amber-400/80">
+                  Requires positive &amp; negative testing. (+
+                  {metrics.medRiskNodes * 3} TC)
+                </p>
+              </div>
+
+              <div className="p-3 rounded-lg border border-green-200 bg-green-50 dark:bg-green-900/10 dark:border-green-900/30">
+                <div className="flex justify-between items-center mb-1">
+                  <span className="font-semibold text-green-700 dark:text-green-400">
+                    Low Risk Nodes
+                  </span>
+                  <Badge variant="success">{metrics.lowRiskNodes}</Badge>
+                </div>
+                <p className="text-xs text-green-600/80 dark:text-green-400/80">
+                  Happy path testing only. (+{metrics.lowRiskNodes * 1} TC)
+                </p>
+              </div>
+            </div>
+          </div>
+        </aside>
+
+        {/* CENTER PANEL: Visual Diff Diagram */}
+        <div className="flex-1 flex flex-col min-h-[420px]">
+          <div className="flex-1 relative bg-slate-50/50 dark:bg-slate-900/50">
+            <ReactFlow
+              nodes={version === "v1.0" ? nodes : v2Nodes}
+              edges={version === "v1.0" ? edges : v2Edges}
+              onNodesChange={onNodesChange}
+              onEdgesChange={onEdgesChange}
+              fitView
+              colorMode="system"
+            >
+              <Background gap={16} size={1.5} color="#cbd5e1" />
+              <Controls />
+              {version === "v2.0" && (
+                <Panel
+                  position="top-center"
+                  className="bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-300 px-4 py-2 rounded-full font-semibold text-sm shadow-sm flex items-center gap-2 mt-4 border border-emerald-200 dark:border-emerald-800"
+                >
+                  <CheckSquare className="w-4 h-4" /> Visual Diff: Highlighted
+                  changes generated by AI
+                </Panel>
+              )}
+            </ReactFlow>
+          </div>
+
+          {/* NLP Input Bar */}
+          <div className="p-4 bg-white dark:bg-slate-950 border-t border-slate-200 dark:border-slate-800">
+            <form
+              onSubmit={handleProcessIntent}
+              className="flex gap-3 max-w-4xl mx-auto items-center"
+            >
+              <div className="relative flex-1">
+                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none z-10">
+                  <Settings
+                    className={`w-4 h-4 ${isProcessing ? "text-blue-500 animate-spin" : "text-slate-400"}`}
+                  />
+                </div>
+                <Input
+                  type="text"
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  placeholder="Instruct AI to modify workflow (e.g., 'Add a manual review step before order fulfillment')"
+                  disabled={isProcessing}
+                  className="pl-10 pr-4 py-2.5 shadow-sm"
+                />
+              </div>
+              <Button
+                type="submit"
+                variant="primary"
+                size="md"
+                disabled={isProcessing || !input.trim()}
+                className="px-6 py-2.5"
+              >
+                {isProcessing ? "Processing..." : "Execute"}
+                <ArrowRight className="w-4 h-4" />
+              </Button>
+            </form>
+          </div>
+        </div>
+
+        {/* RIGHT SIDEBAR: MCP Logs & Global Metrics */}
+        <aside className="w-full lg:w-80 border-t lg:border-t-0 lg:border-l border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 flex flex-col">
+          <div className="p-5 border-b border-slate-200 dark:border-slate-800">
+            <h2 className="text-sm font-bold text-slate-400 uppercase tracking-wider mb-4 flex items-center gap-2">
+              <Activity className="w-4 h-4" /> Global Impact
+            </h2>
+            <div className="grid grid-cols-2 gap-3">
+              <StatCard
+                tone="subtle"
+                align="center"
+                label="Total Test Cases"
+                value={metrics.testCases}
+                valueClassName="text-xl font-black"
+              />
+              <StatCard
+                tone="subtle"
+                align="center"
+                label="Complexity"
+                value={`${metrics.complexity}%`}
+                valueClassName="text-xl font-black"
               />
             </div>
-            <button
-              type="submit"
-              disabled={isProcessing || !input.trim()}
-              className="bg-blue-600 hover:bg-blue-700 text-white px-8 py-3 rounded-xl font-medium transition-colors flex items-center gap-2 disabled:opacity-50 shadow-sm"
-            >
-              {isProcessing ? "Processing..." : "Execute"}{" "}
-              <ArrowRight className="w-4 h-4" />
-            </button>
-          </form>
-        </div>
-      </div>
+          </div>
 
-      {/* RIGHT SIDEBAR: MCP Logs & Global Metrics */}
-      <div className="w-80 border-l border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 flex flex-col">
-        <div className="p-5 border-b border-slate-200 dark:border-slate-800">
-          <h2 className="text-sm font-bold text-slate-400 uppercase tracking-wider mb-4 flex items-center gap-2">
-            <Activity className="w-4 h-4" /> Global Impact
-          </h2>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="bg-slate-50 dark:bg-slate-900 p-3 rounded-lg border border-slate-100 dark:border-slate-800 text-center">
-              <div className="text-slate-500 text-[10px] font-bold uppercase mb-1">
-                Total Test Cases
-              </div>
-              <div className="text-xl font-black text-slate-800 dark:text-slate-100">
-                {metrics.testCases}
-              </div>
-            </div>
-            <div className="bg-slate-50 dark:bg-slate-900 p-3 rounded-lg border border-slate-100 dark:border-slate-800 text-center">
-              <div className="text-slate-500 text-[10px] font-bold uppercase mb-1">
-                Complexity
-              </div>
-              <div className="text-xl font-black text-slate-800 dark:text-slate-100">
-                {metrics.complexity}%
-              </div>
+          <div className="flex-1 flex flex-col overflow-hidden">
+            <h2 className="text-sm font-bold text-slate-400 uppercase tracking-wider p-5 pb-2 flex items-center gap-2">
+              <Cpu className="w-4 h-4" /> MCP Execution Log
+            </h2>
+            <div className="flex-1 overflow-y-auto px-4 pb-4 space-y-2 font-mono text-[11px]">
+              {logs.length === 0 ? (
+                <EmptyState className="mt-6" title="Awaiting AI execution..." />
+              ) : (
+                logs.map((log) => (
+                  <motion.div
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    key={log.id}
+                    className={`p-2.5 rounded-md border flex items-start gap-2 ${
+                      log.type === "mcp"
+                        ? "bg-slate-900 text-green-400 border-slate-800 shadow-inner"
+                        : log.type === "success"
+                          ? "bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800/50"
+                          : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-800"
+                    }`}
+                  >
+                    <span className="mt-0.5 opacity-50">{">"}</span>
+                    <span className="break-all">{log.text}</span>
+                  </motion.div>
+                ))
+              )}
             </div>
           </div>
-        </div>
-
-        <div className="flex-1 flex flex-col overflow-hidden">
-          <h2 className="text-sm font-bold text-slate-400 uppercase tracking-wider p-5 pb-2 flex items-center gap-2">
-            <Cpu className="w-4 h-4" /> MCP Execution Log
-          </h2>
-          <div className="flex-1 overflow-y-auto px-4 pb-4 space-y-2 font-mono text-[11px]">
-            {logs.length === 0 ? (
-              <div className="text-slate-400 text-center mt-10 italic border border-dashed border-slate-300 dark:border-slate-700 rounded-lg p-6">
-                Awaiting AI execution...
-              </div>
-            ) : (
-              logs.map((log) => (
-                <motion.div
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  key={log.id}
-                  className={`p-2.5 rounded-md border flex items-start gap-2 ${
-                    log.type === "mcp"
-                      ? "bg-slate-900 text-green-400 border-slate-800 shadow-inner"
-                      : log.type === "success"
-                        ? "bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800/50"
-                        : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-800"
-                  }`}
-                >
-                  <span className="mt-0.5 opacity-50">{">"}</span>
-                  <span className="break-all">{log.text}</span>
-                </motion.div>
-              ))
-            )}
-          </div>
-        </div>
+        </aside>
       </div>
-    </div>
+    </MicroAppShell>
   );
 }

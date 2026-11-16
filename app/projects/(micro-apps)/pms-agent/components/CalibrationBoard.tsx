@@ -1,6 +1,5 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
 import {
   AlertTriangle,
   BarChart3,
@@ -9,6 +8,14 @@ import {
   ShieldCheck,
   Sliders,
 } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  Input,
+} from "@/app/components/primitives";
 import {
   analyzeManagerBias,
   buildCalibrationQueue,
@@ -107,33 +114,34 @@ export function CalibrationBoard() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+          <Badge variant="success" className="px-3 py-1.5 rounded-xl text-xs">
             <ShieldCheck className="w-3.5 h-3.5" />
             <span>
               {maskPii
                 ? "Calibration View: PII Masked"
                 : "Calibration View: Names Revealed"}
             </span>
-          </span>
+          </Badge>
 
           <div
-            className="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1 text-xs"
+            className="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1 text-xs gap-1"
             role="group"
             aria-label="Filter Calibration by BU"
           >
             {BU_OPTIONS.map((bu) => (
-              <button
+              <Button
                 key={bu}
-                type="button"
+                size="xs"
+                variant={calibrationBuFilter === bu ? "primary" : "ghost"}
                 onClick={() => setCalibrationBuFilter(bu)}
-                className={`px-3 py-1.5 rounded-lg font-medium transition-all cursor-pointer ${
+                className={
                   calibrationBuFilter === bu
-                    ? "bg-amber-600 text-white shadow-xs font-semibold"
-                    : "text-slate-600 dark:text-slate-300 hover:text-slate-900"
-                }`}
+                    ? "bg-amber-600 hover:bg-amber-700 border-amber-500/40"
+                    : ""
+                }
               >
                 {bu}
-              </button>
+              </Button>
             ))}
           </div>
         </div>
@@ -257,19 +265,20 @@ export function CalibrationBoard() {
         </div>
 
         {anomalyQueue.length === 0 ? (
-          <div className="border border-dashed border-emerald-200 dark:border-emerald-800 rounded-xl p-6 text-center text-xs text-emerald-700 dark:text-emerald-300 bg-emerald-50/40 dark:bg-emerald-950/20">
-            ทุกเคสในขอบเขต {calibrationBuFilter}{" "}
-            มีคะแนนตรงกับหลักฐานและผ่านการรับรองเรียบร้อยแล้ว
-          </div>
+          <EmptyState
+            title={`ทุกเคสในขอบเขต ${calibrationBuFilter} มีคะแนนตรงกับหลักฐานและผ่านการรับรองเรียบร้อยแล้ว`}
+            className="border-emerald-200 dark:border-emerald-800 bg-emerald-50/40 dark:bg-emerald-950/20"
+          />
         ) : (
           <div className="flex flex-col gap-4">
             {anomalyQueue.map((item) => {
               const isResolved = item.decisionStatus !== "FLAGGED";
 
               return (
-                <article
+                <Card
                   key={item.goalId}
-                  className="border border-slate-200 dark:border-slate-800 rounded-xl p-4 bg-slate-50/60 dark:bg-slate-800/30 flex flex-col gap-3"
+                  tone="subtle"
+                  className="rounded-xl p-4 flex flex-col gap-3"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
@@ -277,18 +286,13 @@ export function CalibrationBoard() {
                         <span className="font-mono text-xs font-bold text-slate-900 dark:text-slate-100">
                           {item.displayIdentity}
                         </span>
-                        <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200">
-                          {item.department}
-                        </span>
-                        <span
-                          className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full ${
-                            isResolved
-                              ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
-                              : "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300"
-                          }`}
+                        <Badge variant="neutral">{item.department}</Badge>
+                        <Badge
+                          variant={isResolved ? "success" : "warning"}
+                          className="rounded-full"
                         >
                           {item.decisionStatus}
-                        </span>
+                        </Badge>
                       </div>
                       <p className="text-xs text-rose-600 dark:text-rose-400 mt-1 font-medium">
                         {item.anomalyReason}
@@ -333,13 +337,15 @@ export function CalibrationBoard() {
                     >
                       Calibrated Score:
                     </label>
-                    <input
+                    <Input
                       id={`cal-score-${item.goalId}`}
                       aria-label={`Calibrated score for ${item.goalId}`}
                       type="number"
                       min="1.0"
                       max="5.0"
                       step="0.1"
+                      controlSize="sm"
+                      wrapperClassName="w-20"
                       value={
                         scoreInputs[item.goalId] ?? String(item.effectiveScore)
                       }
@@ -349,13 +355,15 @@ export function CalibrationBoard() {
                           [item.goalId]: e.target.value,
                         }))
                       }
-                      className="w-20 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs font-mono font-bold text-slate-900 dark:text-slate-100"
+                      className="font-mono font-bold"
                     />
 
-                    <input
+                    <Input
                       type="text"
                       aria-label={`Committee note for ${item.goalId}`}
                       placeholder="บันทึกมติคณะกรรมการสอบเทียบ (Executive HITL Rationale)..."
+                      controlSize="sm"
+                      wrapperClassName="flex-1 min-w-[200px]"
                       value={noteInputs[item.goalId] ?? ""}
                       onChange={(e) =>
                         setNoteInputs((prev) => ({
@@ -363,11 +371,11 @@ export function CalibrationBoard() {
                           [item.goalId]: e.target.value,
                         }))
                       }
-                      className="flex-1 min-w-[200px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-xs text-slate-800 dark:text-slate-200"
                     />
 
-                    <button
-                      type="button"
+                    <Button
+                      size="sm"
+                      variant="primary"
                       onClick={() =>
                         handleCommitteeAction(
                           item.goalId,
@@ -375,13 +383,13 @@ export function CalibrationBoard() {
                           item.effectiveScore,
                         )
                       }
-                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white transition-all cursor-pointer"
+                      className="bg-amber-600 hover:bg-amber-700 border-amber-500/40"
                     >
                       <CheckCircle2 className="w-3.5 h-3.5" />
                       <span>Finalize Calibration (HITL)</span>
-                    </button>
+                    </Button>
                   </div>
-                </article>
+                </Card>
               );
             })}
           </div>

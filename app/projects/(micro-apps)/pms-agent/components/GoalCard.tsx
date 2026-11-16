@@ -1,20 +1,26 @@
 "use client";
 
-import React, { useState } from "react";
-import { type GoalDraft } from "../store/mockData";
-import { usePmsStore } from "../store/usePmsStore";
 import {
+  ArrowRight,
   CheckCircle2,
   Clock,
   Database,
   Edit3,
   Save,
-  X,
   Sparkles,
-  ArrowRight,
   TrendingUp,
-  AlertTriangle,
+  X,
 } from "lucide-react";
+import React, { useState } from "react";
+import {
+  Badge,
+  Button,
+  Card,
+  Input,
+  Textarea,
+} from "@/app/components/primitives";
+import { type GoalDraft } from "../store/mockData";
+import { usePmsStore } from "../store/usePmsStore";
 
 interface GoalCardProps {
   goal: GoalDraft;
@@ -41,24 +47,24 @@ export function GoalCard({ goal }: GoalCardProps) {
     switch (goal.status) {
       case "DRAFT_AI":
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+          <Badge variant="info" className="rounded-full px-2.5 py-1 text-xs">
             <Sparkles className="w-3.5 h-3.5" />
             AI ร่าง (Awaiting Endorsement)
-          </span>
+          </Badge>
         );
       case "ENDORSED_MANAGER":
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+          <Badge variant="warning" className="rounded-full px-2.5 py-1 text-xs">
             <CheckCircle2 className="w-3.5 h-3.5" />
             หัวหน้ารับรองแล้ว (Manager Endorsed)
-          </span>
+          </Badge>
         );
       case "CONFIRMED_EMPLOYEE":
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+          <Badge variant="success" className="rounded-full px-2.5 py-1 text-xs">
             <CheckCircle2 className="w-3.5 h-3.5" />
             พนักงานยืนยันแล้ว (Cycle Confirmed)
-          </span>
+          </Badge>
         );
       default:
         return null;
@@ -68,14 +74,15 @@ export function GoalCard({ goal }: GoalCardProps) {
   const confidencePercent = Math.round(goal.confidenceScore * 100);
 
   return (
-    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm flex flex-col gap-5 hover:border-slate-300 dark:hover:border-slate-700 transition-all">
+    <Card
+      tone="panel"
+      className="p-6 flex flex-col gap-5 hover:border-slate-300 dark:hover:border-slate-700 transition-all"
+    >
       {/* Header: Status & Confidence */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3.5">
         <div className="flex items-center gap-2">
           {getStatusBadge()}
-          <span className="text-xs font-mono px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
-            ID: {goal.id}
-          </span>
+          <Badge variant="neutral">ID: {goal.id}</Badge>
         </div>
 
         <div className="flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
@@ -90,35 +97,29 @@ export function GoalCard({ goal }: GoalCardProps) {
       <div>
         {isEditing ? (
           <div className="flex flex-col gap-3">
-            <input
+            <Input
               type="text"
+              controlSize="sm"
               value={editTitle}
               onChange={(e) => setEditTitle(e.target.value)}
-              className="w-full px-3 py-2 text-sm font-semibold rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="text-sm font-semibold"
             />
-            <textarea
+            <Textarea
               value={editDescription}
               onChange={(e) => setEditDescription(e.target.value)}
               rows={3}
-              className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              controlSize="sm"
+              className="text-sm"
             />
             <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={handleSave}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-blue-600 text-white hover:bg-blue-700 transition-colors"
-              >
+              <Button size="sm" variant="primary" onClick={handleSave}>
                 <Save className="w-3.5 h-3.5" />
                 บันทึกการแก้ไข
-              </button>
-              <button
-                type="button"
-                onClick={handleCancel}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 transition-colors"
-              >
+              </Button>
+              <Button size="sm" variant="secondary" onClick={handleCancel}>
                 <X className="w-3.5 h-3.5" />
                 ยกเลิก
-              </button>
+              </Button>
             </div>
           </div>
         ) : (
@@ -127,14 +128,16 @@ export function GoalCard({ goal }: GoalCardProps) {
               <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 leading-snug">
                 {goal.title}
               </h3>
-              <button
-                type="button"
+              <Button
+                size="icon"
+                variant="ghost"
                 onClick={() => setIsEditing(true)}
-                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0"
                 title="แก้ไขเป้าหมาย"
+                aria-label="แก้ไขเป้าหมาย"
+                className="p-1 shrink-0"
               >
                 <Edit3 className="w-4 h-4" />
-              </button>
+              </Button>
             </div>
             <p className="text-sm text-slate-600 dark:text-slate-300 mt-2 leading-relaxed">
               {goal.description}
@@ -144,7 +147,7 @@ export function GoalCard({ goal }: GoalCardProps) {
       </div>
 
       {/* KPI & Baseline Binding Box (Core Feature P1) */}
-      <div className="bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-700/60 rounded-xl p-4 flex flex-col gap-3">
+      <Card tone="subtle" className="rounded-xl p-4 flex flex-col gap-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <TrendingUp className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
@@ -152,9 +155,7 @@ export function GoalCard({ goal }: GoalCardProps) {
               KPI & Baseline Binding (หลักฐานรอบประเมิน)
             </span>
           </div>
-          <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 font-semibold">
-            P1 Mandatory
-          </span>
+          <Badge variant="success">P1 Mandatory</Badge>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
@@ -189,66 +190,34 @@ export function GoalCard({ goal }: GoalCardProps) {
             Data Source: {goal.kpiBinding.dataSourceUri}
           </span>
         </div>
-      </div>
+      </Card>
 
       {/* SMART Validation Score Box */}
-      <div className="border border-slate-100 dark:border-slate-800 rounded-xl p-3.5 bg-white dark:bg-slate-900 flex flex-col gap-2.5">
+      <Card tone="panel" className="rounded-xl p-3.5 flex flex-col gap-2.5">
         <div className="flex items-center justify-between">
           <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
             SMART Criteria Validation
           </span>
-          <span className="text-xs font-mono font-bold px-2 py-0.5 rounded bg-blue-50 dark:bg-blue-950 text-blue-700 dark:text-blue-300">
+          <Badge variant="accent">
             Score: {goal.smartValidation.score}/100
-          </span>
+          </Badge>
         </div>
 
         {/* 5 SMART Check Pills */}
         <div className="flex flex-wrap gap-1.5">
-          <span
-            className={`text-[10px] font-mono px-2 py-0.5 rounded font-medium ${
-              goal.smartValidation.specific
-                ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
-                : "bg-slate-100 text-slate-400"
-            }`}
-          >
-            [S] Specific
-          </span>
-          <span
-            className={`text-[10px] font-mono px-2 py-0.5 rounded font-medium ${
-              goal.smartValidation.measurable
-                ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
-                : "bg-slate-100 text-slate-400"
-            }`}
-          >
-            [M] Measurable
-          </span>
-          <span
-            className={`text-[10px] font-mono px-2 py-0.5 rounded font-medium ${
-              goal.smartValidation.achievable
-                ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
-                : "bg-slate-100 text-slate-400"
-            }`}
-          >
-            [A] Achievable
-          </span>
-          <span
-            className={`text-[10px] font-mono px-2 py-0.5 rounded font-medium ${
-              goal.smartValidation.relevant
-                ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
-                : "bg-slate-100 text-slate-400"
-            }`}
-          >
-            [R] Relevant
-          </span>
-          <span
-            className={`text-[10px] font-mono px-2 py-0.5 rounded font-medium ${
-              goal.smartValidation.timeBound
-                ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
-                : "bg-slate-100 text-slate-400"
-            }`}
-          >
-            [T] Time-bound
-          </span>
+          {(
+            [
+              ["[S] Specific", goal.smartValidation.specific],
+              ["[M] Measurable", goal.smartValidation.measurable],
+              ["[A] Achievable", goal.smartValidation.achievable],
+              ["[R] Relevant", goal.smartValidation.relevant],
+              ["[T] Time-bound", goal.smartValidation.timeBound],
+            ] as const
+          ).map(([label, pass]) => (
+            <Badge key={label} variant={pass ? "success" : "neutral"}>
+              {label}
+            </Badge>
+          ))}
         </div>
 
         {/* Critiques */}
@@ -257,7 +226,7 @@ export function GoalCard({ goal }: GoalCardProps) {
             <li key={i}>{c}</li>
           ))}
         </ul>
-      </div>
+      </Card>
 
       {/* HITL Action Controls (Bottom Footer) */}
       <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
@@ -274,25 +243,27 @@ export function GoalCard({ goal }: GoalCardProps) {
 
         <div className="flex items-center gap-2">
           {goal.status === "DRAFT_AI" && (
-            <button
-              type="button"
+            <Button
+              size="sm"
+              variant="primary"
               onClick={() => endorseGoal(goal.id)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-600 hover:bg-amber-700 text-white shadow-sm transition-colors cursor-pointer"
+              className="bg-amber-600 hover:bg-amber-700 border-amber-500/40"
             >
               <CheckCircle2 className="w-3.5 h-3.5" />
               หัวหน้ารับรองร่าง (Manager Endorse)
-            </button>
+            </Button>
           )}
 
           {goal.status === "ENDORSED_MANAGER" && (
-            <button
-              type="button"
+            <Button
+              size="sm"
+              variant="primary"
               onClick={() => confirmGoal(goal.id)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition-colors cursor-pointer"
+              className="bg-emerald-600 hover:bg-emerald-700 border-emerald-500/40"
             >
               <CheckCircle2 className="w-3.5 h-3.5" />
               พนักงานยืนยันเป้าหมาย (Employee Confirm)
-            </button>
+            </Button>
           )}
 
           {goal.status === "CONFIRMED_EMPLOYEE" && (
@@ -303,6 +274,6 @@ export function GoalCard({ goal }: GoalCardProps) {
           )}
         </div>
       </div>
-    </div>
+    </Card>
   );
 }

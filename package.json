@@ -36,7 +36,8 @@
     "script:test-webhook2": "bun run scripts/testing/test_webhook2.js",
     "script:worker": "bun run scripts/queue/worker.ts",
     "script:mcp-server": "bun run scripts/mcp/mcp-server.ts",
-    "script:ai-bridge-maintenance": "bun run scripts/maintenance/ai-bridge-maintenance.ts"
+    "script:ai-bridge-maintenance": "bun run scripts/maintenance/ai-bridge-maintenance.ts",
+    "ui:audit": "bun run scripts/testing/ui-audit.ts"
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.67",

@@ -8,7 +8,7 @@ import {
   type PublicWorkspaceWebhookEndpoint,
   type WebhookDeliveryRecord,
   type WorkspaceWebhookEventType,
-} from "@/app/lib/stateflow/outboundWebhooks";
+} from "@/app/lib/stateflow/webhookContracts";
 import type { EnterpriseRole } from "../engine/rbacEngine";
 import type { StateFlowToastItem } from "../engine/types";
 

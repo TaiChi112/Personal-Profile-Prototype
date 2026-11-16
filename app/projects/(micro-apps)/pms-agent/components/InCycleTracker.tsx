@@ -1,6 +1,5 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
 import {
   Activity,
   AlertTriangle,
@@ -12,6 +11,8 @@ import {
   Send,
   ShieldCheck,
 } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import { Badge, Button, Card, Input } from "@/app/components/primitives";
 import { type CheckInChannel, MOCK_EMPLOYEES } from "../store/mockData";
 import { usePmsStore } from "../store/usePmsStore";
 
@@ -107,29 +108,26 @@ export function InCycleTracker() {
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl text-xs">
             {[1, 2, 3, 4, 5, 6].map((month) => (
-              <button
+              <Button
                 key={month}
-                type="button"
+                size="xs"
+                variant={currentCycleMonth === month ? "primary" : "ghost"}
                 onClick={() => setCycleMonth(month)}
-                className={`px-2.5 py-1.5 rounded-lg font-mono font-semibold transition-all cursor-pointer ${
-                  currentCycleMonth === month
-                    ? "bg-indigo-600 text-white shadow-xs"
-                    : "text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
-                }`}
+                className="font-mono"
               >
                 M{month}
-              </button>
+              </Button>
             ))}
           </div>
 
-          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+          <Badge variant="success" className="px-3 py-1.5 rounded-xl text-xs">
             <ShieldCheck className="w-3.5 h-3.5" />
             <span>
               {maskPii
                 ? `Bot Redacted ID: ${employee.anonymizedId}`
                 : `Unmasked Identity: ${employee.name}`}
             </span>
-          </span>
+          </Badge>
         </div>
       </div>
 
@@ -138,11 +136,11 @@ export function InCycleTracker() {
         {employeeAlerts.map((alert) => {
           const isCritical = alert.severity === "CRITICAL_DRIFT";
           const isRisk = alert.severity === "AT_RISK";
-          const badgeStyle = isCritical
-            ? "bg-rose-100 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800"
+          const badgeVariant = isCritical
+            ? "danger"
             : isRisk
-              ? "bg-amber-100 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800"
-              : "bg-emerald-100 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800";
+              ? "warning"
+              : "success";
           const barColor = isCritical
             ? "bg-rose-500"
             : isRisk
@@ -150,9 +148,10 @@ export function InCycleTracker() {
               : "bg-emerald-500";
 
           return (
-            <div
+            <Card
               key={alert.id}
-              className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-xs flex flex-col gap-3"
+              tone="panel"
+              className="p-5 flex flex-col gap-3"
             >
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
@@ -180,25 +179,29 @@ export function InCycleTracker() {
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <span
-                    className={`text-xs font-mono font-bold px-2.5 py-1 rounded-full border ${badgeStyle}`}
+                  <Badge
+                    variant={badgeVariant}
+                    className="rounded-full px-2.5 py-1 text-xs"
                   >
                     {alert.severity}
-                  </span>
+                  </Badge>
                   {(isCritical || isRisk) && !alert.acknowledged && (
-                    <button
-                      type="button"
+                    <Button
+                      size="sm"
+                      variant="primary"
                       onClick={() => acknowledgeDriftAlert(alert.id)}
-                      className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                     >
                       <BellRing className="w-3.5 h-3.5" />
                       <span>Acknowledge Drift (HITL)</span>
-                    </button>
+                    </Button>
                   )}
                   {alert.acknowledged && (
-                    <span className="text-xs font-medium text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-1 rounded-lg border border-emerald-200 dark:border-emerald-800">
+                    <Badge
+                      variant="success"
+                      className="px-2.5 py-1 rounded-lg text-xs"
+                    >
                       Manager Acknowledged
-                    </span>
+                    </Badge>
                   )}
                 </div>
               </div>
@@ -230,7 +233,7 @@ export function InCycleTracker() {
               <p className="text-xs text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-950 p-3 rounded-xl border border-slate-200 dark:border-slate-800">
                 {alert.message}
               </p>
-            </div>
+            </Card>
           );
         })}
       </div>
@@ -238,7 +241,7 @@ export function InCycleTracker() {
       {/* Main 2-Column Interactive Workspace */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Left: Slack / LINE Bot Monthly Check-in Simulator */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-xs flex flex-col gap-4">
+        <Card tone="panel" className="p-5 flex flex-col gap-4">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
             <div className="flex items-center gap-2">
               <MessageSquare className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
@@ -249,27 +252,20 @@ export function InCycleTracker() {
 
             <div className="flex items-center gap-1.5">
               {(["SLACK", "LINE"] as CheckInChannel[]).map((ch) => (
-                <button
+                <Button
                   key={ch}
-                  type="button"
+                  size="xs"
+                  variant={selectedChannel === ch ? "primary" : "secondary"}
                   onClick={() => setSelectedChannel(ch)}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-mono font-semibold cursor-pointer ${
-                    selectedChannel === ch
-                      ? "bg-indigo-600 text-white"
-                      : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
-                  }`}
+                  className="font-mono"
                 >
                   {ch}
-                </button>
+                </Button>
               ))}
-              <button
-                type="button"
-                onClick={handleTriggerPing}
-                className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
-              >
+              <Button size="sm" variant="primary" onClick={handleTriggerPing}>
                 <Send className="w-3 h-3" />
                 <span>Send Bot Ping</span>
-              </button>
+              </Button>
             </div>
           </div>
 
@@ -280,14 +276,15 @@ export function InCycleTracker() {
                 value: String(chk.reportedValue),
               };
               return (
-                <div
+                <Card
                   key={chk.id}
-                  className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2.5"
+                  tone="subtle"
+                  className="p-3.5 rounded-xl space-y-2.5"
                 >
                   <div className="flex items-center justify-between text-[11px] font-mono">
-                    <span className="px-2 py-0.5 rounded bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 font-semibold">
+                    <Badge variant="accent">
                       {chk.channel} · {chk.monthLabel}
-                    </span>
+                    </Badge>
                     <span
                       className={`font-bold ${
                         chk.status === "SUBMITTED"
@@ -305,8 +302,9 @@ export function InCycleTracker() {
 
                   {chk.status === "PENDING" ? (
                     <div className="space-y-2">
-                      <input
+                      <Input
                         type="text"
+                        controlSize="sm"
                         value={draft.text}
                         onChange={(e) =>
                           setReplyDrafts({
@@ -315,12 +313,13 @@ export function InCycleTracker() {
                           })
                         }
                         placeholder="พิมพ์คำตอบสั้นๆ ของพนักงาน..."
-                        className="w-full px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs"
                       />
                       <div className="flex items-center gap-2">
-                        <input
+                        <Input
                           type="number"
                           step="0.5"
+                          controlSize="sm"
+                          wrapperClassName="w-28"
                           value={draft.value}
                           onChange={(e) =>
                             setReplyDrafts({
@@ -329,20 +328,21 @@ export function InCycleTracker() {
                             })
                           }
                           aria-label="Reported metric value"
-                          className="w-28 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-mono"
+                          className="font-mono"
                         />
                         <span className="text-xs text-slate-500">
                           {primaryGoal.kpiBinding.unit}
                         </span>
-                        <button
-                          type="button"
+                        <Button
+                          size="sm"
+                          variant="primary"
                           onClick={() =>
                             handleSubmitCheckIn(chk.id, chk.reportedValue)
                           }
-                          className="ml-auto px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer"
+                          className="ml-auto bg-emerald-600 hover:bg-emerald-700 border-emerald-500/40"
                         >
                           Submit Bot Reply
-                        </button>
+                        </Button>
                       </div>
                     </div>
                   ) : (
@@ -354,14 +354,14 @@ export function InCycleTracker() {
                       )
                     </div>
                   )}
-                </div>
+                </Card>
               );
             })}
           </div>
-        </div>
+        </Card>
 
         {/* Right: Automated Source Telemetry Sync & Evidence Ledger */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-xs flex flex-col gap-4">
+        <Card tone="panel" className="p-5 flex flex-col gap-4">
           <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
             <div className="flex items-center gap-2">
               <Database className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
@@ -374,7 +374,7 @@ export function InCycleTracker() {
             </span>
           </div>
 
-          <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2.5">
+          <Card tone="subtle" className="p-3.5 rounded-xl space-y-2.5">
             <div className="text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
               <Activity className="w-3.5 h-3.5 text-blue-500" />
               <span>
@@ -382,41 +382,43 @@ export function InCycleTracker() {
               </span>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <input
+              <Input
                 type="number"
                 step="0.5"
+                controlSize="sm"
+                wrapperClassName="w-28"
                 value={telemetryValue}
                 onChange={(e) => setTelemetryValue(e.target.value)}
                 aria-label="Telemetry value"
-                className="w-28 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-mono"
+                className="font-mono"
               />
-              <input
+              <Input
                 type="text"
+                controlSize="sm"
+                wrapperClassName="flex-1 min-w-[160px]"
                 value={telemetryNote}
                 onChange={(e) => setTelemetryNote(e.target.value)}
                 placeholder="หมายเหตุหลักฐานเพิ่มเติม (ไม่บังคับ)..."
-                className="flex-1 min-w-[160px] px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs"
               />
-              <button
-                type="button"
+              <Button
+                size="sm"
+                variant="primary"
                 onClick={handleIngestTelemetry}
-                className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer"
               >
                 Sync Telemetry
-              </button>
+              </Button>
             </div>
-          </div>
+          </Card>
 
           <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
             {goalEvidences.map((ev) => (
-              <div
+              <Card
                 key={ev.id}
-                className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs space-y-1"
+                tone="subtle"
+                className="p-3 rounded-xl text-xs space-y-1"
               >
                 <div className="flex items-center justify-between font-mono text-[11px]">
-                  <span className="px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold">
-                    {ev.sourceType}
-                  </span>
+                  <Badge variant="neutral">{ev.sourceType}</Badge>
                   <span className="font-bold text-indigo-600 dark:text-indigo-400">
                     {ev.metricSnapshot} {primaryGoal.kpiBinding.unit}
                   </span>
@@ -427,10 +429,10 @@ export function InCycleTracker() {
                 <div className="text-[11px] font-mono text-slate-400 truncate">
                   {ev.verifiedUri}
                 </div>
-              </div>
+              </Card>
             ))}
           </div>
-        </div>
+        </Card>
       </div>
     </section>
   );

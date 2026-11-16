@@ -1,21 +1,22 @@
 "use client";
 
+import {
+  AlertCircle,
+  Briefcase,
+  Eye,
+  EyeOff,
+  ShieldCheck,
+  Target,
+  UserCheck,
+} from "lucide-react";
 import React from "react";
+import { Badge, Button, Card } from "@/app/components/primitives";
 import {
   MOCK_COMPANY_OKRS,
   MOCK_DEPARTMENT_ISSUES,
   MOCK_EMPLOYEES,
 } from "../store/mockData";
 import { usePmsStore } from "../store/usePmsStore";
-import {
-  ShieldCheck,
-  UserCheck,
-  Eye,
-  EyeOff,
-  Briefcase,
-  Target,
-  AlertCircle,
-} from "lucide-react";
 
 export function EmployeeSelector() {
   const { selectedEmployeeId, setSelectedEmployeeId, maskPii, toggleMaskPii } =
@@ -35,9 +36,9 @@ export function EmployeeSelector() {
     }) || MOCK_COMPANY_OKRS[0];
 
   return (
-    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm flex flex-col gap-6">
+    <Card tone="panel" className="p-6 flex flex-col gap-6">
       {/* Top Header & Privacy Shield */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-4">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-4">
         <div>
           <div className="flex items-center gap-2">
             <span className="text-xs font-mono uppercase tracking-wider text-blue-600 dark:text-blue-400 font-semibold">
@@ -50,13 +51,14 @@ export function EmployeeSelector() {
         </div>
 
         {/* PII Masking Control */}
-        <button
-          type="button"
+        <Button
+          size="sm"
+          variant="outline"
           onClick={toggleMaskPii}
-          className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors ${
+          className={`rounded-full ${
             maskPii
-              ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800"
-              : "bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300 border border-amber-200 dark:border-amber-800"
+              ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800"
+              : "bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300 border-amber-200 dark:border-amber-800"
           }`}
         >
           {maskPii ? (
@@ -72,7 +74,7 @@ export function EmployeeSelector() {
               <Eye className="w-3 h-3 ml-1 opacity-70" />
             </>
           )}
-        </button>
+        </Button>
       </div>
 
       {/* Employee Cards Selector */}
@@ -82,14 +84,15 @@ export function EmployeeSelector() {
           const displayName = maskPii ? emp.anonymizedId : emp.name;
 
           return (
-            <button
+            <Button
               key={emp.id}
-              type="button"
+              layout="card"
+              variant="subtle"
               onClick={() => setSelectedEmployeeId(emp.id)}
-              className={`text-left p-4 rounded-xl border transition-all flex items-start gap-3.5 cursor-pointer ${
+              className={`p-4 rounded-xl flex-row items-start gap-3.5 font-normal ${
                 isSelected
                   ? "bg-blue-50/70 dark:bg-blue-950/30 border-blue-500 ring-2 ring-blue-500/20 shadow-sm"
-                  : "bg-slate-50 dark:bg-slate-800/40 border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700"
+                  : ""
               }`}
             >
               <div className="w-10 h-10 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden shrink-0 flex items-center justify-center font-bold text-slate-600 dark:text-slate-300">
@@ -100,9 +103,7 @@ export function EmployeeSelector() {
                   <span className="font-semibold text-slate-900 dark:text-slate-100 truncate text-sm">
                     {displayName}
                   </span>
-                  <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300">
-                    {emp.band}
-                  </span>
+                  <Badge variant="neutral">{emp.band}</Badge>
                 </div>
                 <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
                   {emp.role}
@@ -112,13 +113,16 @@ export function EmployeeSelector() {
                   <span>{emp.department}</span>
                 </div>
               </div>
-            </button>
+            </Button>
           );
         })}
       </div>
 
       {/* Context Synthesis Banner: Top-Down vs Bottom-Up */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-slate-50 dark:bg-slate-800/50 rounded-xl p-4 border border-slate-100 dark:border-slate-800 text-xs">
+      <Card
+        tone="subtle"
+        className="grid grid-cols-1 md:grid-cols-2 gap-4 rounded-xl p-4 text-xs"
+      >
         {/* Top-Down OKR */}
         <div className="flex items-start gap-3">
           <div className="p-2 rounded-lg bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 shrink-0">
@@ -154,7 +158,7 @@ export function EmployeeSelector() {
             </p>
           </div>
         </div>
-      </div>
-    </div>
+      </Card>
+    </Card>
   );
 }

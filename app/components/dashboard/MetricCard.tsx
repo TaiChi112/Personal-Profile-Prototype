@@ -1,14 +1,20 @@
+import { StatCard } from "@/app/components/primitives";
+
 type MetricCardProps = {
   label: string;
   value: number;
   valueClassName: string;
 };
 
+/** Backward-compatible KPI card backed by shared StatCard primitive. */
 export function MetricCard({ label, value, valueClassName }: MetricCardProps) {
   return (
-    <div className="p-4 bg-gray-50 dark:bg-gray-900/50 rounded-lg text-center">
-      <div className={`text-3xl font-bold ${valueClassName}`}>{value}</div>
-      <div className="text-xs uppercase tracking-wider text-gray-500 mt-1">{label}</div>
-    </div>
+    <StatCard
+      tone="subtle"
+      align="center"
+      label={label}
+      value={value}
+      valueClassName={`text-3xl font-bold ${valueClassName}`}
+    />
   );
 }

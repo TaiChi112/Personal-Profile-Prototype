@@ -18,6 +18,7 @@ import {
   SlidersHorizontal,
   X,
 } from "lucide-react";
+import { Badge, Button, Card } from "@/app/components/primitives";
 import { calculateRequirementSliceMetrics } from "../engine/bundleEngine";
 import type { WorkflowPresetId } from "../engine/types";
 import {
@@ -101,8 +102,9 @@ export function StateFlowProjectGridHub({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 relative">
-            <button
-              type="button"
+            <Button
+              size="sm"
+              variant="secondary"
               data-testid="hub-diagnostics-btn"
               aria-label="Engine Status & Diagnostics"
               aria-haspopup="dialog"
@@ -114,48 +116,45 @@ export function StateFlowProjectGridHub({
                   void state.fetchDbHealth();
                 }
               }}
-              className="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
             >
               <Server className="w-3.5 h-3.5 text-slate-400" />
               <span>Engine Status</span>
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
+              size="sm"
+              variant="secondary"
               data-testid="open-bundle-modal-btn"
               onClick={onOpenImportModal}
-              className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
             >
               <FileJson className="w-3.5 h-3.5 text-cyan-400" />
               <span>Import .stateflow.json</span>
-            </button>
-            <button
-              type="button"
-              onClick={onStartBlank}
-              className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-lg shadow-indigo-600/20 cursor-pointer"
-            >
+            </Button>
+            <Button size="sm" variant="primary" onClick={onStartBlank}>
               <Plus className="w-4 h-4" />
               <span>New Blank Canvas</span>
-            </button>
+            </Button>
 
             {showDiagnostics && (
-              <div
+              <Card
+                tone="elevated"
                 role="dialog"
                 aria-modal="false"
                 aria-label="Engine Status and Runtime Diagnostics"
                 data-testid="hub-diagnostics-popover"
-                className="absolute right-0 top-12 w-72 p-3.5 rounded-xl bg-slate-900 border border-slate-700 shadow-2xl z-30 text-xs space-y-2"
+                className="absolute right-0 top-12 w-72 p-3.5 shadow-2xl z-30 text-xs space-y-2"
               >
                 <div className="flex items-center justify-between text-slate-200 font-semibold">
                   <span>Runtime Diagnostics</span>
-                  <button
-                    type="button"
+                  <Button
+                    size="xs"
+                    variant="ghost"
                     onClick={() => setShowDiagnostics(false)}
                     aria-label="Close Diagnostics Popover"
                     data-testid="close-hub-diagnostics-btn"
-                    className="text-slate-400 hover:text-white cursor-pointer"
+                    className="p-1 h-auto"
                   >
                     <X className="w-3.5 h-3.5" />
-                  </button>
+                  </Button>
                 </div>
                 <div className="space-y-1 text-[11px] font-mono text-slate-300 bg-slate-950 p-2.5 rounded-lg border border-slate-800">
                   <div className="flex items-center justify-between gap-2">
@@ -165,19 +164,20 @@ export function StateFlowProjectGridHub({
                         ? "PostgreSQL (Prisma Active)"
                         : "In-Memory Fallback (DB Ready)"}
                     </span>
-                    <button
-                      type="button"
+                    <Button
+                      size="xs"
+                      variant="ghost"
                       data-testid="hub-refresh-db-health-btn"
                       aria-label="Refresh Database Health"
                       onClick={() => void state.fetchDbHealth()}
-                      className="text-cyan-400 hover:text-cyan-300 inline-flex items-center gap-1 cursor-pointer"
+                      className="text-cyan-400 hover:text-cyan-300 p-1 h-auto"
                     >
                       <RefreshCw
                         className={`w-3 h-3 ${
                           state.isDbHealthChecking ? "animate-spin" : ""
                         }`}
                       />
-                    </button>
+                    </Button>
                   </div>
                   {state.dbHealth && (
                     <div className="text-[10px] text-slate-400 pt-0.5 border-t border-slate-800/80 space-y-0.5">
@@ -200,7 +200,7 @@ export function StateFlowProjectGridHub({
                   <div>Execution Gate: Engineer Spec -&gt; Local/Bridge</div>
                   <div>Source Badge: {state.aiSourceBadge}</div>
                 </div>
-              </div>
+              </Card>
             )}
           </div>
         </div>
@@ -222,12 +222,13 @@ export function StateFlowProjectGridHub({
               const preset = WORKFLOW_PRESETS[item.presetId];
               const reqs = PRESET_BUSINESS_REQUIREMENTS[item.presetId];
               return (
-                <button
+                <Button
                   key={item.presetId}
-                  type="button"
+                  layout="card"
+                  variant="subtle"
                   data-testid={`grid-card-${item.presetId}`}
                   onClick={() => onSelectPreset(item.presetId)}
-                  className="text-left p-5 rounded-2xl border border-slate-800 bg-slate-900/70 hover:bg-slate-900 hover:border-indigo-500/60 transition-all flex flex-col justify-between gap-4 cursor-pointer group shadow-lg"
+                  className="p-5 h-auto rounded-2xl border-slate-800 bg-slate-900/70 hover:bg-slate-900 hover:border-indigo-500/60 gap-4 group shadow-lg font-normal whitespace-normal"
                 >
                   <div className="space-y-3">
                     <div className="flex items-center justify-between gap-2">
@@ -263,22 +264,21 @@ export function StateFlowProjectGridHub({
                       <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
                     </span>
                   </div>
-                </button>
+                </Button>
               );
             })}
 
             {/* Blank Canvas Card */}
-            <button
-              type="button"
+            <Button
+              layout="card"
+              variant="outline"
               data-testid="grid-card-blank"
               onClick={onStartBlank}
-              className="text-left p-5 rounded-2xl border border-dashed border-cyan-500/40 bg-cyan-950/10 hover:bg-cyan-950/20 hover:border-cyan-400 transition-all flex flex-col justify-between gap-4 cursor-pointer group"
+              className="p-5 h-auto rounded-2xl border-dashed border-cyan-500/40 bg-cyan-950/10 hover:bg-cyan-950/20 hover:border-cyan-400 gap-4 group font-normal whitespace-normal"
             >
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-mono px-2 py-0.5 rounded-md border text-cyan-300 border-cyan-500/30 bg-cyan-500/10">
-                    CUSTOM / PORTABLE JSON
-                  </span>
+                  <Badge variant="info">CUSTOM / PORTABLE JSON</Badge>
                   <Plus className="w-4 h-4 text-cyan-400 group-hover:scale-110 transition-transform" />
                 </div>
                 <div>
@@ -301,7 +301,7 @@ export function StateFlowProjectGridHub({
                   <ArrowRight className="w-3.5 h-3.5" />
                 </span>
               </div>
-            </button>
+            </Button>
           </div>
         </div>
 
@@ -314,11 +314,12 @@ export function StateFlowProjectGridHub({
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               {state.savedWorkflows.slice(0, 6).map((wf) => (
-                <button
+                <Button
                   key={wf.id}
-                  type="button"
+                  layout="card"
+                  variant="subtle"
                   onClick={() => onLoadSavedWorkflow?.(wf.id)}
-                  className="text-left p-3.5 rounded-xl border border-slate-800 bg-slate-900/50 hover:bg-slate-900 hover:border-emerald-500/50 transition flex items-center justify-between gap-3 cursor-pointer"
+                  className="p-3.5 h-auto rounded-xl border-slate-800 bg-slate-900/50 hover:bg-slate-900 hover:border-emerald-500/50 flex-row items-center gap-3 font-normal whitespace-normal"
                 >
                   <div className="min-w-0">
                     <div className="text-xs font-semibold text-slate-100 truncate">
@@ -332,7 +333,7 @@ export function StateFlowProjectGridHub({
                   <span className="text-[11px] font-medium text-emerald-300 shrink-0">
                     Resume
                   </span>
-                </button>
+                </Button>
               ))}
             </div>
           </div>
@@ -389,34 +390,36 @@ export function BusinessRequirementExplorerBar({
           </span>
 
           {/* Default: All Overview */}
-          <button
-            type="button"
+          <Button
+            size="xs"
+            variant={
+              state.selectedRequirementId === "ALL" ? "subtle" : "secondary"
+            }
             data-testid="req-card-ALL"
             aria-pressed={state.selectedRequirementId === "ALL"}
             onClick={() => state.setSelectedRequirement("ALL")}
-            className={`shrink-0 px-2.5 py-1 rounded-lg border text-xs font-medium transition cursor-pointer ${
+            className={`shrink-0 ${
               state.selectedRequirementId === "ALL"
                 ? "bg-indigo-600/30 border-indigo-400 text-white"
-                : "bg-slate-950/70 border-slate-800 text-slate-300 hover:border-slate-700"
+                : ""
             }`}
           >
             All Workflow ({nodes.length} States)
-          </button>
+          </Button>
 
           {state.requirements.map((req) => {
             const selected = state.selectedRequirementId === req.id;
             const slice = calculateRequirementSliceMetrics(req, nodes, edges);
             return (
-              <button
+              <Button
                 key={req.id}
-                type="button"
+                size="xs"
+                variant={selected ? "subtle" : "secondary"}
                 data-testid={`req-card-${req.id}`}
                 aria-pressed={selected}
                 onClick={() => state.setSelectedRequirement(req.id)}
-                className={`shrink-0 px-2.5 py-1 rounded-lg border text-xs transition flex items-center gap-1.5 cursor-pointer ${
-                  selected
-                    ? "bg-cyan-950/70 border-cyan-400 text-white"
-                    : "bg-slate-950/60 border-slate-800 text-slate-300 hover:border-slate-700"
+                className={`shrink-0 font-normal ${
+                  selected ? "bg-cyan-950/70 border-cyan-400 text-white" : ""
                 }`}
               >
                 <span className="font-mono text-[10px] text-cyan-300 font-semibold">
@@ -426,7 +429,7 @@ export function BusinessRequirementExplorerBar({
                 <span className="text-[10px] font-mono text-emerald-300 hidden md:inline">
                   {slice.points}p
                 </span>
-              </button>
+              </Button>
             );
           })}
         </div>
@@ -434,11 +437,12 @@ export function BusinessRequirementExplorerBar({
         {/* Compact Controls */}
         <div className="flex items-center gap-1.5 shrink-0">
           {activeReq && (
-            <button
-              type="button"
+            <Button
+              size="xs"
+              variant="secondary"
               data-testid="toggle-req-ac-details"
               onClick={() => setShowAcDetails((v) => !v)}
-              className="px-2 py-1 rounded-lg bg-slate-950 border border-slate-700 text-[11px] text-cyan-300 hover:border-cyan-500/60 inline-flex items-center gap-1 cursor-pointer"
+              className="text-cyan-300 hover:border-cyan-500/60"
             >
               <span>Spec Details ({activeReq.acceptanceCriteria.length})</span>
               {showAcDetails ? (
@@ -446,45 +450,39 @@ export function BusinessRequirementExplorerBar({
               ) : (
                 <ChevronDown className="w-3 h-3" />
               )}
-            </button>
+            </Button>
           )}
 
-          <div className="inline-flex rounded-lg bg-slate-950 border border-slate-800 p-0.5 text-[10px]">
-            <button
-              type="button"
+          <div className="inline-flex rounded-lg bg-slate-950 border border-slate-800 p-0.5 text-[10px] gap-0.5">
+            <Button
+              size="xs"
+              variant={
+                state.requirementFilterMode === "dim" ? "primary" : "ghost"
+              }
               data-testid="req-filter-mode-dim"
               onClick={() => state.setRequirementFilterMode("dim")}
-              className={`px-2 py-1 rounded-md cursor-pointer inline-flex items-center gap-1 ${
-                state.requirementFilterMode === "dim"
-                  ? "bg-indigo-600 text-white font-semibold"
-                  : "text-slate-400 hover:text-white"
-              }`}
+              className="px-2 py-1"
             >
               <Filter className="w-2.5 h-2.5" />
               <span>Dim 20%</span>
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
+              size="xs"
+              variant={
+                state.requirementFilterMode === "isolate" ? "primary" : "ghost"
+              }
               data-testid="req-filter-mode-isolate"
               onClick={() => state.setRequirementFilterMode("isolate")}
-              className={`px-2 py-1 rounded-md cursor-pointer ${
-                state.requirementFilterMode === "isolate"
-                  ? "bg-cyan-600 text-white font-semibold"
-                  : "text-slate-400 hover:text-white"
-              }`}
+              className="px-2 py-1"
             >
               Isolate
-            </button>
+            </Button>
           </div>
 
-          <button
-            type="button"
-            onClick={onOpenManageModal}
-            className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] text-slate-200 inline-flex items-center gap-1 cursor-pointer"
-          >
+          <Button size="xs" variant="secondary" onClick={onOpenManageModal}>
             <SlidersHorizontal className="w-3 h-3" />
             <span className="hidden sm:inline">Edit Specs</span>
-          </button>
+          </Button>
         </div>
       </div>
 

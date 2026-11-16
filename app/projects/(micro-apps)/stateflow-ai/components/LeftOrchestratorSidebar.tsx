@@ -13,6 +13,7 @@ import {
   X,
   Zap,
 } from "lucide-react";
+import { Badge, Button, Textarea } from "@/app/components/primitives";
 import { WORKFLOW_PRESETS } from "../store/presets";
 import { useStateFlowStore } from "../store/useStateFlowStore";
 
@@ -50,28 +51,29 @@ export function LeftOrchestratorSidebar({
             <span>Orchestrator Control Plane</span>
           </h2>
           <div className="flex items-center gap-1.5">
-            <span
+            <Badge
               data-testid="stateflow-ai-source-badge"
-              className={`text-[10px] px-1.5 py-0.5 rounded font-mono border ${
+              variant={
                 state.aiSourceBadge === "LIVE_GEMINI"
-                  ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/30"
+                  ? "success"
                   : state.aiSourceBadge === "LOCAL_FALLBACK"
-                    ? "bg-amber-500/20 text-amber-300 border-amber-500/30"
-                    : "bg-cyan-500/20 text-cyan-300 border-cyan-500/30"
-              }`}
+                    ? "warning"
+                    : "info"
+              }
             >
               {state.aiSourceBadge}
-            </span>
+            </Badge>
             {onClose && (
-              <button
-                type="button"
+              <Button
+                size="xs"
+                variant="ghost"
                 onClick={onClose}
                 aria-label="Close Orchestrator Drawer"
                 data-testid="close-left-drawer-btn"
-                className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer"
+                className="p-1 h-auto"
               >
                 <X className="w-3.5 h-3.5" />
-              </button>
+              </Button>
             )}
           </div>
         </div>
@@ -79,29 +81,23 @@ export function LeftOrchestratorSidebar({
           <span className="text-[10px] text-slate-400">
             Execution Mode (Engineer-Gated)
           </span>
-          <div className="inline-flex rounded-lg bg-slate-950 p-0.5 border border-slate-800">
-            <button
-              type="button"
+          <div className="inline-flex rounded-lg bg-slate-950 p-0.5 border border-slate-800 gap-0.5">
+            <Button
+              size="xs"
+              variant={state.aiMode === "AUTO" ? "primary" : "ghost"}
               onClick={() => state.setAiMode("AUTO")}
-              className={`px-2 py-0.5 rounded text-[10px] font-mono cursor-pointer transition ${
-                state.aiMode === "AUTO"
-                  ? "bg-cyan-600 text-white font-semibold"
-                  : "text-slate-400 hover:text-white"
-              }`}
+              className="px-2 py-0.5 text-[10px] font-mono"
             >
               AUTO
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
+              size="xs"
+              variant={state.aiMode === "LOCAL_ONLY" ? "primary" : "ghost"}
               onClick={() => state.setAiMode("LOCAL_ONLY")}
-              className={`px-2 py-0.5 rounded text-[10px] font-mono cursor-pointer transition ${
-                state.aiMode === "LOCAL_ONLY"
-                  ? "bg-indigo-600 text-white font-semibold"
-                  : "text-slate-400 hover:text-white"
-              }`}
+              className="px-2 py-0.5 text-[10px] font-mono"
             >
               LOCAL_ONLY
-            </button>
+            </Button>
           </div>
         </div>
         <p className="text-[11px] text-slate-400 mb-2">
@@ -109,43 +105,47 @@ export function LeftOrchestratorSidebar({
           ภายใต้กรอบสถาปัตยกรรม
         </p>
 
-        <textarea
+        <Textarea
           rows={2}
+          controlSize="sm"
           aria-label="Requirement Prompt for AI Agent"
           value={promptInput}
           onChange={(e) => setPromptInput(e.target.value)}
           placeholder="เช่น: แทรกขั้นตอนตรวจเครดิตบูโรหลังสร้างออเดอร์ ถ้าไม่ผ่านให้เด้งกลับไปเริ่มต้นใหม่..."
-          className="w-full bg-slate-950 border border-slate-700 rounded-xl p-2.5 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-500 resize-none"
+          className="text-xs resize-none"
         />
 
         <div className="flex gap-1.5 mt-1.5 mb-2 overflow-x-auto pb-1">
           {preset.samplePrompts.map((sample) => (
-            <button
+            <Button
               key={sample.id}
-              type="button"
+              size="xs"
+              variant="secondary"
               onClick={() => setPromptInput(sample.prompt)}
-              className="shrink-0 text-[10px] bg-slate-800 hover:bg-slate-700 text-slate-300 px-2 py-1 rounded-md border border-slate-700 cursor-pointer"
+              className="shrink-0 text-[10px]"
             >
               {sample.label}
-            </button>
+            </Button>
           ))}
-          <button
-            type="button"
+          <Button
+            size="xs"
+            variant="subtle"
             onClick={() =>
               setPromptInput("เพิ่มขั้นตอน e-KYC สแกนหน้า แล้วเพิ่มระบบเช็คสต็อกคลังสินค้า")
             }
-            className="shrink-0 text-[10px] bg-indigo-950/70 hover:bg-indigo-900/70 text-cyan-300 px-2 py-1 rounded-md border border-cyan-500/30 cursor-pointer"
+            className="shrink-0 text-[10px] border-cyan-500/30 text-cyan-300"
           >
             + Compound Chain
-          </button>
+          </Button>
         </div>
 
         <div className="flex gap-1.5">
-          <button
-            type="button"
+          <Button
+            variant="primary"
+            size="sm"
             disabled={state.isAiExecuting}
             onClick={handleRunIntent}
-            className="flex-1 py-2 px-3 rounded-xl bg-gradient-to-r from-cyan-600 to-indigo-600 hover:from-cyan-500 hover:to-indigo-500 disabled:opacity-60 text-white text-xs font-semibold shadow-lg shadow-cyan-600/20 flex items-center justify-center gap-2 transition-all cursor-pointer"
+            className="flex-1 bg-gradient-to-r from-cyan-600 to-indigo-600 hover:from-cyan-500 hover:to-indigo-500 shadow-lg shadow-cyan-600/20"
           >
             <Bot className="w-4 h-4" />
             <span>
@@ -153,17 +153,18 @@ export function LeftOrchestratorSidebar({
                 ? "กำลังรัน Controlled AI Bridge..."
                 : "Apply Spec to AI Agent Guardrails"}
             </span>
-          </button>
+          </Button>
           {state.undoSnapshot && (
-            <button
-              type="button"
+            <Button
+              size="sm"
+              variant="secondary"
               onClick={() => state.undoLastGraphChange()}
               title="ย้อนกลับการแก้ไขกราฟล่าสุด (Undo)"
-              className="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 text-xs font-medium inline-flex items-center gap-1 cursor-pointer shrink-0"
+              className="text-amber-300 shrink-0"
             >
               <Undo2 className="w-3.5 h-3.5" />
               <span>Undo</span>
-            </button>
+            </Button>
           )}
         </div>
 
@@ -225,14 +226,15 @@ export function LeftOrchestratorSidebar({
           })}
         </div>
 
-        <button
-          type="button"
+        <Button
+          size="sm"
+          variant="outline"
           onClick={onOpenCustomModal}
-          className="mt-3 w-full py-2 px-3 rounded-xl border border-dashed border-indigo-500/40 text-indigo-300 hover:bg-indigo-500/10 text-xs font-medium flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+          className="mt-3 w-full border-dashed border-indigo-500/40 text-indigo-300 hover:bg-indigo-500/10"
         >
           <Plus className="w-3.5 h-3.5" />
           <span>เพิ่ม Custom State / Condition เอง</span>
-        </button>
+        </Button>
       </div>
 
       {/* Section 2: Controlled MBT Simulation */}
@@ -241,19 +243,18 @@ export function LeftOrchestratorSidebar({
           <h2 className="text-xs font-bold uppercase tracking-wider text-purple-400">
             2. Run Model-Based Simulation
           </h2>
-          <span className="text-[10px] bg-purple-500/20 text-purple-300 px-1.5 py-0.5 rounded">
-            MBT Runner
-          </span>
+          <Badge variant="accent">MBT Runner</Badge>
         </div>
         <p className="text-xs text-slate-400 mb-3">
           จำลองเส้นทาง N x N ตาม State Constraints ที่ Engineer กำหนด
         </p>
 
         <div className="grid grid-cols-2 gap-2">
-          <button
-            type="button"
+          <Button
+            size="sm"
+            variant="ghost"
             onClick={() => state.startSimulation("best")}
-            className={`p-2.5 rounded-xl border text-xs font-medium flex flex-col items-center gap-1 transition-all cursor-pointer ${
+            className={`p-2.5 h-auto rounded-xl border text-xs font-medium flex-col items-center gap-1 ${
               state.simMode === "best"
                 ? "bg-emerald-500/25 border-emerald-400 text-emerald-200"
                 : "bg-emerald-500/10 border-emerald-500/30 hover:bg-emerald-500/20 text-emerald-300"
@@ -266,12 +267,13 @@ export function LeftOrchestratorSidebar({
             <span className="text-[10px] text-emerald-400/80">
               Shortest Happy Path
             </span>
-          </button>
+          </Button>
 
-          <button
-            type="button"
+          <Button
+            size="sm"
+            variant="ghost"
             onClick={() => state.startSimulation("worst")}
-            className={`p-2.5 rounded-xl border text-xs font-medium flex flex-col items-center gap-1 transition-all cursor-pointer ${
+            className={`p-2.5 h-auto rounded-xl border text-xs font-medium flex-col items-center gap-1 ${
               state.simMode === "worst"
                 ? "bg-rose-500/25 border-rose-400 text-rose-200"
                 : "bg-rose-500/10 border-rose-500/30 hover:bg-rose-500/20 text-rose-300"
@@ -284,12 +286,13 @@ export function LeftOrchestratorSidebar({
             <span className="text-[10px] text-rose-400/80">
               Loop &amp; Fallback Hell
             </span>
-          </button>
+          </Button>
 
-          <button
-            type="button"
+          <Button
+            size="sm"
+            variant="ghost"
             onClick={() => state.startSimulation("leapfrog")}
-            className={`p-2.5 rounded-xl border text-xs font-medium flex flex-col items-center gap-1 transition-all cursor-pointer ${
+            className={`p-2.5 h-auto rounded-xl border text-xs font-medium flex-col items-center gap-1 ${
               state.simMode === "leapfrog"
                 ? "bg-amber-500/25 border-amber-400 text-amber-200"
                 : "bg-amber-500/10 border-amber-500/30 hover:bg-amber-500/20 text-amber-300"
@@ -302,12 +305,13 @@ export function LeftOrchestratorSidebar({
             <span className="text-[10px] text-amber-400/80">
               Bypass / Critical Reset
             </span>
-          </button>
+          </Button>
 
-          <button
-            type="button"
+          <Button
+            size="sm"
+            variant="ghost"
             onClick={() => state.startSimulation("mining")}
-            className={`p-2.5 rounded-xl border text-xs font-medium flex flex-col items-center gap-1 transition-all cursor-pointer ${
+            className={`p-2.5 h-auto rounded-xl border text-xs font-medium flex-col items-center gap-1 ${
               state.simMode === "mining"
                 ? "bg-cyan-500/25 border-cyan-400 text-cyan-200"
                 : "bg-cyan-500/10 border-cyan-500/30 hover:bg-cyan-500/20 text-cyan-300"
@@ -318,18 +322,19 @@ export function LeftOrchestratorSidebar({
               <span>Live Traffic</span>
             </div>
             <span className="text-[10px] text-cyan-400/80">Process Mining</span>
-          </button>
+          </Button>
         </div>
 
         {state.simMode && (
-          <button
-            type="button"
+          <Button
+            size="xs"
+            variant="secondary"
             onClick={() => state.stopSimulation()}
-            className="mt-2 w-full py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer"
+            className="mt-2 w-full"
           >
             <Square className="w-3 h-3" />
             <span>หยุดการจำลอง (Reset View)</span>
-          </button>
+          </Button>
         )}
       </div>
 

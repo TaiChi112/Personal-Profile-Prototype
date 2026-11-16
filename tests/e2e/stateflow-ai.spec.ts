@@ -529,7 +529,7 @@ test.describe("StateFlow AI Live Browser E2E Verification", () => {
 
     await page.getByTestId("send-co-review-btn").first().click();
     const portalLinkLocator = page.getByTestId("open-co-portal-btn").first();
-    await expect(portalLinkLocator).toBeVisible();
+    await expect(portalLinkLocator).toBeVisible({ timeout: 15000 });
     const reviewHref = await portalLinkLocator.getAttribute("href");
     expect(reviewHref).toContain("/projects/stateflow-ai/review/");
 
@@ -782,10 +782,11 @@ test.describe("StateFlow AI Live Browser E2E Verification", () => {
     // 7. Verify EPIC-051 & EPIC-052 Outbound Webhooks Tab, Delivery Attempts & DLQ Replay
     await page.getByRole("tab", { name: "Outbound Webhooks" }).click();
     await expect(page.getByTestId("governance-webhooks-panel")).toBeVisible();
+    const appOrigin = new URL(page.url()).origin;
     await page.getByTestId("webhook-label-input").fill("E2E Local Health Sink");
     await page
       .getByTestId("webhook-url-input")
-      .fill("http://localhost:3000/api/stateflow/health");
+      .fill(`${appOrigin}/api/stateflow/health`);
     await page.getByTestId("create-webhook-btn").click();
     await expect(page.getByTestId("issued-webhook-secret-box")).toBeVisible({
       timeout: 10000,

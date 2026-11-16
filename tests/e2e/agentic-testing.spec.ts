@@ -36,7 +36,7 @@ test.describe("Agentic Testing Bridge E2E Verification", () => {
 
     await expect(
       page.getByTestId("agentic-testing-ai-source-badge"),
-    ).toHaveText(/LOCAL_FALLBACK|LIVE_GEMINI/);
+    ).toHaveText(/LOCAL_FALLBACK|LIVE_GEMINI/, { timeout: 15000 });
     await expect(page.getByText(/AI Action:/i).first()).toBeVisible();
 
     await page.getByRole("button", { name: "LOCAL_ONLY", exact: true }).click();

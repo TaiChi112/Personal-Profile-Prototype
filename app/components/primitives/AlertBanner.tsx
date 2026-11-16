@@ -9,10 +9,13 @@ export interface AlertBannerProps extends React.HTMLAttributes<HTMLDivElement> {
 }
 
 const ALERT_CLASSES: Record<AlertTone, string> = {
-  info: "bg-indigo-950/35 border-indigo-500/40 text-indigo-200",
-  success: "bg-emerald-950/35 border-emerald-500/40 text-emerald-300",
-  warning: "bg-amber-950/35 border-amber-500/40 text-amber-200",
-  danger: "bg-rose-950/35 border-rose-500/40 text-rose-200",
+  info: "bg-indigo-50 border-indigo-200 text-indigo-900 dark:bg-indigo-950/35 dark:border-indigo-500/40 dark:text-indigo-200",
+  success:
+    "bg-emerald-50 border-emerald-200 text-emerald-900 dark:bg-emerald-950/35 dark:border-emerald-500/40 dark:text-emerald-300",
+  warning:
+    "bg-amber-50 border-amber-200 text-amber-900 dark:bg-amber-950/35 dark:border-amber-500/40 dark:text-amber-200",
+  danger:
+    "bg-rose-50 border-rose-200 text-rose-900 dark:bg-rose-950/35 dark:border-rose-500/40 dark:text-rose-200",
 };
 
 /** Unified callout banner for scope drift, offline failover, and validation notices. */

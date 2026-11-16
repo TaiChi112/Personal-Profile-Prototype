@@ -13,25 +13,28 @@ export type ButtonVariant =
 
 export type ButtonSize = "xs" | "sm" | "md" | "touch" | "icon";
 
+export type ButtonLayout = "inline" | "card";
+
 export interface ButtonProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
   size?: ButtonSize;
+  layout?: ButtonLayout;
 }
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
     "bg-indigo-600 hover:bg-indigo-500 text-white border border-indigo-500/40 shadow-sm",
   secondary:
-    "bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700",
+    "bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-100 dark:border-slate-700",
   outline:
-    "bg-transparent hover:bg-slate-800/70 text-slate-200 border border-slate-700",
+    "bg-transparent hover:bg-slate-100 text-slate-700 border border-slate-300 dark:hover:bg-slate-800/70 dark:text-slate-200 dark:border-slate-700",
   ghost:
-    "bg-transparent hover:bg-slate-800/60 text-slate-300 border border-transparent",
+    "bg-transparent hover:bg-slate-100 text-slate-600 border border-transparent dark:hover:bg-slate-800/60 dark:text-slate-300",
   danger:
-    "bg-rose-600/90 hover:bg-rose-500 text-white border border-rose-500/40",
+    "bg-rose-600/95 hover:bg-rose-500 text-white border border-rose-500/40",
   subtle:
-    "bg-slate-900/90 hover:bg-slate-800 text-slate-300 border border-slate-800",
+    "bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 dark:bg-slate-900/90 dark:hover:bg-slate-800 dark:text-slate-300 dark:border-slate-800",
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
@@ -46,16 +49,23 @@ const SIZE_CLASSES: Record<ButtonSize, string> = {
 export function Button({
   variant = "primary",
   size = "sm",
+  layout = "inline",
   type = "button",
   className,
   children,
   ...props
 }: ButtonProps) {
+  const layoutClasses =
+    layout === "card"
+      ? "flex flex-col items-stretch justify-between text-left w-full"
+      : "inline-flex items-center justify-center gap-1.5";
+
   return (
     <button
       type={type}
       className={cn(
-        "inline-flex items-center justify-center gap-1.5 font-semibold transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400",
+        layoutClasses,
+        "font-semibold transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400",
         VARIANT_CLASSES[variant],
         SIZE_CLASSES[size],
         className,

@@ -30,7 +30,7 @@ import type {
 import type {
   PublicWorkspaceWebhookEndpoint,
   WebhookDeliveryRecord,
-} from "@/app/lib/stateflow/outboundWebhooks";
+} from "@/app/lib/stateflow/webhookContracts";
 import type { UsageLedgerEntry } from "@/app/lib/stateflow/quotaMetering";
 import { useStateFlowStore } from "../store/useStateFlowStore";
 import { GovernanceBillingPanel } from "./GovernanceBillingPanel";

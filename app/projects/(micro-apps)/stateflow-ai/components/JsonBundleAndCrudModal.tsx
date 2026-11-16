@@ -1,6 +1,5 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -14,6 +13,16 @@ import {
   Upload,
   X,
 } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import {
+  AlertBanner,
+  Button,
+  Card,
+  DialogModal,
+  Input,
+  Select,
+  Textarea,
+} from "@/app/components/primitives";
 import type {
   BusinessRequirementItem,
   BusinessRequirementPriority,
@@ -256,505 +265,505 @@ export function JsonBundleAndCrudModal({
   };
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="StateFlow Portable JSON Bundle and Graph CRUD Studio"
-      data-testid="bundle-and-crud-modal"
-      className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 overflow-y-auto"
+    <DialogModal
+      open={open}
+      onClose={onClose}
+      dialogTestId="bundle-and-crud-modal"
+      closeTestId="close-bundle-modal-btn"
+      closeLabel="Close Modal"
+      maxWidthClass="max-w-4xl"
+      titleId="bundle-and-crud-modal-title"
+      title={
+        <span className="inline-flex items-center gap-2 text-sm">
+          <FileCode2 className="w-4 h-4 text-cyan-400" />
+          <span>
+            StateFlow AI Studio: Portable JSON Bundle &amp; Full Graph CRUD
+          </span>
+        </span>
+      }
+      subtitle={
+        <div className="flex flex-wrap items-center gap-1.5 mt-2">
+          <Button
+            type="button"
+            size="xs"
+            variant={activeTab === "io" ? "primary" : "secondary"}
+            data-testid="tab-bundle-io"
+            onClick={() => setActiveTab("io")}
+          >
+            Export / Import JSON
+          </Button>
+          <Button
+            type="button"
+            size="xs"
+            variant={activeTab === "crud" ? "primary" : "secondary"}
+            data-testid="tab-crud-studio"
+            onClick={() => setActiveTab("crud")}
+          >
+            Interactive CRUD Studio
+          </Button>
+        </div>
+      }
     >
-      <div className="w-full max-w-4xl bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
-        {/* Modal Header */}
-        <div className="px-4 py-3 bg-slate-950 border-b border-slate-800 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <FileCode2 className="w-4 h-4 text-cyan-400" />
-            <h2 className="text-sm font-bold text-white">
-              StateFlow AI Studio: Portable JSON Bundle &amp; Full Graph CRUD
-            </h2>
-          </div>
-
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              data-testid="tab-bundle-io"
-              onClick={() => setActiveTab("io")}
-              className={`px-3 py-1 rounded-lg text-xs font-semibold cursor-pointer ${
-                activeTab === "io"
-                  ? "bg-indigo-600 text-white"
-                  : "bg-slate-800 text-slate-300 hover:bg-slate-700"
-              }`}
+      <div className="space-y-4">
+        {activeTab === "io" ? (
+          <div className="space-y-3">
+            <Card
+              tone="subtle"
+              className="p-3 flex flex-wrap items-center justify-between gap-2"
             >
-              Export / Import JSON
-            </button>
-            <button
-              type="button"
-              data-testid="tab-crud-studio"
-              onClick={() => setActiveTab("crud")}
-              className={`px-3 py-1 rounded-lg text-xs font-semibold cursor-pointer ${
-                activeTab === "crud"
-                  ? "bg-indigo-600 text-white"
-                  : "bg-slate-800 text-slate-300 hover:bg-slate-700"
-              }`}
-            >
-              Interactive CRUD Studio
-            </button>
-            <button
-              type="button"
-              aria-label="Close Modal"
-              data-testid="close-bundle-modal-btn"
-              onClick={onClose}
-              className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 cursor-pointer"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-
-        {/* Modal Body */}
-        <div className="p-4 overflow-y-auto space-y-4 flex-1">
-          {activeTab === "io" ? (
-            <div className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-950 p-3 rounded-xl border border-slate-800">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs font-semibold text-slate-300">
-                    Export Scope:
-                  </span>
-                  <button
-                    type="button"
-                    data-testid="scope-full-project-btn"
-                    onClick={() => handleRefreshExport("FULL_PROJECT")}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-medium cursor-pointer ${
-                      exportScope === "FULL_PROJECT"
-                        ? "bg-indigo-600 text-white"
-                        : "bg-slate-800 text-slate-300"
-                    }`}
-                  >
-                    Full System Workflow ({nodes.length} States)
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="scope-req-slice-btn"
-                    onClick={() => handleRefreshExport("REQUIREMENT_SLICE")}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-medium cursor-pointer ${
-                      exportScope === "REQUIREMENT_SLICE"
-                        ? "bg-indigo-600 text-white"
-                        : "bg-slate-800 text-slate-300"
-                    }`}
-                  >
-                    Selected Business Requirement Slice (
-                    {state.selectedRequirementId})
-                  </button>
-                </div>
-
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    data-testid="bundle-copy-btn"
-                    onClick={() => void handleCopyJson()}
-                    className="px-2.5 py-1 rounded-lg text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 flex items-center gap-1 cursor-pointer"
-                  >
-                    <Copy className="w-3.5 h-3.5" />
-                    <span>Copy JSON</span>
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="bundle-download-btn"
-                    onClick={handleDownloadJson}
-                    className="px-2.5 py-1 rounded-lg text-xs bg-cyan-600/30 hover:bg-cyan-600/40 text-cyan-200 border border-cyan-500/40 flex items-center gap-1 cursor-pointer"
-                  >
-                    <Download className="w-3.5 h-3.5" />
-                    <span>Download .stateflow.json</span>
-                  </button>
-                </div>
-              </div>
-
-              {ioFeedback && (
-                <div
-                  data-testid="bundle-io-feedback"
-                  className={`p-2.5 rounded-xl border text-xs flex items-center gap-2 ${
-                    ioFeedback.tone === "success"
-                      ? "bg-emerald-950/40 border-emerald-500/40 text-emerald-200"
-                      : "bg-rose-950/40 border-rose-500/40 text-rose-200"
-                  }`}
-                >
-                  {ioFeedback.tone === "success" ? (
-                    <CheckCircle2 className="w-4 h-4 shrink-0" />
-                  ) : (
-                    <AlertTriangle className="w-4 h-4 shrink-0" />
-                  )}
-                  <span>{ioFeedback.text}</span>
-                </div>
-              )}
-
-              <div>
-                <label
-                  htmlFor="bundle-json-textarea"
-                  className="block text-xs font-semibold text-slate-300 mb-1"
-                >
-                  StateFlowBundleV2 JSON (แก้ไขหรือวาง JSON ที่ Export ไว้เพื่อ Import
-                  ลง Blank Canvas หรือ Merge เข้ากราฟปัจจุบัน):
-                </label>
-                <textarea
-                  id="bundle-json-textarea"
-                  data-testid="bundle-json-textarea"
-                  value={jsonText}
-                  onChange={(e) => setJsonText(e.target.value)}
-                  rows={13}
-                  className="w-full rounded-xl bg-slate-950 border border-slate-800 p-3 font-mono text-xs text-emerald-300 focus:outline-none focus:border-indigo-500"
-                />
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                <button
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-semibold text-slate-300">
+                  Export Scope:
+                </span>
+                <Button
                   type="button"
-                  data-testid="modal-start-blank-canvas-btn"
-                  onClick={() => {
-                    state.startBlankCanvas();
-                    setIoFeedback({
-                      tone: "success",
-                      text: "สร้าง New Blank Canvas แล้ว สามารถวาง JSON ด้านบนแล้วกด Import & Replace Canvas ได้ทันที",
-                    });
-                  }}
-                  className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-slate-700 cursor-pointer"
+                  size="xs"
+                  variant={
+                    exportScope === "FULL_PROJECT" ? "primary" : "secondary"
+                  }
+                  data-testid="scope-full-project-btn"
+                  onClick={() => handleRefreshExport("FULL_PROJECT")}
                 >
-                  1. Reset to New Blank Canvas
-                </button>
+                  Full System Workflow ({nodes.length} States)
+                </Button>
+                <Button
+                  type="button"
+                  size="xs"
+                  variant={
+                    exportScope === "REQUIREMENT_SLICE"
+                      ? "primary"
+                      : "secondary"
+                  }
+                  data-testid="scope-req-slice-btn"
+                  onClick={() => handleRefreshExport("REQUIREMENT_SLICE")}
+                >
+                  Selected Business Requirement Slice (
+                  {state.selectedRequirementId})
+                </Button>
+              </div>
 
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    data-testid="bundle-import-merge-btn"
-                    onClick={() => handleImport("MERGE")}
-                    className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-indigo-600/30 hover:bg-indigo-600/50 text-indigo-100 border border-indigo-500/40 flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <Upload className="w-3.5 h-3.5" />
-                    <span>Smart Merge into Graph</span>
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="bundle-import-replace-btn"
-                    onClick={() => handleImport("REPLACE")}
-                    className="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <Upload className="w-3.5 h-3.5" />
-                    <span>Import &amp; Replace Canvas</span>
-                  </button>
-                </div>
+              <div className="flex items-center gap-1.5">
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="secondary"
+                  data-testid="bundle-copy-btn"
+                  onClick={() => void handleCopyJson()}
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                  <span>Copy JSON</span>
+                </Button>
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="outline"
+                  data-testid="bundle-download-btn"
+                  onClick={handleDownloadJson}
+                  className="text-cyan-200 border-cyan-500/40"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Download .stateflow.json</span>
+                </Button>
+              </div>
+            </Card>
+
+            {ioFeedback && (
+              <AlertBanner
+                data-testid="bundle-io-feedback"
+                tone={ioFeedback.tone === "success" ? "success" : "danger"}
+                icon={
+                  ioFeedback.tone === "success" ? (
+                    <CheckCircle2 className="w-4 h-4" />
+                  ) : (
+                    <AlertTriangle className="w-4 h-4" />
+                  )
+                }
+              >
+                {ioFeedback.text}
+              </AlertBanner>
+            )}
+
+            <Textarea
+              id="bundle-json-textarea"
+              label="StateFlowBundleV2 JSON (แก้ไขหรือวาง JSON ที่ Export ไว้เพื่อ Import ลง Blank Canvas หรือ Merge เข้ากราฟปัจจุบัน):"
+              data-testid="bundle-json-textarea"
+              value={jsonText}
+              onChange={(e) => setJsonText(e.target.value)}
+              rows={13}
+              className="font-mono text-xs text-emerald-300"
+            />
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                data-testid="modal-start-blank-canvas-btn"
+                onClick={() => {
+                  state.startBlankCanvas();
+                  setIoFeedback({
+                    tone: "success",
+                    text: "สร้าง New Blank Canvas แล้ว สามารถวาง JSON ด้านบนแล้วกด Import & Replace Canvas ได้ทันที",
+                  });
+                }}
+                className="text-emerald-300"
+              >
+                1. Reset to New Blank Canvas
+              </Button>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  data-testid="bundle-import-merge-btn"
+                  onClick={() => handleImport("MERGE")}
+                >
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>Smart Merge into Graph</span>
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="primary"
+                  data-testid="bundle-import-replace-btn"
+                  onClick={() => handleImport("REPLACE")}
+                >
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>Import &amp; Replace Canvas</span>
+                </Button>
               </div>
             </div>
-          ) : (
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-              {/* Column 1: Business Requirements CRUD */}
-              <div className="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-3">
-                <h3 className="text-xs font-bold text-indigo-300 uppercase">
-                  1. Business Requirements ({state.requirements.length})
-                </h3>
-                <form onSubmit={handleSaveRequirement} className="space-y-2">
-                  <div className="flex gap-1.5">
-                    <input
-                      type="text"
-                      data-testid="crud-req-code-input"
-                      aria-label="Requirement Code"
-                      placeholder="Code (e.g. BR-04)"
-                      value={reqCode}
-                      onChange={(e) => setReqCode(e.target.value)}
-                      className="w-24 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-white"
-                    />
-                    <select
-                      aria-label="Requirement Priority"
-                      value={reqPriority}
-                      onChange={(e) =>
-                        setReqPriority(
-                          e.target.value as BusinessRequirementPriority,
-                        )
-                      }
-                      className="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-white"
-                    >
-                      <option value="MUST">MUST</option>
-                      <option value="SHOULD">SHOULD</option>
-                      <option value="OPTIONAL">OPTIONAL</option>
-                    </select>
-                  </div>
-                  <input
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            {/* Column 1: Business Requirements CRUD */}
+            <Card tone="subtle" className="p-3 space-y-3">
+              <h3 className="text-xs font-bold text-indigo-300 uppercase">
+                1. Business Requirements ({state.requirements.length})
+              </h3>
+              <form onSubmit={handleSaveRequirement} className="space-y-2">
+                <div className="flex gap-1.5">
+                  <Input
                     type="text"
-                    data-testid="crud-req-title-input"
-                    aria-label="Requirement Title"
-                    placeholder="ชื่อ Business Requirement"
-                    value={reqTitle}
-                    onChange={(e) => setReqTitle(e.target.value)}
-                    className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white"
+                    controlSize="sm"
+                    data-testid="crud-req-code-input"
+                    aria-label="Requirement Code"
+                    placeholder="Code (e.g. BR-04)"
+                    value={reqCode}
+                    onChange={(e) => setReqCode(e.target.value)}
+                    wrapperClassName="w-24"
                   />
-                  <input
-                    type="text"
-                    aria-label="Requirement Summary"
-                    placeholder="คำอธิบายสั้นๆ"
-                    value={reqSummary}
-                    onChange={(e) => setReqSummary(e.target.value)}
-                    className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white"
+                  <Select
+                    controlSize="sm"
+                    aria-label="Requirement Priority"
+                    value={reqPriority}
+                    onChange={(e) =>
+                      setReqPriority(
+                        e.target.value as BusinessRequirementPriority,
+                      )
+                    }
+                    wrapperClassName="flex-1"
+                    options={[
+                      { value: "MUST", label: "MUST" },
+                      { value: "SHOULD", label: "SHOULD" },
+                      { value: "OPTIONAL", label: "OPTIONAL" },
+                    ]}
                   />
-                  <textarea
-                    aria-label="Requirement Acceptance Criteria"
-                    placeholder="Acceptance Criteria (บรรทัดละ 1 ข้อ)"
-                    value={reqCriteria}
-                    onChange={(e) => setReqCriteria(e.target.value)}
-                    rows={2}
-                    className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white"
-                  />
-                  <div className="text-[11px] text-slate-400">
-                    ผูกกับ States:
-                    <div className="flex flex-wrap gap-1 mt-1">
-                      {nodes.map((n) => {
-                        const checked = reqSelectedNodes.includes(n.id);
-                        return (
-                          <button
-                            key={n.id}
-                            type="button"
-                            aria-label={`Toggle state ${n.id} for requirement`}
-                            aria-pressed={checked}
-                            onClick={() =>
-                              setReqSelectedNodes((prev) =>
-                                checked
-                                  ? prev.filter((id) => id !== n.id)
-                                  : [...prev, n.id],
-                              )
-                            }
-                            className={`px-1.5 py-0.5 rounded text-[10px] border cursor-pointer ${
+                </div>
+                <Input
+                  type="text"
+                  controlSize="sm"
+                  data-testid="crud-req-title-input"
+                  aria-label="Requirement Title"
+                  placeholder="ชื่อ Business Requirement"
+                  value={reqTitle}
+                  onChange={(e) => setReqTitle(e.target.value)}
+                />
+                <Input
+                  type="text"
+                  controlSize="sm"
+                  aria-label="Requirement Summary"
+                  placeholder="คำอธิบายสั้นๆ"
+                  value={reqSummary}
+                  onChange={(e) => setReqSummary(e.target.value)}
+                />
+                <Textarea
+                  controlSize="sm"
+                  aria-label="Requirement Acceptance Criteria"
+                  placeholder="Acceptance Criteria (บรรทัดละ 1 ข้อ)"
+                  value={reqCriteria}
+                  onChange={(e) => setReqCriteria(e.target.value)}
+                  rows={2}
+                />
+                <div className="text-[11px] text-slate-400">
+                  ผูกกับ States:
+                  <div className="flex flex-wrap gap-1 mt-1">
+                    {nodes.map((n) => {
+                      const checked = reqSelectedNodes.includes(n.id);
+                      return (
+                        <Button
+                          key={n.id}
+                          type="button"
+                          size="xs"
+                          variant={checked ? "primary" : "subtle"}
+                          aria-label={`Toggle state ${n.id} for requirement`}
+                          aria-pressed={checked}
+                          onClick={() =>
+                            setReqSelectedNodes((prev) =>
                               checked
-                                ? "bg-indigo-600 text-white border-indigo-400"
-                                : "bg-slate-900 text-slate-400 border-slate-800"
-                            }`}
-                          >
-                            {n.id}
-                          </button>
-                        );
-                      })}
-                    </div>
+                                ? prev.filter((id) => id !== n.id)
+                                : [...prev, n.id],
+                            )
+                          }
+                          className="px-1.5 py-0.5 text-[10px]"
+                        >
+                          {n.id}
+                        </Button>
+                      );
+                    })}
                   </div>
-                  <button
-                    type="submit"
-                    data-testid="crud-save-req-btn"
-                    className="w-full py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center justify-center gap-1 cursor-pointer"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>Add / Update Requirement</span>
-                  </button>
-                </form>
-
-                <div className="space-y-1.5 max-h-40 overflow-y-auto pt-2 border-t border-slate-800">
-                  {state.requirements.map((r) => (
-                    <div
-                      key={r.id}
-                      className="flex items-center justify-between gap-2 bg-slate-900 px-2.5 py-1.5 rounded-lg text-xs"
-                    >
-                      <span className="truncate text-slate-200">
-                        <strong>{r.code}:</strong> {r.title}
-                      </span>
-                      <button
-                        type="button"
-                        aria-label={`Delete requirement ${r.code}`}
-                        onClick={() => state.deleteBusinessRequirement(r.id)}
-                        className="text-rose-400 hover:text-rose-300 cursor-pointer"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  ))}
                 </div>
-              </div>
+                <Button
+                  type="submit"
+                  size="sm"
+                  variant="primary"
+                  data-testid="crud-save-req-btn"
+                  className="w-full"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add / Update Requirement</span>
+                </Button>
+              </form>
 
-              {/* Column 2: State Nodes & AI Agent Spec CRUD */}
-              <div className="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-3">
-                <h3 className="text-xs font-bold text-cyan-300 uppercase">
-                  2. State Nodes &amp; AI Spec ({nodes.length})
-                </h3>
-                <form onSubmit={handleSaveNode} className="space-y-2">
-                  <input
-                    type="text"
-                    data-testid="crud-node-id-input"
-                    aria-label="State Node ID"
-                    placeholder="State ID (e.g. fraud_gate)"
-                    value={nodeId}
-                    onChange={(e) => setNodeId(e.target.value)}
-                    className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white"
-                  />
-                  <input
-                    type="text"
-                    data-testid="crud-node-label-input"
-                    aria-label="State Node Display Label"
-                    placeholder="Display Label (e.g. 6. Fraud Check)"
-                    value={nodeLabel}
-                    onChange={(e) => setNodeLabel(e.target.value)}
-                    className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white"
-                  />
-                  <input
-                    type="text"
-                    aria-label="State Node Subtitle or Description"
-                    placeholder="Subtitle / Description"
-                    value={nodeSub}
-                    onChange={(e) => setNodeSub(e.target.value)}
-                    className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white"
-                  />
-                  <div className="flex gap-1.5">
-                    <select
-                      aria-label="State Node HTTP Method"
-                      value={nodeHttpMethod}
-                      onChange={(e) =>
-                        setNodeHttpMethod(
-                          e.target.value as NonNullable<
-                            StateNode["agentSpec"]
-                          >["httpMethod"],
-                        )
-                      }
-                      className="w-24 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-white"
+              <div className="space-y-1.5 max-h-40 overflow-y-auto pt-2 border-t border-slate-800">
+                {state.requirements.map((r) => (
+                  <div
+                    key={r.id}
+                    className="flex items-center justify-between gap-2 bg-slate-900 px-2.5 py-1.5 rounded-lg text-xs"
+                  >
+                    <span className="truncate text-slate-200">
+                      <strong>{r.code}:</strong> {r.title}
+                    </span>
+                    <Button
+                      type="button"
+                      size="icon"
+                      variant="ghost"
+                      aria-label={`Delete requirement ${r.code}`}
+                      onClick={() => state.deleteBusinessRequirement(r.id)}
+                      className="text-rose-400 hover:text-rose-300 p-1"
                     >
-                      <option value="POST">POST</option>
-                      <option value="GET">GET</option>
-                      <option value="PATCH">PATCH</option>
-                      <option value="WEBHOOK">WEBHOOK</option>
-                    </select>
-                    <input
-                      type="text"
-                      aria-label="API Route for AI Agent"
-                      placeholder="API Route for AI Agent"
-                      value={nodeApiPath}
-                      onChange={(e) => setNodeApiPath(e.target.value)}
-                      className="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-white"
-                    />
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </Button>
                   </div>
-                  <button
-                    type="submit"
-                    data-testid="crud-save-node-btn"
-                    className="w-full py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold flex items-center justify-center gap-1 cursor-pointer"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>Add / Update State Node</span>
-                  </button>
-                </form>
-
-                <div className="space-y-1.5 max-h-40 overflow-y-auto pt-2 border-t border-slate-800">
-                  {nodes.map((n) => (
-                    <div
-                      key={n.id}
-                      className="flex items-center justify-between gap-2 bg-slate-900 px-2.5 py-1.5 rounded-lg text-xs"
-                    >
-                      <span className="truncate text-slate-200">
-                        <strong>{n.id}:</strong> {n.label}
-                      </span>
-                      <button
-                        type="button"
-                        aria-label={`Delete state node ${n.id}`}
-                        data-testid={`crud-delete-node-${n.id}`}
-                        onClick={() => state.deleteNodeDirect(n.id)}
-                        className="text-rose-400 hover:text-rose-300 cursor-pointer"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
+                ))}
               </div>
+            </Card>
 
-              {/* Column 3: State Edges CRUD */}
-              <div className="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-3">
-                <h3 className="text-xs font-bold text-emerald-300 uppercase">
-                  3. Transitions / Edges ({edges.length})
-                </h3>
-                <form onSubmit={handleSaveEdge} className="space-y-2">
-                  <div className="grid grid-cols-2 gap-1.5">
-                    <select
-                      data-testid="crud-edge-from-select"
-                      aria-label="Source state node"
-                      value={edgeFrom}
-                      onChange={(e) => setEdgeFrom(e.target.value)}
-                      className="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-white"
+            {/* Column 2: State Nodes & AI Agent Spec CRUD */}
+            <Card tone="subtle" className="p-3 space-y-3">
+              <h3 className="text-xs font-bold text-cyan-300 uppercase">
+                2. State Nodes &amp; AI Spec ({nodes.length})
+              </h3>
+              <form onSubmit={handleSaveNode} className="space-y-2">
+                <Input
+                  type="text"
+                  controlSize="sm"
+                  data-testid="crud-node-id-input"
+                  aria-label="State Node ID"
+                  placeholder="State ID (e.g. fraud_gate)"
+                  value={nodeId}
+                  onChange={(e) => setNodeId(e.target.value)}
+                />
+                <Input
+                  type="text"
+                  controlSize="sm"
+                  data-testid="crud-node-label-input"
+                  aria-label="State Node Display Label"
+                  placeholder="Display Label (e.g. 6. Fraud Check)"
+                  value={nodeLabel}
+                  onChange={(e) => setNodeLabel(e.target.value)}
+                />
+                <Input
+                  type="text"
+                  controlSize="sm"
+                  aria-label="State Node Subtitle or Description"
+                  placeholder="Subtitle / Description"
+                  value={nodeSub}
+                  onChange={(e) => setNodeSub(e.target.value)}
+                />
+                <div className="flex gap-1.5">
+                  <Select
+                    controlSize="sm"
+                    aria-label="State Node HTTP Method"
+                    value={nodeHttpMethod}
+                    onChange={(e) =>
+                      setNodeHttpMethod(
+                        e.target.value as NonNullable<
+                          StateNode["agentSpec"]
+                        >["httpMethod"],
+                      )
+                    }
+                    wrapperClassName="w-24"
+                    options={[
+                      { value: "POST", label: "POST" },
+                      { value: "GET", label: "GET" },
+                      { value: "PATCH", label: "PATCH" },
+                      { value: "WEBHOOK", label: "WEBHOOK" },
+                    ]}
+                  />
+                  <Input
+                    type="text"
+                    controlSize="sm"
+                    aria-label="API Route for AI Agent"
+                    placeholder="API Route for AI Agent"
+                    value={nodeApiPath}
+                    onChange={(e) => setNodeApiPath(e.target.value)}
+                    wrapperClassName="flex-1"
+                  />
+                </div>
+                <Button
+                  type="submit"
+                  size="sm"
+                  variant="primary"
+                  data-testid="crud-save-node-btn"
+                  className="w-full"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add / Update State Node</span>
+                </Button>
+              </form>
+
+              <div className="space-y-1.5 max-h-40 overflow-y-auto pt-2 border-t border-slate-800">
+                {nodes.map((n) => (
+                  <div
+                    key={n.id}
+                    className="flex items-center justify-between gap-2 bg-slate-900 px-2.5 py-1.5 rounded-lg text-xs"
+                  >
+                    <span className="truncate text-slate-200">
+                      <strong>{n.id}:</strong> {n.label}
+                    </span>
+                    <Button
+                      type="button"
+                      size="icon"
+                      variant="ghost"
+                      aria-label={`Delete state node ${n.id}`}
+                      data-testid={`crud-delete-node-${n.id}`}
+                      onClick={() => state.deleteNodeDirect(n.id)}
+                      className="text-rose-400 hover:text-rose-300 p-1"
                     >
-                      {nodes.map((n) => (
-                        <option key={n.id} value={n.id}>
-                          From: {n.id}
-                        </option>
-                      ))}
-                    </select>
-                    <select
-                      data-testid="crud-edge-to-select"
-                      aria-label="Target state node"
-                      value={edgeTo}
-                      onChange={(e) => setEdgeTo(e.target.value)}
-                      className="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-white"
-                    >
-                      {nodes.map((n) => (
-                        <option key={n.id} value={n.id}>
-                          To: {n.id}
-                        </option>
-                      ))}
-                    </select>
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </Button>
                   </div>
-                  <select
-                    aria-label="Edge transition type"
-                    value={edgeType}
-                    onChange={(e) => setEdgeType(e.target.value as EdgeType)}
-                    className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-white"
-                  >
-                    <option value="forward">forward (+20 Pts)</option>
-                    <option value="loop">loop (+35 Pts)</option>
-                    <option value="fallback">fallback (+45 Pts)</option>
-                    <option value="leapfrog">leapfrog (+60 Pts)</option>
-                  </select>
-                  <input
-                    type="text"
-                    data-testid="crud-edge-label-input"
-                    aria-label="Transition Label"
-                    placeholder="Transition Label (e.g. ผ่านเกณฑ์อนุมัติ)"
-                    value={edgeLabel}
-                    onChange={(e) => setEdgeLabel(e.target.value)}
-                    className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white"
-                  />
-                  <input
-                    type="text"
-                    aria-label="Guard condition"
-                    placeholder="Guard Condition (e.g. score >= 700)"
-                    value={edgeGuard}
-                    onChange={(e) => setEdgeGuard(e.target.value)}
-                    className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white"
-                  />
-                  <button
-                    type="submit"
-                    data-testid="crud-save-edge-btn"
-                    className="w-full py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center justify-center gap-1 cursor-pointer"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>Add / Update Transition</span>
-                  </button>
-                </form>
-
-                <div className="space-y-1.5 max-h-40 overflow-y-auto pt-2 border-t border-slate-800">
-                  {edges.map((e) => (
-                    <div
-                      key={e.id}
-                      className="flex items-center justify-between gap-2 bg-slate-900 px-2.5 py-1.5 rounded-lg text-xs"
-                    >
-                      <span className="truncate text-slate-200">
-                        <strong>
-                          {e.from} -&gt; {e.to}:
-                        </strong>{" "}
-                        {e.label}
-                      </span>
-                      <button
-                        type="button"
-                        aria-label={`Delete transition from ${e.from} to ${e.to}`}
-                        onClick={() => state.deleteEdgeDirect(e.id)}
-                        className="text-rose-400 hover:text-rose-300 cursor-pointer"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
+                ))}
               </div>
-            </div>
-          )}
-        </div>
+            </Card>
+
+            {/* Column 3: State Edges CRUD */}
+            <Card tone="subtle" className="p-3 space-y-3">
+              <h3 className="text-xs font-bold text-emerald-300 uppercase">
+                3. Transitions / Edges ({edges.length})
+              </h3>
+              <form onSubmit={handleSaveEdge} className="space-y-2">
+                <div className="grid grid-cols-2 gap-1.5">
+                  <Select
+                    controlSize="sm"
+                    data-testid="crud-edge-from-select"
+                    aria-label="Source state node"
+                    value={edgeFrom}
+                    onChange={(e) => setEdgeFrom(e.target.value)}
+                  >
+                    {nodes.map((n) => (
+                      <option key={n.id} value={n.id}>
+                        From: {n.id}
+                      </option>
+                    ))}
+                  </Select>
+                  <Select
+                    controlSize="sm"
+                    data-testid="crud-edge-to-select"
+                    aria-label="Target state node"
+                    value={edgeTo}
+                    onChange={(e) => setEdgeTo(e.target.value)}
+                  >
+                    {nodes.map((n) => (
+                      <option key={n.id} value={n.id}>
+                        To: {n.id}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+                <Select
+                  controlSize="sm"
+                  aria-label="Edge transition type"
+                  value={edgeType}
+                  onChange={(e) => setEdgeType(e.target.value as EdgeType)}
+                  options={[
+                    { value: "forward", label: "forward (+20 Pts)" },
+                    { value: "loop", label: "loop (+35 Pts)" },
+                    { value: "fallback", label: "fallback (+45 Pts)" },
+                    { value: "leapfrog", label: "leapfrog (+60 Pts)" },
+                  ]}
+                />
+                <Input
+                  type="text"
+                  controlSize="sm"
+                  data-testid="crud-edge-label-input"
+                  aria-label="Transition Label"
+                  placeholder="Transition Label (e.g. ผ่านเกณฑ์อนุมัติ)"
+                  value={edgeLabel}
+                  onChange={(e) => setEdgeLabel(e.target.value)}
+                />
+                <Input
+                  type="text"
+                  controlSize="sm"
+                  aria-label="Guard condition"
+                  placeholder="Guard Condition (e.g. score >= 700)"
+                  value={edgeGuard}
+                  onChange={(e) => setEdgeGuard(e.target.value)}
+                />
+                <Button
+                  type="submit"
+                  size="sm"
+                  variant="primary"
+                  data-testid="crud-save-edge-btn"
+                  className="w-full"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add / Update Transition</span>
+                </Button>
+              </form>
+
+              <div className="space-y-1.5 max-h-40 overflow-y-auto pt-2 border-t border-slate-800">
+                {edges.map((e) => (
+                  <div
+                    key={e.id}
+                    className="flex items-center justify-between gap-2 bg-slate-900 px-2.5 py-1.5 rounded-lg text-xs"
+                  >
+                    <span className="truncate text-slate-200">
+                      <strong>
+                        {e.from} -&gt; {e.to}:
+                      </strong>{" "}
+                      {e.label}
+                    </span>
+                    <Button
+                      type="button"
+                      size="icon"
+                      variant="ghost"
+                      aria-label={`Delete transition from ${e.from} to ${e.to}`}
+                      onClick={() => state.deleteEdgeDirect(e.id)}
+                      className="text-rose-400 hover:text-rose-300 p-1"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          </div>
+        )}
       </div>
-    </div>
+    </DialogModal>
   );
 }
 
@@ -773,28 +782,34 @@ export function StateFlowToastAndFallbackBanner() {
       className="fixed bottom-16 lg:bottom-4 right-3 sm:right-4 z-40 max-w-md w-[calc(100vw-1.5rem)] space-y-2 pointer-events-auto"
     >
       {state.clipboardFallbackText && (
-        <div
+        <Card
+          tone="elevated"
           data-testid="clipboard-fallback-box"
-          className="p-3 rounded-xl bg-slate-900 border border-amber-500/50 shadow-2xl space-y-1.5"
+          className="p-3 border-amber-500/50 space-y-1.5"
         >
           <div className="flex items-center justify-between text-xs font-bold text-amber-300">
             <span>Manual Copy Fallback (Browser Blocked Clipboard)</span>
-            <button
+            <Button
               type="button"
+              size="icon"
+              variant="ghost"
+              aria-label="Dismiss clipboard fallback"
               onClick={() => state.setClipboardFallbackText(null)}
-              className="text-slate-400 hover:text-white cursor-pointer"
+              className="p-1"
             >
               <X className="w-3.5 h-3.5" />
-            </button>
+            </Button>
           </div>
-          <input
+          <Input
             type="text"
+            controlSize="sm"
             readOnly
+            aria-label="Manual copy bundle text"
             value={state.clipboardFallbackText}
             onFocus={(e) => e.currentTarget.select()}
-            className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1 text-xs font-mono text-slate-200"
+            className="font-mono text-xs"
           />
-        </div>
+        </Card>
       )}
 
       {state.toastNotifications.slice(0, 2).map((toast) => (
@@ -830,24 +845,27 @@ export function StateFlowToastAndFallbackBanner() {
 
           <div className="flex items-center gap-1 shrink-0">
             {toast.retryActionLabel && (
-              <button
+              <Button
                 type="button"
+                size="xs"
+                variant="subtle"
                 data-testid="toast-retry-btn"
                 onClick={() => void state.saveWorkflowSnapshotToApi()}
-                className="px-2 py-1 rounded bg-white/15 hover:bg-white/25 text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
               >
                 <RefreshCw className="w-3 h-3" />
                 <span>{toast.retryActionLabel}</span>
-              </button>
+              </Button>
             )}
-            <button
+            <Button
               type="button"
+              size="icon"
+              variant="ghost"
               aria-label="Dismiss notification"
               onClick={() => state.dismissToast(toast.id)}
-              className="p-1 text-slate-300 hover:text-white cursor-pointer"
+              className="p-1"
             >
               <X className="w-3.5 h-3.5" />
-            </button>
+            </Button>
           </div>
         </div>
       ))}

@@ -1,23 +1,31 @@
 "use client";
 
+import {
+  ArrowRight,
+  CheckCircle2,
+  FileCheck,
+  Layers,
+  RotateCcw,
+  ShieldCheck,
+  Sparkles,
+  TrendingUp,
+} from "lucide-react";
 import React, { useTransition } from "react";
+import { MicroAppShell } from "@/app/components/layout/MicroAppShell";
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  StatCard,
+} from "@/app/components/primitives";
 import { CalibrationBoard } from "./components/CalibrationBoard";
 import { EmployeeSelector } from "./components/EmployeeSelector";
 import { EvaluationStudio } from "./components/EvaluationStudio";
 import { GoalCard } from "./components/GoalCard";
 import { InCycleTracker } from "./components/InCycleTracker";
 import { PublishStudio } from "./components/PublishStudio";
-import { usePmsStore, type FilterStatus } from "./store/usePmsStore";
-import {
-  Sparkles,
-  RotateCcw,
-  CheckCircle2,
-  TrendingUp,
-  ShieldCheck,
-  Layers,
-  ArrowRight,
-  FileCheck,
-} from "lucide-react";
+import { type FilterStatus, usePmsStore } from "./store/usePmsStore";
 
 export default function PmsAgentPage() {
   const {
@@ -65,259 +73,161 @@ export default function PmsAgentPage() {
       (goals.length || 1),
   );
 
+  const aiStatusVariant =
+    aiSourceBadge === "LIVE_GEMINI"
+      ? "success"
+      : aiSourceBadge === "LOCAL_FALLBACK"
+        ? "warning"
+        : "neutral";
+
+  const driftAlertCount = driftAlerts.filter(
+    (a) => a.severity !== "ON_TRACK",
+  ).length;
+
   return (
-    <div className="min-h-screen bg-slate-50/50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 p-4 sm:p-6 lg:p-10 font-sans">
-      <div className="max-w-6xl mx-auto flex flex-col gap-8">
-        {/* Top Header & Actions */}
-        <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-6">
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-mono px-2.5 py-0.5 rounded-full bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 font-bold uppercase tracking-wider">
-                EPIC-032 · Micro-App Prototype
-              </span>
-              <span className="text-xs text-slate-400 font-mono">
-                Stateless Bridge + LocalStorage
-              </span>
-              <span
-                data-testid="pms-ai-source-badge"
-                className={`text-[11px] font-mono px-2 py-0.5 rounded-full border font-semibold ${
-                  aiSourceBadge === "LIVE_GEMINI"
-                    ? "bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700"
-                    : aiSourceBadge === "LOCAL_FALLBACK"
-                      ? "bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-700"
-                      : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700"
-                }`}
-              >
-                {aiSourceBadge}
-              </span>
-              <span className="inline-flex items-center gap-1 text-[11px] font-mono px-2 py-0.5 rounded-full bg-teal-100/80 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800">
-                <ShieldCheck className="w-3 h-3" />
-                <span>
-                  PII Firewall: ON
-                  {aiLastRedactionCount > 0
-                    ? ` (${aiLastRedactionCount} masked)`
-                    : ""}
-                </span>
-              </span>
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight mt-2 text-slate-900 dark:text-slate-50">
-              rsxyz PMS AI Agent Studio
-            </h1>
-            <p className="text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-2xl">
-              AI ร่าง คนตัดสิน: ระบบจัดทำเป้าหมายอัตโนมัติ ตรวจสอบเกณฑ์ SMART และผูกตัวชี้วัด
-              (KPI) พร้อมค่า Baseline ตั้งแต่วันแรก
-            </p>
+    <MicroAppShell
+      title="rsxyz PMS AI Agent Studio"
+      subtitle="AI ร่าง คนตัดสิน: ระบบจัดทำเป้าหมายอัตโนมัติ ตรวจสอบเกณฑ์ SMART และผูกตัวชี้วัด (KPI) พร้อมค่า Baseline ตั้งแต่วันแรก"
+      statusLabel={aiSourceBadge}
+      statusVariant={aiStatusVariant}
+      statusTestId="pms-ai-source-badge"
+      backHref="/projects"
+      backLabel="Back to Projects"
+      contentClassName="w-full max-w-6xl mx-auto p-4 sm:p-6 lg:p-10"
+      headerActions={
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge variant="info">EPIC-032</Badge>
+          <Badge variant="success">
+            <ShieldCheck className="w-3 h-3" />
+            <span>
+              PII Firewall: ON
+              {aiLastRedactionCount > 0
+                ? ` (${aiLastRedactionCount} masked)`
+                : ""}
+            </span>
+          </Badge>
+          <div className="inline-flex rounded-xl bg-slate-100 dark:bg-slate-900 p-1 border border-slate-200 dark:border-slate-800 gap-1">
+            <Button
+              size="xs"
+              variant={aiMode === "AUTO" ? "primary" : "ghost"}
+              onClick={() => setAiMode("AUTO")}
+              className="font-mono"
+            >
+              AUTO (Gemini)
+            </Button>
+            <Button
+              size="xs"
+              variant={aiMode === "LOCAL_ONLY" ? "primary" : "ghost"}
+              onClick={() => setAiMode("LOCAL_ONLY")}
+              className="font-mono"
+            >
+              LOCAL_ONLY
+            </Button>
           </div>
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="inline-flex rounded-xl bg-slate-100 dark:bg-slate-900 p-1 border border-slate-200 dark:border-slate-800">
-              <button
-                type="button"
-                onClick={() => setAiMode("AUTO")}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-mono transition cursor-pointer ${
-                  aiMode === "AUTO"
-                    ? "bg-blue-600 text-white font-semibold"
-                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-                }`}
-              >
-                AUTO (Gemini)
-              </button>
-              <button
-                type="button"
-                onClick={() => setAiMode("LOCAL_ONLY")}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-mono transition cursor-pointer ${
-                  aiMode === "LOCAL_ONLY"
-                    ? "bg-indigo-600 text-white font-semibold"
-                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-                }`}
-              >
-                LOCAL_ONLY
-              </button>
-            </div>
-            <button
-              type="button"
-              onClick={resetToDefaults}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition-colors shadow-xs"
-              title="รีเซ็ตข้อมูล Mock ทั้งหมด"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>Reset State</span>
-            </button>
-          </div>
-        </header>
-
-        {/* PMS Swimlane Cycle Progress (Interactive Phase 1 & Phase 2 Switcher) */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-xs overflow-x-auto">
-          <div className="flex items-center min-w-[660px] justify-between gap-2 text-xs">
-            {/* Phase 1 */}
-            <button
-              type="button"
-              onClick={() => setActiveStage("PHASE_1_GOALS")}
-              className={`flex items-center gap-2.5 px-3.5 py-2 rounded-xl border font-semibold transition-all cursor-pointer ${
-                activeStage === "PHASE_1_GOALS"
-                  ? "bg-blue-50 dark:bg-blue-950/60 border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 shadow-xs"
-                  : "border-transparent text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
-              }`}
-            >
-              <span
-                className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ${
-                  activeStage === "PHASE_1_GOALS"
-                    ? "bg-blue-600 text-white"
-                    : "bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
-                }`}
-              >
-                1
-              </span>
-              <span>Phase 1: Goal &amp; KPI Binding</span>
-            </button>
-
-            <ArrowRight className="w-4 h-4 text-slate-300 shrink-0" />
-
-            {/* Phase 2: In-Cycle */}
-            <button
-              type="button"
-              onClick={() => setActiveStage("PHASE_2_IN_CYCLE")}
-              className={`flex items-center gap-2.5 px-3.5 py-2 rounded-xl border font-semibold transition-all cursor-pointer ${
-                activeStage === "PHASE_2_IN_CYCLE"
-                  ? "bg-indigo-50 dark:bg-indigo-950/60 border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 shadow-xs"
-                  : "border-transparent text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
-              }`}
-            >
-              <span
-                className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ${
-                  activeStage === "PHASE_2_IN_CYCLE"
-                    ? "bg-indigo-600 text-white"
-                    : "bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
-                }`}
-              >
-                2
-              </span>
-              <span>Phase 2: ระหว่าง Cycle (ติดตามผล)</span>
-            </button>
-
-            <ArrowRight className="w-4 h-4 text-slate-300 shrink-0" />
-
-            {/* Phase 3: Evaluation */}
-            <button
-              type="button"
-              onClick={() => setActiveStage("PHASE_3_EVALUATION")}
-              className={`flex items-center gap-2.5 px-3.5 py-2 rounded-xl border font-semibold transition-all cursor-pointer ${
-                activeStage === "PHASE_3_EVALUATION"
-                  ? "bg-purple-50 dark:bg-purple-950/60 border-purple-200 dark:border-purple-800 text-purple-700 dark:text-purple-300 shadow-xs"
-                  : "border-transparent text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
-              }`}
-            >
-              <span
-                className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ${
-                  activeStage === "PHASE_3_EVALUATION"
-                    ? "bg-purple-600 text-white"
-                    : "bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
-                }`}
-              >
-                3
-              </span>
-              <span>Phase 3: Evaluation &amp; Self-Review</span>
-            </button>
-
-            <ArrowRight className="w-4 h-4 text-slate-300 shrink-0" />
-
-            {/* Phase 4: Calibration */}
-            <button
-              type="button"
-              onClick={() => setActiveStage("PHASE_4_CALIBRATION")}
-              className={`flex items-center gap-2.5 px-3.5 py-2 rounded-xl border font-semibold transition-all cursor-pointer ${
-                activeStage === "PHASE_4_CALIBRATION"
-                  ? "bg-amber-50 dark:bg-amber-950/60 border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300 shadow-xs"
-                  : "border-transparent text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
-              }`}
-            >
-              <span
-                className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ${
-                  activeStage === "PHASE_4_CALIBRATION"
-                    ? "bg-amber-600 text-white"
-                    : "bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
-                }`}
-              >
-                4
-              </span>
-              <span>Phase 4: Calibration</span>
-            </button>
-
-            <ArrowRight className="w-4 h-4 text-slate-300 shrink-0" />
-
-            {/* Phase 5: Publish & IDP */}
-            <button
-              type="button"
-              onClick={() => setActiveStage("PHASE_5_PUBLISH")}
-              className={`flex items-center gap-2.5 px-3.5 py-2 rounded-xl border font-semibold transition-all cursor-pointer ${
-                activeStage === "PHASE_5_PUBLISH"
-                  ? "bg-teal-50 dark:bg-teal-950/60 border-teal-200 dark:border-teal-800 text-teal-700 dark:text-teal-300 shadow-xs"
-                  : "border-transparent text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
-              }`}
-            >
-              <span
-                className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ${
-                  activeStage === "PHASE_5_PUBLISH"
-                    ? "bg-teal-600 text-white"
-                    : "bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
-                }`}
-              >
-                5
-              </span>
-              <span>Phase 5: Publish &amp; IDP</span>
-            </button>
-          </div>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={resetToDefaults}
+            title="รีเซ็ตข้อมูล Mock ทั้งหมด"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span>Reset State</span>
+          </Button>
         </div>
+      }
+    >
+      <div className="flex flex-col gap-6">
+        {/* PMS Swimlane Cycle Progress (Interactive Phase 1-5 Switcher) */}
+        <Card tone="panel" className="p-3 sm:p-4 overflow-x-auto">
+          <div className="flex items-center min-w-[660px] justify-between gap-2 text-xs">
+            {(
+              [
+                {
+                  stage: "PHASE_1_GOALS",
+                  step: 1,
+                  label: "Phase 1: Goal & KPI Binding",
+                },
+                {
+                  stage: "PHASE_2_IN_CYCLE",
+                  step: 2,
+                  label: "Phase 2: ระหว่าง Cycle (ติดตามผล)",
+                },
+                {
+                  stage: "PHASE_3_EVALUATION",
+                  step: 3,
+                  label: "Phase 3: Evaluation & Self-Review",
+                },
+                {
+                  stage: "PHASE_4_CALIBRATION",
+                  step: 4,
+                  label: "Phase 4: Calibration",
+                },
+                {
+                  stage: "PHASE_5_PUBLISH",
+                  step: 5,
+                  label: "Phase 5: Publish & IDP",
+                },
+              ] as const
+            ).map((item, idx) => {
+              const isActive = activeStage === item.stage;
+              return (
+                <React.Fragment key={item.stage}>
+                  {idx > 0 && (
+                    <ArrowRight className="w-4 h-4 text-slate-300 dark:text-slate-600 shrink-0" />
+                  )}
+                  <Button
+                    size="sm"
+                    variant={isActive ? "subtle" : "ghost"}
+                    onClick={() => setActiveStage(item.stage)}
+                    className={
+                      isActive
+                        ? "border-indigo-300 dark:border-indigo-500/40 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 shadow-xs"
+                        : ""
+                    }
+                  >
+                    <span
+                      className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ${
+                        isActive
+                          ? "bg-indigo-600 text-white"
+                          : "bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
+                      }`}
+                    >
+                      {item.step}
+                    </span>
+                    <span>{item.label}</span>
+                  </Button>
+                </React.Fragment>
+              );
+            })}
+          </div>
+        </Card>
 
         {/* Metrics Row */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-xs">
-            <span className="text-xs text-slate-400 block font-medium">
-              เป้าหมายทั้งหมดในรอบ
-            </span>
-            <div className="flex items-center justify-between mt-1">
-              <span className="text-2xl font-bold font-mono text-slate-900 dark:text-slate-100">
-                {goals.length}
-              </span>
-              <Layers className="w-5 h-5 text-blue-500" />
-            </div>
-          </div>
-
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-xs">
-            <span className="text-xs text-slate-400 block font-medium">
-              รับรองแล้ว (HITL)
-            </span>
-            <div className="flex items-center justify-between mt-1">
-              <span className="text-2xl font-bold font-mono text-amber-600">
-                {endorsedCount}
-              </span>
-              <CheckCircle2 className="w-5 h-5 text-amber-500" />
-            </div>
-          </div>
-
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-xs">
-            <span className="text-xs text-slate-400 block font-medium">
-              ยืนยันรอบ (Confirmed)
-            </span>
-            <div className="flex items-center justify-between mt-1">
-              <span className="text-2xl font-bold font-mono text-emerald-600">
-                {confirmedCount}
-              </span>
-              <FileCheck className="w-5 h-5 text-emerald-500" />
-            </div>
-          </div>
-
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-xs">
-            <span className="text-xs text-slate-400 block font-medium">
-              SMART Avg Score
-            </span>
-            <div className="flex items-center justify-between mt-1">
-              <span className="text-2xl font-bold font-mono text-blue-600">
-                {avgSmartScore}/100
-              </span>
-              <TrendingUp className="w-5 h-5 text-blue-500" />
-            </div>
-          </div>
+          <StatCard
+            label="เป้าหมายทั้งหมดในรอบ"
+            value={goals.length}
+            icon={<Layers className="w-5 h-5 text-blue-500" />}
+            valueClassName="font-mono"
+          />
+          <StatCard
+            label="รับรองแล้ว (HITL)"
+            value={endorsedCount}
+            icon={<CheckCircle2 className="w-5 h-5 text-amber-500" />}
+            valueClassName="font-mono text-amber-600 dark:text-amber-400"
+          />
+          <StatCard
+            label="ยืนยันรอบ (Confirmed)"
+            value={confirmedCount}
+            icon={<FileCheck className="w-5 h-5 text-emerald-500" />}
+            valueClassName="font-mono text-emerald-600 dark:text-emerald-400"
+          />
+          <StatCard
+            label="SMART Avg Score"
+            value={`${avgSmartScore}/100`}
+            icon={<TrendingUp className="w-5 h-5 text-blue-500" />}
+            valueClassName="font-mono text-blue-600 dark:text-blue-400"
+          />
         </div>
 
         {/* Step 1: Employee Selector */}
@@ -337,7 +247,7 @@ export default function PmsAgentPage() {
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
                 <span className="text-xs font-mono uppercase tracking-wider text-blue-600 dark:text-blue-400 font-semibold">
-                  Step 2: AI Synthesis & Human Endorsement
+                  Step 2: AI Synthesis &amp; Human Endorsement
                 </span>
                 <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100 mt-0.5">
                   เป้าหมายที่ได้รับการร่างและผูกตัวชี้วัด
@@ -346,7 +256,7 @@ export default function PmsAgentPage() {
 
               {/* Actions: Trigger AI Generation & Status Filter */}
               <div className="flex flex-wrap items-center gap-2">
-                <div className="inline-flex rounded-xl bg-slate-200/60 dark:bg-slate-800 p-1 text-xs">
+                <div className="inline-flex rounded-xl bg-slate-200/60 dark:bg-slate-800 p-1 text-xs gap-1">
                   {(
                     [
                       "ALL",
@@ -355,29 +265,25 @@ export default function PmsAgentPage() {
                       "CONFIRMED_EMPLOYEE",
                     ] as FilterStatus[]
                   ).map((st) => (
-                    <button
+                    <Button
                       key={st}
-                      type="button"
+                      size="xs"
+                      variant={filterStatus === st ? "secondary" : "ghost"}
                       onClick={() => setFilterStatus(st)}
-                      className={`px-3 py-1.5 rounded-lg font-medium transition-all cursor-pointer ${
-                        filterStatus === st
-                          ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs font-semibold"
-                          : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
-                      }`}
                     >
                       {st === "ALL" && "ทั้งหมด"}
                       {st === "DRAFT_AI" && "รอหัวหน้ารับรอง"}
                       {st === "ENDORSED_MANAGER" && "รับรองแล้ว"}
                       {st === "CONFIRMED_EMPLOYEE" && "ยืนยันแล้ว"}
-                    </button>
+                    </Button>
                   ))}
                 </div>
 
-                <button
-                  type="button"
+                <Button
+                  variant="primary"
+                  size="sm"
                   onClick={handleGenerate}
                   disabled={isGenerating || isPending}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition-all disabled:opacity-50 cursor-pointer"
                 >
                   <Sparkles
                     className={`w-4 h-4 ${isGenerating || isPending ? "animate-spin" : ""}`}
@@ -387,7 +293,7 @@ export default function PmsAgentPage() {
                       ? "กำลังสังเคราะห์..."
                       : "Generate AI Draft"}
                   </span>
-                </button>
+                </Button>
               </div>
             </div>
 
@@ -398,19 +304,19 @@ export default function PmsAgentPage() {
                   <GoalCard key={goal.id} goal={goal} />
                 ))
               ) : (
-                <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-12 text-center flex flex-col items-center justify-center gap-3">
-                  <ShieldCheck className="w-8 h-8 text-slate-300 dark:text-slate-600" />
-                  <p className="text-sm font-semibold text-slate-600 dark:text-slate-400">
-                    ไม่พบเป้าหมายในสถานะที่เลือก
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setFilterStatus("ALL")}
-                    className="text-xs font-medium text-blue-600 hover:underline cursor-pointer"
-                  >
-                    ดูเป้าหมายทั้งหมด
-                  </button>
-                </div>
+                <EmptyState
+                  icon={<ShieldCheck className="w-8 h-8" />}
+                  title="ไม่พบเป้าหมายในสถานะที่เลือก"
+                  action={
+                    <Button
+                      size="xs"
+                      variant="ghost"
+                      onClick={() => setFilterStatus("ALL")}
+                    >
+                      ดูเป้าหมายทั้งหมด
+                    </Button>
+                  }
+                />
               )}
             </div>
           </section>
@@ -426,12 +332,11 @@ export default function PmsAgentPage() {
           </div>
           <div className="font-mono">
             EPIC-032 · Zero-DB Prototype (Phase 1-5 Complete · Evidences:{" "}
-            {evidences.length} · Alerts:{" "}
-            {driftAlerts.filter((a) => a.severity !== "ON_TRACK").length} ·
-            Evaluations: {evaluations.length})
+            {evidences.length} · Alerts: {driftAlertCount} · Evaluations:{" "}
+            {evaluations.length})
           </div>
         </footer>
       </div>
-    </div>
+    </MicroAppShell>
   );
 }

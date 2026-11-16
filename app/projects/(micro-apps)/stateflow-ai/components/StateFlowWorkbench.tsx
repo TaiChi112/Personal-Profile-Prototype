@@ -349,7 +349,7 @@ export function StateFlowWorkbench({
   return (
     <div
       data-hydrated={isHydrated ? "true" : "false"}
-      className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans"
+      className="dark min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans"
     >
       {/* STEP 1: DEDICATED PROJECT GRID HUB (/projects/stateflow-ai) */}
       {viewSurface === "hub" ? (
