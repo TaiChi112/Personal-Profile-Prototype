@@ -69,7 +69,7 @@ export function scanFileContent(
   const strict = isStrictTarget(relPath);
 
   for (let idx = 0; idx < lines.length; idx++) {
-    const line = lines[idx];
+    const line = lines[idx] ?? "";
     const lineNum = idx + 1;
 
     if (/\bMicroProjectLayout\b/.test(line)) {
@@ -178,7 +178,8 @@ export function runUiAudit(workspaceRoot: string): UiAuditReport {
     const content = fs.readFileSync(abs, "utf8");
     const lines = content.split("\n");
     for (let idx = 0; idx < lines.length; idx++) {
-      if (/\bMicroProjectLayout\b/.test(lines[idx])) {
+      const line = lines[idx] ?? "";
+      if (/\bMicroProjectLayout\b/.test(line)) {
         violations.push({
           file: rel,
           line: idx + 1,
