@@ -3,14 +3,9 @@ import { expect, test, describe, mock, beforeEach } from 'bun:test';
 // Create mock function for auth
 const mockAuth = mock(() => Promise.resolve(null));
 
-// Mock the auth module
-mock.module('../../../../app/auth', () => ({
-  auth: mockAuth
-}));
-// Assuming `@/auth` maps to something, but we might just use relative paths if the compiler handles it, 
-// wait, `@/auth` is used in `require-admin-session.ts`, we need to mock it via the module path that bun resolves.
-mock.module('@/auth', () => ({
-  auth: mockAuth
+// Mock the Better Auth session helper module
+mock.module('@/lib/auth-session', () => ({
+  getServerSession: mockAuth
 }));
 
 import { requireAuthenticatedSession, requireAdminSession } from '../../../../app/lib/require-admin-session';

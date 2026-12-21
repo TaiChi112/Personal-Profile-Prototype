@@ -53,7 +53,7 @@ async function loginByCredentials(email: string, password: string) {
   const loginCookieHeader = toCookieHeader(getSetCookieHeaders(loginRes));
   const cookieHeader = [csrfCookieHeader, loginCookieHeader].filter(Boolean).join('; ');
 
-  if (!cookieHeader.includes('next-auth')) {
+  if (!cookieHeader.includes('better-auth')) {
     throw new Error('session cookie not set');
   }
 
@@ -110,8 +110,8 @@ async function main() {
     throw new Error('seed admin user not found; run bun run prisma:seed first');
   }
 
-  const sessionCheck = await requestJson('/api/auth/session');
-  assertStatus('GET /api/auth/session', sessionCheck.res.status, 200);
+  const sessionCheck = await requestJson('/api/auth/get-session');
+  assertStatus('GET /api/auth/get-session', sessionCheck.res.status, 200);
 
   // users endpoints are protected; anonymous requests should be blocked
   const userList = await requestJson('/api/users');

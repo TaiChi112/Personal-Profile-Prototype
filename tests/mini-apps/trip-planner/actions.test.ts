@@ -8,8 +8,8 @@ const mockTripRepository = {
   deleteTrip: mock(),
 };
 
-mock.module('@/auth', () => ({
-  auth: mockAuth,
+mock.module("@/lib/auth-session", () => ({
+getServerSession: mockAuth,
 }));
 
 mock.module('next/cache', () => ({

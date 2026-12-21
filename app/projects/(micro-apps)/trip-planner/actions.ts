@@ -1,11 +1,11 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { auth } from '@/auth';
+import { getServerSession } from "@/lib/auth-session";
 import { TripRepository } from '@/lib/repositories/trip.repository';
 
 export async function addTripAction(formData: FormData) {
-  const session = await auth();
+  const session = await getServerSession();
   if (!session?.user?.id) { throw new Error('Unauthorized'); }
 
   const destination = formData.get('destination') as string;
@@ -18,7 +18,7 @@ export async function addTripAction(formData: FormData) {
 }
 
 export async function deleteTripAction(tripId: string) {
-  const session = await auth();
+  const session = await getServerSession();
   if (!session?.user?.id) { throw new Error('Unauthorized'); }
 
   await TripRepository.deleteTrip(session.user.id, tripId);

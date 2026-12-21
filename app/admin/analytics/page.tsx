@@ -1,11 +1,11 @@
-import { auth } from '@/auth';
+import { getServerSession } from "@/lib/auth-session";
 import { redirect } from 'next/navigation';
 import { AnalyticsRepository } from '@/lib/repositories/analytics.repository';
 
 export const dynamic = 'force-dynamic';
 
 export default async function AnalyticsPage() {
-  const session = await auth();
+  const session = await getServerSession();
   if (!session) {
     redirect('/api/auth/signin');
   }

@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { auth } from '@/auth';
+import { getServerSession } from "@/lib/auth-session";
 import { prisma } from '@/lib/prisma';
 
 export async function GET(request: Request) {
@@ -10,7 +10,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: 'No LINE User ID provided in URL. Link failed.' }, { status: 400 });
   }
 
-  const session = await auth();
+  const session = await getServerSession();
   if (!session?.user?.id) {
     // If not logged in, redirect them back to sign in, preserving the callback URL
     const callbackUrl = encodeURIComponent(`/api/auth/line-link/callback?lineUserId=${lineUserId}`);
@@ -32,7 +32,7 @@ export async function GET(request: Request) {
         </head>
         <body style="font-family: sans-serif; display: flex; align-items: center; justify-content: center; height: 100vh; background: #ecfdf5; color: #065f46; text-align: center; margin: 0; padding: 20px;">
           <div>
-            <h1 style="font-size: 4rem; margin-bottom: 10px; margin-top: 0;">🎉</h1>
+            <h1 style="font-size: 4rem; margin-bottom: 10px; margin-top: 0;">OK</h1>
             <h2>Account Linked Successfully!</h2>
             <p>Your LINE account has been connected to your OS Profile.</p>
             <p style="margin-top: 20px; font-weight: bold; padding: 10px; background: #d1fae5; border-radius: 8px;">

@@ -2,9 +2,29 @@
 import { useState } from 'react';
 import Image from 'next/image';
 import { addTransaction, deleteTransaction } from '../actions';
-import { signOut } from 'next-auth/react';
+import { authClient } from '@/lib/auth-client';
 
-export default function FinanceCalc({ initialTransactions, user, analytics = [] }: { initialTransactions: any[], user: any, analytics?: any[] }) {
+interface FinanceTransactionItem {
+  id: string;
+  label: string;
+  amount: number;
+  type: string;
+}
+
+interface FinanceUser {
+  name?: string | null;
+  image?: string | null;
+}
+
+export default function FinanceCalc({
+  initialTransactions,
+  user,
+  analytics = [],
+}: {
+  initialTransactions: FinanceTransactionItem[];
+  user: FinanceUser;
+  analytics?: ReadonlyArray<Record<string, unknown>>;
+}) {
   const [amount, setAmount] = useState('');
   const [label, setLabel] = useState('');
   const [type, setType] = useState('expense');
@@ -27,8 +47,8 @@ export default function FinanceCalc({ initialTransactions, user, analytics = [] 
     }
   };
 
-  const income = initialTransactions.filter((t: any) => t.type === 'income').reduce((sum: number, t: any) => sum + t.amount, 0);
-  const expense = initialTransactions.filter((t: any) => t.type === 'expense').reduce((sum: number, t: any) => sum + t.amount, 0);
+  const income = initialTransactions.filter((t) => t.type === 'income').reduce((sum: number, t) => sum + t.amount, 0);
+  const expense = initialTransactions.filter((t) => t.type === 'expense').reduce((sum: number, t) => sum + t.amount, 0);
   const balance = income - expense;
 
   return (
@@ -38,7 +58,18 @@ export default function FinanceCalc({ initialTransactions, user, analytics = [] 
           {user?.image && <Image src={user.image} alt="Avatar" width={32} height={32} className="w-8 h-8 rounded-full" />}
           <span className="font-bold text-sm">Welcome, {user?.name?.split(' ')[0] || 'User'}</span>
         </div>
-        <button onClick={() => signOut({ callbackUrl: '/projects/finance-flow' })} className="text-xs font-bold text-red-500 hover:underline">
+        <button
+          onClick={() =>
+            authClient.signOut({
+              fetchOptions: {
+                onSuccess: () => {
+                  window.location.href = '/projects/finance-flow';
+                },
+              },
+            })
+          }
+          className="text-xs font-bold text-red-500 hover:underline"
+        >
           Sign Out
         </button>
       </div>
@@ -55,8 +86,8 @@ export default function FinanceCalc({ initialTransactions, user, analytics = [] 
       
       <div className="p-6 bg-gray-50 dark:bg-gray-900 border-b dark:border-gray-700 flex flex-wrap gap-2">
         <select value={type} onChange={e=>setType(e.target.value)} disabled={loading} className="p-3 rounded-lg border w-28 bg-white dark:bg-gray-800 disabled:opacity-50">
-          <option value="expense">Exp 🔴</option>
-          <option value="income">Inc 🟢</option>
+          <option value="expense">Exp</option>
+          <option value="income">Inc</option>
         </select>
         <input type="text" placeholder="Label" value={label} onChange={e=>setLabel(e.target.value)} disabled={loading} className="p-3 rounded-lg border flex-1 min-w-[120px] disabled:opacity-50" />
         <input type="number" placeholder="Amt" value={amount} onChange={e=>setAmount(e.target.value)} disabled={loading} className="p-3 rounded-lg border w-24 disabled:opacity-50" />
@@ -66,14 +97,14 @@ export default function FinanceCalc({ initialTransactions, user, analytics = [] 
       </div>
 
       <div className="p-6 space-y-3 h-80 overflow-y-auto">
-        {initialTransactions.map((t: any) => (
+        {initialTransactions.map((t) => (
           <div key={t.id} className="flex justify-between items-center p-4 bg-gray-50 dark:bg-gray-700 rounded-xl">
             <span className="font-medium">{t.label}</span>
             <div className="flex items-center gap-4">
               <span className={`font-bold ${t.type === 'income' ? 'text-emerald-500' : 'text-rose-500'}`}>
                 {t.type === 'income' ? '+' : '-'}{t.amount.toLocaleString()}
               </span>
-              <button onClick={() => handleDel(t.id)} disabled={loading} className="text-gray-400 hover:text-red-500 disabled:opacity-50">✕</button>
+              <button onClick={() => handleDel(t.id)} disabled={loading} className="text-gray-400 hover:text-red-500 disabled:opacity-50">x</button>
             </div>
           </div>
         ))}

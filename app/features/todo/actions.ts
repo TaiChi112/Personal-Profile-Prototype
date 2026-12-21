@@ -1,11 +1,11 @@
 "use server";
 
-import { auth } from "@/auth";
+import { getServerSession } from "@/lib/auth-session";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 
 export async function getTodos() {
-  const session = await auth();
+  const session = await getServerSession();
   const userId = session?.user?.id || 'user_1';
 
   const todos = await prisma.todo.findMany({
@@ -21,7 +21,7 @@ export async function getTodos() {
 }
 
 export async function addTodo(text: string) {
-  const session = await auth();
+  const session = await getServerSession();
   const userId = session?.user?.id || 'user_1';
 
   if (!text.trim()) { return { error: "Text is required" }; }
@@ -39,7 +39,7 @@ export async function addTodo(text: string) {
 }
 
 export async function toggleTodo(id: string, completed: boolean) {
-  const session = await auth();
+  const session = await getServerSession();
   const userId = session?.user?.id || 'user_1';
 
   await prisma.todo.update({
@@ -57,7 +57,7 @@ export async function toggleTodo(id: string, completed: boolean) {
 }
 
 export async function deleteTodo(id: string) {
-  const session = await auth();
+  const session = await getServerSession();
   const userId = session?.user?.id || 'user_1';
 
   await prisma.todo.delete({

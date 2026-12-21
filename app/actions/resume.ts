@@ -1,6 +1,6 @@
 "use server";
 
-import { auth } from "@/auth";
+import { getServerSession } from "@/lib/auth-session";
 import { prisma } from "@/lib/prisma";
 import {
   asAwardId,
@@ -44,7 +44,7 @@ const parseSafeDate = (dateStr: string | null | undefined): Date | null => {
 };
 
 async function getUserId() {
-  const session = await auth();
+  const session = await getServerSession();
   if (!session?.user?.id) { throw new Error("Unauthorized"); }
   return session.user.id;
 }

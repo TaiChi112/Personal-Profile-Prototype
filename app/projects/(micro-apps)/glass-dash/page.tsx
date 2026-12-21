@@ -1,10 +1,10 @@
-import { auth } from "@/auth";
+import { getServerSession } from "@/lib/auth-session";
 import { KanbanRepository } from "@/lib/repositories/kanban.repository";
 import DashboardView from "./components/DashboardView";
 import prisma from "@/lib/prisma";
 
 export default async function GlassDashPage() {
-  const session = await auth();
+  const session = await getServerSession();
 
   if (!session?.user?.id) {
     return <div>Please login</div>;

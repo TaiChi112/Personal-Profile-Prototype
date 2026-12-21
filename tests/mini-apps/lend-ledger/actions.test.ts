@@ -8,8 +8,8 @@ mock.module("next/cache", () => ({
 
 // Mock auth
 const mockAuth = mock();
-mock.module("@/auth", () => ({
-  auth: mockAuth,
+mock.module("@/lib/auth-session", () => ({
+getServerSession: mockAuth,
 }));
 mock.module("../../../auth", () => ({
   auth: mockAuth,

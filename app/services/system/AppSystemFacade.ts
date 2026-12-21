@@ -15,7 +15,7 @@ type SystemInitCallbacks = {
 export class AuthManager {
   static async checkSession() {
     try {
-      const response = await fetch('/api/auth/session', {
+      const response = await fetch('/api/auth/get-session', {
         method: 'GET',
         credentials: 'same-origin',
       });
@@ -24,8 +24,8 @@ export class AuthManager {
         return false;
       }
 
-      const session = (await response.json()) as { user?: { authProvider?: string } } | null;
-      return session?.user?.authProvider === 'google';
+      const session = (await response.json()) as { user?: { id?: string; role?: string } } | null;
+      return Boolean(session?.user?.id);
     } catch {
       return false;
     }

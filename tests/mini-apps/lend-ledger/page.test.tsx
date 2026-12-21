@@ -10,8 +10,8 @@ mock.module("next/cache", () => ({
 
 // Mock auth
 const mockAuth = mock();
-mock.module("@/auth", () => ({
-  auth: mockAuth,
+mock.module("@/lib/auth-session", () => ({
+getServerSession: mockAuth,
 }));
 mock.module("../../../auth", () => ({
   auth: mockAuth,
@@ -66,7 +66,7 @@ describe("Lend Ledger Page and Component", () => {
       const pageComponent = await Page();
       render(pageComponent);
 
-      expect(screen.getByText("LendLedger 🤝")).toBeInTheDocument();
+      expect(screen.getByText("LendLedger ")).toBeInTheDocument();
       expect(screen.getByText("Bob borrowed Laptop")).toBeInTheDocument();
       expect(screen.getByText("Since 2026-10-01")).toBeInTheDocument();
     });
@@ -83,7 +83,7 @@ describe("Lend Ledger Page and Component", () => {
 
       expect(screen.getByText("Alice borrowed Book")).toBeInTheDocument();
       expect(screen.getByText("Charlie borrowed Camera")).toBeInTheDocument();
-      expect(screen.getByText("✓")).toBeInTheDocument();
+      expect(screen.getByText("Done")).toBeInTheDocument();
     });
 
     it("should trigger addRecord when Who and What are entered and + is clicked", async () => {
@@ -146,7 +146,7 @@ describe("Lend Ledger Page and Component", () => {
       ];
       render(<Ledger records={records} />);
 
-      const deleteBtn = screen.getByText("✕");
+      const deleteBtn = screen.getByText("x");
       await act(async () => {
         fireEvent.click(deleteBtn);
       });

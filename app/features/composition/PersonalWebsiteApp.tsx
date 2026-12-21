@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { signIn, signOut, useSession } from 'next-auth/react';
+import { authClient } from '@/lib/auth-client';
 import dynamic from 'next/dynamic';
 
 const CommandPalette = dynamic(() => import('../../components/system/CommandPalette').then(mod => mod.CommandPalette), { ssr: false });
@@ -72,7 +72,7 @@ export function PersonalWebsiteApp({
   
   const isAdmin = useSessionStore((s) => s.isAdmin);
   const toggleRole = useSessionStore((s) => s.toggleRole);
-  const { data: session, status } = useSession();
+  const { data: session, isPending } = authClient.useSession();
 
   useEffect(() => {
     setNotificationChannel('Toast');
@@ -92,7 +92,7 @@ export function PersonalWebsiteApp({
   const currentLang = LOCALES[langKey];
   const currentFont = FONTS[fontKey];
   const labels = currentLang.getLabels();
-  const isAuthenticated = status === 'authenticated';
+  const isAuthenticated = !isPending && Boolean(session?.user);
   const userDisplayName = session?.user?.name ?? session?.user?.email ?? null;
   
   
@@ -161,8 +161,8 @@ export function PersonalWebsiteApp({
           startTour={startTour}
           isAuthenticated={isAuthenticated}
           userDisplayName={userDisplayName}
-          onSignIn={() => signIn('google')}
-          onSignOut={() => signOut({ callbackUrl: '/' })}
+          onSignIn={() => authClient.signIn.social({ provider: 'google', callbackURL: '/' })}
+          onSignOut={() => authClient.signOut({ fetchOptions: { onSuccess: () => { window.location.href = '/'; } } })}
         />
         <TourControls iterator={tourIterator} isActive={isTourActive} onStop={stopTour} onExecuteStep={handleTourStep} style={currentStyle} labels={labels} />
         <ToastContainer style={currentStyle} subscribe={subscribeToToasts} />

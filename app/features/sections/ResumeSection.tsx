@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, FileCode, FileImage, FileJson, FileText, Image, Loader2, Printer } from 'lucide-react';
-import { useSession } from 'next-auth/react';
+import { authClient } from '@/lib/auth-client';
 import { getInternshipResume, normalizeExternalUrl, validateResumeLinks } from '../../data/resume';
 import type { ResumeLanguage } from '../../data/resume';
 import type { StyleFactory, UILabels } from '../../models/theme/ThemeConfig';
@@ -177,7 +177,7 @@ export function ResumeSection({ labels, onNotify }: Readonly<ResumeSectionProps>
   const resumeDocumentRef = useRef<HTMLDivElement | null>(null);
   const exportControlsRef = useRef<HTMLDivElement | null>(null);
   const exportMenuRef = useRef<HTMLDivElement | null>(null);
-  const { data: session, status } = useSession();
+  const { data: session, isPending } = authClient.useSession();
   const [isExportMenuOpen, setIsExportMenuOpen] = useState(false);
   const [isLeadModalOpen, setIsLeadModalOpen] = useState(false);
   const [pendingExportFormat, setPendingExportFormat] = useState<ExportFormat | null>(null);
@@ -188,9 +188,9 @@ export function ResumeSection({ labels, onNotify }: Readonly<ResumeSectionProps>
   const resume = useMemo(() => getInternshipResume(viewLanguage), [viewLanguage]);
   const exportResume = useMemo(() => getInternshipResume(exportLanguage), [exportLanguage]);
   const viewLabels = VIEW_LABELS[viewLanguage];
-  const isOwnerGoogleSession = status === 'authenticated'
-    && session?.user?.email === OWNER_EMAIL
-    && (session?.user as { authProvider?: string } | undefined)?.authProvider === 'google';
+  const isOwnerGoogleSession = !isPending
+    && Boolean(session?.user)
+    && session?.user?.email === OWNER_EMAIL;
 
   useEffect(() => {
     const warnings = validateResumeLinks(resume);
@@ -503,7 +503,7 @@ export function ResumeSection({ labels, onNotify }: Readonly<ResumeSectionProps>
                               <Icon size={16} className="text-white/70" />
                               <span>{option.label}</span>
                             </span>
-                            <span className="text-white/40">↗</span>
+                            <span className="text-white/40">-></span>
                           </button>
                         );
                       })}

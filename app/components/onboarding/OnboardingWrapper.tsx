@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { auth } from '@/auth';
+import { getServerSession } from "@/lib/auth-session";
 import { OnboardingRepository } from '@/lib/repositories/onboarding.repository';
 import { OnboardingScreen } from './OnboardingScreen';
 
@@ -11,7 +11,7 @@ interface OnboardingWrapperProps {
 }
 
 export async function OnboardingWrapper({ appId, appName, description, children }: OnboardingWrapperProps) {
-  const session = await auth();
+  const session = await getServerSession();
   
   if (!session?.user?.id) {
     return <>{children}</>;

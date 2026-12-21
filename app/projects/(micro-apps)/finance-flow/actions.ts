@@ -1,10 +1,10 @@
 "use server";
 import { prisma } from '@/lib/prisma';
 import { revalidatePath } from 'next/cache';
-import { auth } from '@/auth';
+import { getServerSession } from "@/lib/auth-session";
 
 export async function getTransactions() {
-  const session = await auth();
+  const session = await getServerSession();
   if (!session?.user?.id) { throw new Error("Unauthorized"); }
   
   return await prisma.financeTransaction.findMany({
@@ -14,7 +14,7 @@ export async function getTransactions() {
 }
 
 export async function addTransaction(amount: number, label: string, type: string) {
-  const session = await auth();
+  const session = await getServerSession();
   if (!session?.user?.id) { throw new Error("Unauthorized"); }
 
   await prisma.financeTransaction.create({
@@ -24,7 +24,7 @@ export async function addTransaction(amount: number, label: string, type: string
 }
 
 export async function deleteTransaction(id: string) {
-  const session = await auth();
+  const session = await getServerSession();
   if (!session?.user?.id) { throw new Error("Unauthorized"); }
 
   await prisma.financeTransaction.delete({
@@ -34,7 +34,7 @@ export async function deleteTransaction(id: string) {
 }
 
 export async function getExpenseSummary() {
-  const session = await auth();
+  const session = await getServerSession();
   if (!session?.user?.id) { return []; }
   const result = await prisma.financeTransaction.groupBy({
     by: ['label'],

@@ -1,21 +1,21 @@
 /**
- * Auth.js v5 session guard utilities.
+ * Better Auth session guard utilities.
  *
  * These helpers are designed for use inside Next.js Route Handlers and
- * Server Actions. They call `auth()` (the v5 replacement for `getServerSession`)
- * and return typed discriminated results that allow callers to safely narrow
- * to the authenticated session without additional null-checks.
+ * Server Actions. They call `getServerSession()` and return typed
+ * discriminated results that allow callers to safely narrow to the
+ * authenticated session without additional null-checks.
  */
-import type { Session } from 'next-auth';
+import type { AppSession } from '@/lib/auth-session';
 import { NextResponse } from 'next/server';
-import { auth } from '@/auth';
+import { getServerSession } from '@/lib/auth-session';
 
 // ---------------------------------------------------------------------------
 // Discriminated union return types — no `any`, fully type-safe
 // ---------------------------------------------------------------------------
 
 type AuthenticatedResult = {
-  session: Session & { user: NonNullable<Session['user']> };
+  session: AppSession;
   error: null;
 };
 
@@ -37,7 +37,7 @@ type SessionGuardResult = AuthenticatedResult | UnauthenticatedResult;
  *          or `{ session: null, error: 401 NextResponse }` otherwise.
  */
 export async function requireAuthenticatedSession(): Promise<SessionGuardResult> {
-  const session = await auth();
+  const session = await getServerSession();
 
   if (!session?.user) {
     return {
@@ -47,7 +47,7 @@ export async function requireAuthenticatedSession(): Promise<SessionGuardResult>
   }
 
   return {
-    session: session as Session & { user: NonNullable<Session['user']> },
+    session,
     error: null,
   };
 }
