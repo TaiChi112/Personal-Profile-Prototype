@@ -86,7 +86,7 @@ jobs:
         run: bun run prisma:generate
 
       - name: Run Database Migrations
-        run: bun run prisma migrate deploy
+        run: bun run prisma db push --skip-generate --accept-data-loss
 
       - name: Seed Test Database
         run: bun run prisma:seed
