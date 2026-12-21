@@ -1,0 +1,34 @@
+---
+title: SME Ops MCP
+summary: Dual-surface B2B SME platform sharing a deterministic domain core across Web UI and stateless OAuth 2.1 PKCE Streamable HTTP MCP server with 2-phase HMAC confirm-gates.
+date: '2026-12-10'
+category: AI & MCP
+featured: true
+techStack:
+  - TypeScript
+  - Bun
+  - MCP
+  - OAuth 2.1
+  - Next.js
+---
+
+## Problem
+Small and medium businesses want AI assistants to interact with daily operations, but exposing raw database mutations to an LLM risks unintended state changes, replay attacks, and business-logic drift between web and chat interfaces.
+
+## Architecture
+SME Ops MCP shares a single deterministic domain core across two surfaces:
+1. A standard **Next.js Web UI** for structured human management.
+2. A **stateless Streamable HTTP MCP server** secured with OAuth 2.1 PKCE so authorized AI clients can invoke scoped operational tools.
+
+State-changing MCP calls enforce a **2-phase HMAC confirm-gate**: phase one validates inputs and returns a short-lived signed confirmation token; phase two verifies the HMAC signature before committing the operation.
+
+## Key Engineering Trade-offs
+- **Shared Domain Core vs. Separate API Logic:** Keeping validation and state transitions in one TypeScript core guarantees identical business rules whether triggered from a browser click or an MCP tool call.
+- **2-Phase HMAC Confirmation:** Adds one extra round trip for mutations, but prevents hallucinated or replayed tool arguments from modifying business records.
+- **Stateless HTTP Transport:** Simplifies horizontal scaling and edge deployment compared to sticky session-based transports.
+
+## Tech Stack
+TypeScript, Bun, Model Context Protocol (MCP), OAuth 2.1 PKCE, Next.js.
+
+## Availability
+Case Study Only (private B2B architecture).

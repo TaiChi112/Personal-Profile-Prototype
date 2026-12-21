@@ -100,7 +100,7 @@ const INITIAL_BANNER: TerminalHistoryItem = {
     "======================================================================",
     "  * Type 'help' for available terminal subroutines.",
     "  * Type 'skills', 'projects', 'resume', or 'contact' for fast dossier.",
-    "  * Freeform natural queries will route to the Cyberpunk SysAdmin AI.",
+    "  * Freeform natural queries are routed to the taichi112.works CLI assistant.",
     "  * Theme switcher: 'theme matrix' | 'theme cyberpunk' | 'theme retro-amber'",
     "======================================================================",
   ].join("\n"),

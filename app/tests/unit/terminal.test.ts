@@ -127,14 +127,15 @@ describe("Terminal Static Commands", () => {
       ctx,
     );
     const res2 = await parser.execute({ raw: "ls", name: "ls", args: [] }, ctx);
-    expect(res1?.output).toContain("Universal Academic Portfolio System");
-    expect(res2?.output).toContain("AI-Powered Manga OCR");
+    expect(res1?.output).toContain("Personal Data Center");
+    expect(res2?.output).toContain("PR Gatekeeper SaaS");
   });
 
   it("should execute resume command and support alias cv", async () => {
     const ctx = createMockContext();
     const res = await parser.execute({ raw: "cv", name: "cv", args: [] }, ctx);
     expect(res?.output).toContain("CURRICULUM VITAE");
+    expect(res?.output).toContain("RawinLab");
     expect(res?.output).toContain("Ramkhamhaeng University");
   });
 

@@ -1,8 +1,6 @@
 import {
   MOCK_ARTICLES_FLAT,
-  MOCK_BLOGS,
   MOCK_PROJECTS,
-  MOCK_VIDEOS,
   type Article,
   type Blog,
   type ExternalVideoData,
@@ -195,156 +193,53 @@ class ContentBuilder {
 // .addItem(adaptProjectToUnified(MOCK_PROJECTS[1]))
 // .up()
 export async function getProjectsTree(articles: Article[], blogs: Blog[]): Promise<CompositeNode> {
-  const root = new ContentBuilder(
+  void articles;
+  void blogs;
+  const builder = new ContentBuilder(
     "proj-root",
     "column",
-    "All Projects",
-  )
-    .addContainer(
-      "personal-website",
-      "grid",
-      "Personal Website (Design Pattern Playground)",
-      { ...adaptProjectToUnified(MOCK_PROJECTS[0]), decorations: ["popular"] },
-    )
-    .addItem(adaptProjectToUnified(MOCK_PROJECTS[0]))
-    .addItem({ ...adaptArticleToUnified(articles[0] || MOCK_ARTICLES_FLAT[0]), isLocked: true })
-    .up()
-    .addContainer(
-      "ai-manga-ocr",
-      "list",
-      "AI-Powered Manga OCR and Translation Pipeline (HITL)",
-      { ...adaptProjectToUnified(MOCK_PROJECTS[1]), decorations: ["sponsor"] },
-    )
-    .addItem(adaptProjectToUnified(MOCK_PROJECTS[1]))
-    .up()
-    .addContainer("uaps", "list", "Universal Academic Portfolio System (UAPs)", {
-      ...adaptProjectToUnified(MOCK_PROJECTS[2]),
-      decorations: ["featured"],
-    })
-    .addItem(adaptProjectToUnified(MOCK_PROJECTS[2]))
-    .up()
-    .addContainer(
-      "google-calendar-ai",
-      "list",
-      "Google Calendar AI Agent (MCP)",
-      { ...adaptProjectToUnified(MOCK_PROJECTS[3]), decorations: ["hot"] },
-    )
-    .addItem(adaptProjectToUnified(MOCK_PROJECTS[3]))
-    .up()
-    .addContainer(
-      "project-scaffolding",
-      "list",
-      "Project Scaffolding CLI Tool (MVP)",
-      { ...adaptProjectToUnified(MOCK_PROJECTS[4]), decorations: ["new"] },
-    )
-    .addItem(adaptProjectToUnified(MOCK_PROJECTS[4]))
-    .up()
-    .addContainer(
-      "ai-powered-icebreaker",
-      "list",
-      "AI-Powered Phygital Icebreaker Platform",
-      { ...adaptProjectToUnified(MOCK_PROJECTS[5]), decorations: ["new"] },
-    )
-    .addItem(adaptProjectToUnified(MOCK_PROJECTS[5]))
-    .up()
-    .addContainer("super-app", "grid", "E-Commerce Super App", {
-      ...adaptProjectToUnified(MOCK_PROJECTS[6]),
-      decorations: ["featured"],
-      isLocked: false,
-    })
-    .addItem(adaptProjectToUnified(MOCK_PROJECTS[6]))
-    .up()
-    .addContainer("todo-app", "grid", "Todo Mini-App", {
-      ...adaptProjectToUnified(MOCK_PROJECTS[8]),
-      decorations: ["new"],
-      isLocked: false,
-    })
-    .addItem(adaptProjectToUnified(MOCK_PROJECTS[8]));
-    
-  return root.build();
+    "Case Studies",
+  );
+
+  for (const project of MOCK_PROJECTS.slice(0, 6)) {
+    builder.addItem(adaptProjectToUnified(project));
+  }
+
+  return builder.build();
 }
 
 export async function getBlogsTree(articles: Article[], blogs: Blog[]): Promise<CompositeNode> {
   const builder = new ContentBuilder(
     "blog-root",
     "column",
-    "My Writings",
+    "Writing",
   );
 
-  const personalBlogs = blogs.filter(b => b.category === 'Personal');
-  const lifestyleBlogs = blogs.filter(b => b.category === 'Lifestyle');
-
-  builder.addContainer("journey", "timeline", "Tech Journey", {
-    ...(personalBlogs.length > 0 ? adaptBlogToUnified(personalBlogs[0]) : adaptBlogToUnified(MOCK_BLOGS[0])),
-    decorations: ["featured"],
-  });
-
-  if (articles.length > 0) {
-    builder.addItem({
-      ...adaptArticleToUnified(articles[0]),
-      title: "First Framework I Learned",
-    });
-  } else {
-    builder.addItem({
-      ...adaptArticleToUnified(MOCK_ARTICLES_FLAT[0]),
-      title: "First Framework I Learned",
-    });
-  }
-
-  builder.addItem({
-    ...adaptProjectToUnified(MOCK_PROJECTS[0]),
-    title: "My First Big Failure",
-  }).up();
-
-  builder.addContainer(
-    "lifestyle",
-    "list",
-    "Lifestyle",
-    lifestyleBlogs.length > 0 ? adaptBlogToUnified(lifestyleBlogs[0]) : adaptBlogToUnified(MOCK_BLOGS[1])
-  )
-  .addItem({
-    ...adaptVideoToUnified(MOCK_VIDEOS[0]),
-    title: "Vlog: A Day in Life",
-    decorations: ["new"],
-  });
-  
-  // Add remaining blogs dynamically
-  blogs.forEach((blog, index) => {
-      if (index === 0 && blog.category === 'Personal') { return; // already added as container data maybe
-}
-      if (index === 0 && blog.category === 'Lifestyle') { return; }
+  if (blogs.length > 0) {
+    for (const blog of blogs) {
       builder.addItem(adaptBlogToUnified(blog));
-  });
+    }
+  } else {
+    for (const article of articles) {
+      builder.addItem(adaptArticleToUnified(article));
+    }
+  }
 
   return builder.build();
 }
 
 export async function getArticlesTree(articles: Article[], blogs: Blog[]): Promise<CompositeNode> {
+  void blogs;
   const builder = new ContentBuilder(
     "art-root",
     "grid",
-    "Knowledge Base",
-  )
-    .addContainer("rsc-master", "grid", "RSC Mastery", {
-      ...adaptArticleToUnified(articles.find(a => a.tags.includes('React')) || MOCK_ARTICLES_FLAT[0]),
-      decorations: ["hot"],
-    })
-    .addItem({
-      ...adaptBlogToUnified(blogs[0] || MOCK_BLOGS[0]),
-      title: "Why I moved to RSC",
-    })
-    .addItem({ ...adaptVideoToUnified(MOCK_VIDEOS[0]), title: "Video Demo" })
-    .up()
-    .addContainer(
-      "ts-master",
-      "list",
-      "TypeScript Zone",
-      adaptArticleToUnified(articles.find(a => a.tags.includes('TypeScript')) || MOCK_ARTICLES_FLAT[1]),
-    )
-    .addItem({
-      ...adaptProjectToUnified(MOCK_PROJECTS[1]),
-      title: "Utility Types",
-    });
-    
+    "Writing",
+  );
+
+  const items = articles.length > 0 ? articles : MOCK_ARTICLES_FLAT;
+  for (const article of items) {
+    builder.addItem(adaptArticleToUnified(article));
+  }
+
   return builder.build();
 }

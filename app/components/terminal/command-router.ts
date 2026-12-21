@@ -12,7 +12,7 @@ import type {
 } from "./types";
 
 /**
- * Generate a local Cyberpunk SysAdmin response when network/API uplink is unreachable.
+ * Generate a local deterministic CLI response when network/API uplink is unreachable.
  */
 function getOfflineCyberpunkResponse(prompt: string): string {
   const lower = prompt.toLowerCase();
@@ -24,9 +24,7 @@ function getOfflineCyberpunkResponse(prompt: string): string {
     lower.includes("rm -rf")
   ) {
     return [
-      "[SECURITY ALERT] Level 5 breach attempt intercepted.",
-      "Clearance Level: GUEST (Read-Only). Elevated privileges required.",
-      "Incident reported to audit daemon.",
+      "[DENIED] Read-only session. Elevated privileges are disabled.",
     ].join("\n");
   }
 
@@ -37,10 +35,10 @@ function getOfflineCyberpunkResponse(prompt: string): string {
     lower.includes("contact")
   ) {
     return [
-      "[SYS-ADMIN] Operational Status: Ready for engineering deployment.",
-      "Target Candidate: Anothai Vichapaiboon (Software Engineer).",
-      "Direct Channel:    contact.anothai.v@gmail.com",
-      "GitHub Node:       https://github.com/TaiChi112",
+      "Candidate: Anothai Vichapaiboon (Software Engineer)",
+      "Experience: RawinLab Co-op (Jun-Oct 2026), Junior SE (Jun 2025)",
+      "Email:     contact.anothai.v@gmail.com",
+      "GitHub:    https://github.com/TaiChi112",
     ].join("\n");
   }
 
@@ -51,9 +49,9 @@ function getOfflineCyberpunkResponse(prompt: string): string {
     lower.includes("rag")
   ) {
     return [
-      "[SYS-INTEL] Host architecture includes Model Context Protocol (MCP),",
-      "Vercel AI SDK integration, and Human-in-the-Loop OCR processing.",
-      "Explore related projects via 'projects' command.",
+      "Selected MCP & agentic systems:",
+      "Personal Data Center, SME Ops MCP, Google Drive SSOT MCP, PingToMe.",
+      "Run 'projects' for the full case study list.",
     ].join("\n");
   }
 
@@ -63,17 +61,16 @@ function getOfflineCyberpunkResponse(prompt: string): string {
     lower.includes("hey")
   ) {
     return [
-      "[SYS-OPERATOR] Uplink established. Greetings, visitor.",
-      "Welcome to Anothai Vichapaiboon's interactive system mainframe.",
-      "Type 'help' to inspect available system subroutines.",
+      "taichi112.works engineering CLI ready.",
+      "Run 'help' to inspect available commands.",
     ].join("\n");
   }
 
   return [
-    `[SYS-ADMIN // LOCAL CORE] Query recorded: "${prompt}"`,
-    "Autonomous mode active. Host system: Anothai Vichapaiboon (Software Engineer).",
-    "Specialization: TypeScript, React 19, Next.js 16, Distributed Systems & AI Pipelines.",
-    "Execute 'help' to review available terminal subroutines or 'projects' to view codebases.",
+    `Query received: "${prompt}"`,
+    "Offline mode active for taichi112.works.",
+    "Stack: TypeScript, Bun, Next.js, Elysia, PostgreSQL, SQLite (WAL + FTS5), MCP, Docker.",
+    "Run 'help' or 'projects' for structured details.",
   ].join("\n");
 }
 
@@ -212,7 +209,7 @@ export class HybridCommandRouter implements CommandRouter {
         isStreaming: false,
       };
     } catch {
-      // 3. Resilient Fallback: Offline Cyberpunk SysAdmin Response
+      // 3. Resilient Fallback: Offline deterministic CLI response
       const fallbackOutput = getOfflineCyberpunkResponse(cleaned);
       return {
         output: fallbackOutput,

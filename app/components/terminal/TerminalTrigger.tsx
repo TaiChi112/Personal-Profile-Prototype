@@ -70,24 +70,24 @@ export function TerminalTrigger({
         <button
           type="button"
           onClick={() => setIsOpen(true)}
-          className="group relative flex items-center gap-2 px-3.5 py-2 rounded-full font-mono text-xs font-semibold bg-black/80 hover:bg-black/95 text-cyan-400 border border-cyan-500/40 hover:border-cyan-400 shadow-[0_0_15px_rgba(0,240,255,0.2)] hover:shadow-[0_0_25px_rgba(0,240,255,0.45)] transition-all duration-300 backdrop-blur-md cursor-pointer hover:scale-105 active:scale-95"
+          className="group relative flex items-center gap-2 px-3.5 py-2 rounded-full font-mono text-xs font-semibold bg-slate-900/90 hover:bg-slate-900 text-indigo-300 border border-slate-700 hover:border-indigo-500/70 shadow-lg transition-all duration-200 backdrop-blur-md cursor-pointer"
           aria-label="Open Interactive Terminal (~ or Ctrl+Shift+T)"
           title="Open Terminal (~ or Ctrl+Shift+T)"
         >
-          {/* Pulsing Status Dot */}
+          {/* Status Dot */}
           <span
-            className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"
+            className="w-2 h-2 rounded-full bg-indigo-400"
             aria-hidden="true"
           />
 
           {/* Terminal Label */}
-          <span className="tracking-wide text-cyan-300 group-hover:text-cyan-100 transition-colors">
+          <span className="tracking-wide text-indigo-300 group-hover:text-white transition-colors">
             &gt;_ TERMINAL
           </span>
 
           {/* Shortcut Key Badge */}
           <span
-            className="px-1.5 py-0.5 rounded bg-cyan-950/80 text-[10px] text-cyan-300 border border-cyan-500/30 group-hover:border-cyan-400/60"
+            className="px-1.5 py-0.5 rounded bg-slate-800 text-[10px] text-slate-300 border border-slate-700"
             aria-hidden="true"
           >
             ~

@@ -29,6 +29,12 @@ const nextConfig: NextConfig = {
   typescript: {
     ignoreBuildErrors: true,
   },
+  async redirects() {
+    return [
+      { source: "/blogs", destination: "/articles", permanent: true },
+      { source: "/blogs/:slug*", destination: "/articles", permanent: true },
+    ];
+  },
 };
 
 export default withMDX(

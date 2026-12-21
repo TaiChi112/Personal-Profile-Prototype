@@ -5,7 +5,6 @@ import { getInternshipResume, normalizeExternalUrl, validateResumeLinks } from '
 import type { ResumeLanguage } from '../../data/resume';
 import type { StyleFactory, UILabels } from '../../models/theme/ThemeConfig';
 import { createResumeExporters } from '../../services/content/ResumeExporters';
-import { ResumeLeadModal } from './ResumeLeadModal';
 import type { ExportLanguage } from '../../services/content/ResumeExporters';
 import type { EventType } from '../../services/system/notification/NotificationBridge';
 
@@ -159,14 +158,14 @@ const VIEW_LABELS: Record<ResumeLanguage, { summary: string; experience: string;
     exportLanguage: 'Export Language',
   },
   th: {
-    summary: 'Summary',
-    experience: 'Experience',
-    education: 'Education',
-    projects: 'Projects',
-    skills: 'Skills',
-    additionalInformation: 'Additional Information',
-    viewLanguage: 'View Language',
-    exportLanguage: 'Export Language',
+    summary: 'สรุปข้อมูล',
+    experience: 'ประสบการณ์ทำงาน',
+    education: 'การศึกษา',
+    projects: 'โปรเจกต์สำคัญ',
+    skills: 'ทักษะทางเทคนิค',
+    additionalInformation: 'ข้อมูลเพิ่มเติม',
+    viewLanguage: 'ภาษาที่แสดง',
+    exportLanguage: 'ภาษาสำหรับส่งออก',
   },
 };
 
@@ -177,8 +176,6 @@ export function ResumeSection({ labels, onNotify }: Readonly<ResumeSectionProps>
   const exportMenuRef = useRef<HTMLDivElement | null>(null);
   const { data: session, isPending } = authClient.useSession();
   const [isExportMenuOpen, setIsExportMenuOpen] = useState(false);
-  const [isLeadModalOpen, setIsLeadModalOpen] = useState(false);
-  const [pendingExportFormat, setPendingExportFormat] = useState<ExportFormat | null>(null);
   const [isExporting, setIsExporting] = useState(false);
   const [viewLanguage, setViewLanguage] = useState<ResumeLanguage>('en');
   const [exportLanguage, setExportLanguage] = useState<ExportLanguage>('en');
@@ -292,30 +289,7 @@ export function ResumeSection({ labels, onNotify }: Readonly<ResumeSectionProps>
 
   const handleExportOptionClick = async (format: ExportFormat) => {
     setIsExportMenuOpen(false);
-    if (!isOwnerGoogleSession && (format === 'pdf' || format === 'print')) {
-      setPendingExportFormat(format);
-      setIsLeadModalOpen(true);
-    } else {
-      await runExport(format);
-    }
-  };
-
-  const handleLeadSubmit = async (data: { name: string; company: string; email: string }) => {
-    try {
-      await fetch('/api/leads', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data),
-      });
-    } catch (err) {
-      console.error('Failed to submit lead', err);
-    }
-    
-    setIsLeadModalOpen(false);
-    if (pendingExportFormat) {
-      await runExport(pendingExportFormat);
-      setPendingExportFormat(null);
-    }
+    await runExport(format);
   };
 
   useEffect(() => {
@@ -355,8 +329,11 @@ export function ResumeSection({ labels, onNotify }: Readonly<ResumeSectionProps>
   const hasExperience = (resume.experience?.length ?? 0) > 0;
 
   return (
-    <div className="bg-white text-black py-10 px-4 md:px-8">
-      <div ref={resumeDocumentRef} className="max-w-4xl mx-auto">
+    <div className="bg-slate-950 py-10 px-4 md:px-8 print:bg-white print:p-0">
+      <div
+        ref={resumeDocumentRef}
+        className="max-w-4xl mx-auto bg-white text-black rounded-xl border border-slate-800 shadow-2xl p-6 md:p-10 print:p-0 print:border-0 print:shadow-none print:rounded-none"
+      >
         <div className="pb-6 mb-8 border-b-2 border-[#e5e5e5] flex flex-col md:flex-row justify-between items-start gap-4">
           <div className="flex-1">
             <h1 className="text-4xl font-extrabold mb-1 tracking-tight uppercase text-black">{resume.name}</h1>
@@ -636,11 +613,6 @@ export function ResumeSection({ labels, onNotify }: Readonly<ResumeSectionProps>
         </section>} */}
 
       </div>
-      <ResumeLeadModal 
-        isOpen={isLeadModalOpen} 
-        onClose={() => setIsLeadModalOpen(false)} 
-        onSubmit={handleLeadSubmit} 
-      />
     </div>
   );
 }
