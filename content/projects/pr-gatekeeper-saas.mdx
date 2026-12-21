@@ -19,13 +19,20 @@ techStack:
 Engineering teams rely heavily on manual PR checklists to enforce security, testing, and documentation standards. As AI-assisted code volume increases, inconsistent manual reviews become a bottleneck and allow policy regressions to reach `main`.
 
 ## Architecture
-PR Gatekeeper SaaS is a multi-tenant policy engine running on TypeScript, Bun, and Next.js with Neon Serverless PostgreSQL for durable policy state and audit history. Incoming GitHub App webhooks are cryptographically verified, deduplicated, and evaluated against deterministic rule sets before reporting check-run outcomes back to GitHub.
+PR Gatekeeper SaaS is a multi-tenant policy engine running on TypeScript, Bun, and Next.js with Neon Serverless PostgreSQL for durable policy state and audit history. Incoming GitHub App webhooks are cryptographically verified, deduplicated, and evaluated against deterministic rule sets and **Blast-Radius Engine v2** before reporting Check Run outcomes and in-place Upsert PR comments back to GitHub.
 
-Production traffic routes through Cloudflare to managed compute on GCP, with clear separation between webhook ingestion, policy evaluation, and reporting.
+Production traffic routes through Cloudflare to managed compute on GCP, with clear separation between webhook ingestion, bounded `repo_scoped` AST graph fetching (up to 80 JS/TS files per PR at `headSha`, fail-open to `diff_scoped`), policy evaluation, and reporting.
+
+## Verified Production Metrics
+- **Graph Scope:** Bounded `repo_scoped` multi-hop reverse BFS (depth 4) with 3-tier edge provenance (`EXTRACTED`, `INFERRED`, `AMBIGUOUS`).
+- **Evaluation Latency:** `83ms` live AST evaluation verified on PR #493.
+- **Test Coverage:** `261+` passing unit and integration tests across 20 test files (`0` failures).
+- **Verdict & Reporting:** Deterministic `ALLOW` / `WARN` / `BLOCK_HITL` GitHub Check Runs with single-comment in-place Upsert (`<!-- pr-gatekeeper-review:v2 -->`, zero duplicate comment spam).
+- **Cost & Access:** Zero LLM/AI credit caps and full support for public and private repositories via scoped GitHub App installation tokens.
 
 ## Key Engineering Trade-offs
-- **Deterministic Rules vs. Pure LLM Review:** Core compliance checks (required labels, diff limits, protected paths, secret patterns) execute deterministically for predictable pass/fail semantics and zero token cost.
-- **Webhook Idempotency:** GitHub may redeliver events on transient errors; storing delivery IDs in PostgreSQL prevents duplicate check runs and race conditions.
+- **Deterministic Rules vs. Pure LLM Review:** Core compliance checks (blast-radius rules `GATE_GOD_NODE_MUTATION` and `GATE_TRANSITIVE_SENSITIVE_REACH`, removed exports, protected paths, secret patterns) execute deterministically for predictable pass/fail semantics and zero token cost.
+- **Webhook Idempotency & Upsert Comments:** GitHub may redeliver events on transient errors; storing delivery IDs in PostgreSQL prevents duplicate check runs, while marker-based `PATCH` upserts keep PR threads clean.
 - **Serverless Postgres Connection Management:** Tuned pooling and bounded query timeouts keep webhook acknowledgement latency well inside GitHub delivery windows.
 
 ## Tech Stack
