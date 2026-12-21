@@ -16,7 +16,7 @@ export default function NotFound() {
             Page Not Found
           </h2>
           <p className="text-xl text-muted-foreground max-w-md mx-auto">
-            Oops! The page you're looking for seems to have wandered off into
+            Oops! The page you&apos;re looking for seems to have wandered off into
             the digital void.
           </p>
         </div>

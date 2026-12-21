@@ -1,27 +1,66 @@
 "use client";
 
-import { useChat } from '@ai-sdk/react';
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { MessageSquare, X, Send } from 'lucide-react';
+
+interface ChatMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+}
 
 export function ChatBot() {
   const [isOpen, setIsOpen] = useState(false);
-  const { messages, input, handleInputChange, handleSubmit, isLoading, setMessages } = useChat({
-    api: '/api/chat',
-    onError: (error) => {
-      const errorMsg = error.message.toLowerCase();
-      if (errorMsg.includes('500') || errorMsg.includes('timeout') || errorMsg.includes('failed to fetch')) {
-        setMessages((prevMessages) => [
-          ...prevMessages,
-          {
-            id: `error-${Date.now()}`,
-            role: 'assistant',
-            content: 'Connection lost. Please check your internet or try again.',
-          },
-        ]);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [input, setInput] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const trimmed = input.trim();
+    if (!trimmed || isLoading) return;
+
+    const userMsg: ChatMessage = {
+      id: `user-${Date.now()}`,
+      role: 'user',
+      content: trimmed,
+    };
+    const nextMessages = [...messages, userMsg];
+    setMessages(nextMessages);
+    setInput('');
+    setIsLoading(true);
+
+    try {
+      const response = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ messages: nextMessages }),
+      });
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
       }
-    },
-  });
+      const text = await response.text();
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `assistant-${Date.now()}`,
+          role: 'assistant',
+          content: text || 'Response received.',
+        },
+      ]);
+    } catch {
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `error-${Date.now()}`,
+          role: 'assistant',
+          content: 'Connection lost. Please check your internet or try again.',
+        },
+      ]);
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   return (
     <>
@@ -92,7 +131,7 @@ export function ChatBot() {
         <form onSubmit={handleSubmit} className="p-3 border-t border-fd-border bg-fd-card rounded-b-xl flex gap-2">
           <input
             value={input}
-            onChange={handleInputChange}
+            onChange={(e) => setInput(e.target.value)}
             placeholder="Ask a question..."
             className="flex-1 bg-fd-background border border-fd-border rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-fd-primary"
           />

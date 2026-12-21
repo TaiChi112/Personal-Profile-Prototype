@@ -78,7 +78,7 @@ export default function TerminalPage() {
       <div className="flex-1 overflow-auto">
         <div className="mb-4">
           <p>Welcome to the Easter Egg Terminal.</p>
-          <p>Type 'help' to see available commands.</p>
+          <p>Type &apos;help&apos; to see available commands.</p>
         </div>
 
         {history.map((entry, i) => (

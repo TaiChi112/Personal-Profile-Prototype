@@ -1,7 +1,7 @@
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
-import { prisma } from "./lib/prisma";
+import { prisma } from "../../lib/prisma";
 
 const server = new Server(
   { name: "financeflow-db", version: "1.0.0" },
@@ -75,7 +75,8 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
   }));
 
 server.setRequestHandler(CallToolRequestSchema, async (request) => {
-  const { name, arguments: args } = request.params;
+  const { name, arguments: rawArgs } = request.params;
+  const args: Record<string, unknown> = rawArgs ?? {};
   
   if (name === "get_financial_summary") {
     const user = await prisma.user.findUnique({ where: { email: String(args.userEmail) } });

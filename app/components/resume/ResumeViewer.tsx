@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { getInternshipResume } from "@/app/data/resume";
 import { Briefcase, Code, GraduationCap, ChevronRight, Download } from "lucide-react";
-import LiveViewers from "@/app/components/ui/LiveViewers";
 
 export function ResumeViewer({ lang }: { lang: 'en' | 'th' }) {
   const resume = getInternshipResume(lang);
@@ -25,10 +24,6 @@ export function ResumeViewer({ lang }: { lang: 'en' | 'th' }) {
           <Download className="w-4 h-4" />
           <span>Download PDF</span>
         </button>
-      </div>
-
-      <div className="mb-6 print:hidden">
-        <LiveViewers />
       </div>
 
       {/* Tabs */}
@@ -80,7 +75,7 @@ export function ResumeViewer({ lang }: { lang: 'en' | 'th' }) {
             <Briefcase className="w-5 h-5" /> Experience
           </div>
           <div className="space-y-6">
-            {resume.workExperience.map((exp, idx) => (
+            {(resume.experience ?? []).map((exp, idx) => (
               <div key={idx} className="relative pl-6 border-l-2 border-fd-muted print:break-inside-avoid">
                 <div className="absolute w-3 h-3 bg-fd-primary print:bg-black rounded-full -left-[7px] top-2" />
                 <h3 className="font-semibold text-lg print:text-black">{exp.role}</h3>
@@ -104,7 +99,7 @@ export function ResumeViewer({ lang }: { lang: 'en' | 'th' }) {
             <GraduationCap className="w-5 h-5" /> Projects
           </div>
           <div className="grid grid-cols-1 gap-6">
-            {resume.projects.map((proj, idx) => (
+            {resume.keyProjects.map((proj, idx) => (
               <div key={idx} className="bg-fd-card print:bg-transparent p-5 rounded-xl border border-fd-border print:border-gray-200 hover:border-fd-primary transition-colors print:break-inside-avoid">
                 <div className="flex justify-between items-start mb-2">
                   <h3 className="font-semibold text-lg text-fd-card-foreground print:text-black">{proj.title}</h3>

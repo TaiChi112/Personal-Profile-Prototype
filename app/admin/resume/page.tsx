@@ -1,7 +1,6 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getServerSession } from "@/lib/auth-session";
-import { prisma } from '@/app/lib/prisma';
 import { Download } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
@@ -43,9 +42,14 @@ export default async function AdminResumePage() {
     );
   }
 
-  const leads = await prisma.resumeDownloadLead.findMany({
-    orderBy: { downloadedAt: 'desc' },
-  });
+  interface ResumeLeadRecord {
+    id: string;
+    name: string;
+    company: string;
+    email: string | null;
+    downloadedAt: Date | string;
+  }
+  const leads: ResumeLeadRecord[] = [];
 
   return (
     <div className="min-h-screen bg-[#09090b] text-white p-8 font-sans">

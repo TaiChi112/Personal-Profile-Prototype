@@ -130,6 +130,9 @@ export function TerminalModal({
 
   const inputRef = useRef<HTMLInputElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const handleExecuteRef = useRef<
+    (rawInput: string) => Promise<CommandResult | undefined>
+  >(async () => undefined);
   const router = useMemo(() => new HybridCommandRouter(), []);
 
   const currentThemeStyle = THEME_STYLES[theme] || THEME_STYLES.cyberpunk;
@@ -199,7 +202,7 @@ export function TerminalModal({
         },
         setHistory,
         clearHistory: () => setHistory([]),
-        executeCommand: handleExecute,
+        executeCommand: (cmd: string) => handleExecuteRef.current(cmd),
         setCurrentPath: (path: string) => setCurrentPath(path),
         setTheme: (newTheme: TerminalTheme) => setTheme(newTheme),
       };
@@ -240,6 +243,10 @@ export function TerminalModal({
     },
     [currentPath, history, onClose, router, theme],
   );
+
+  useEffect(() => {
+    handleExecuteRef.current = handleExecute;
+  }, [handleExecute]);
 
   // Command history navigation
   const inputHistory = useMemo(

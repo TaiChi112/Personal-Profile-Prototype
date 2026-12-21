@@ -11,7 +11,7 @@ describe('ContentTreeAnalysis', () => {
   });
 
   test('should count items and collect unique tags correctly', () => {
-    const mockLeaf1: LeafNode = {
+    const mockLeaf1 = {
       type: 'item',
       name: 'file1.md',
       path: '/file1.md',
@@ -19,11 +19,13 @@ describe('ContentTreeAnalysis', () => {
         id: '1',
         title: 'Project 1',
         type: 'project',
+        description: 'Project 1 summary',
+        date: '2026-01-01',
         meta: ['React', 'TypeScript']
       }
-    };
+    } as unknown as LeafNode;
 
-    const mockLeaf2: LeafNode = {
+    const mockLeaf2 = {
       type: 'item',
       name: 'file2.md',
       path: '/file2.md',
@@ -31,16 +33,18 @@ describe('ContentTreeAnalysis', () => {
         id: '2',
         title: 'Blog 1',
         type: 'blog',
+        description: 'Blog 1 summary',
+        date: '2026-01-02',
         meta: ['TypeScript', 'Next.js']
       }
-    };
+    } as unknown as LeafNode;
 
     const mockTree: CompositeNode = {
       type: 'container',
       name: 'root',
       path: '/',
       children: [mockLeaf1, mockLeaf2]
-    };
+    } as unknown as CompositeNode;
 
     const result = analyzeContentTrees([mockTree]);
     

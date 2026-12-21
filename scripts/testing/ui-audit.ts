@@ -31,12 +31,6 @@ export const STRICT_MIGRATED_PREFIXES = [
   "app/components/primitives/",
   "app/components/ui/WasmFallbackAlert.tsx",
   "app/components/dashboard/MetricCard.tsx",
-  "app/projects/(micro-apps)/ai-bridge-health/",
-  "app/projects/(micro-apps)/agentic-testing/",
-  "app/projects/(micro-apps)/pms-agent/",
-  "app/projects/(micro-apps)/stateflow-ai/components/JsonBundleAndCrudModal.tsx",
-  "app/projects/(micro-apps)/stateflow-ai/components/LeftOrchestratorSidebar.tsx",
-  "app/projects/(micro-apps)/stateflow-ai/components/ProjectGridHubAndRequirements.tsx",
 ] as const;
 
 const RAW_BUTTON_ALLOWED = new Set([

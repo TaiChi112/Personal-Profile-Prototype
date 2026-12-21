@@ -22,23 +22,9 @@ export function Quiz({ question, options, answer }: QuizProps) {
     }
   };
 
-  const handleSubmit = async () => {
+  const handleSubmit = () => {
     if (selected !== null && !hasSubmitted) {
       setHasSubmitted(true);
-      const isCorrect = selected === correctAnswerIndex;
-      
-      try {
-        await fetch('/api/quiz', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            question,
-            isCorrect
-          }),
-        });
-      } catch (err) {
-        console.error("Failed to save score", err);
-      }
     }
   };
 

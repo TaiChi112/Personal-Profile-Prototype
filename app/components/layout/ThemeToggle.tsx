@@ -8,17 +8,20 @@ export default function ThemeToggle() {
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    setMounted(true);
-    const isDarkMode = 
-      localStorage.theme === 'dark' || 
+    const isDarkMode =
+      localStorage.theme === 'dark' ||
       (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches);
-    
-    setIsDark(isDarkMode);
+
     if (isDarkMode) {
       document.documentElement.classList.add('dark');
     } else {
       document.documentElement.classList.remove('dark');
     }
+    const raf = window.requestAnimationFrame(() => {
+      setIsDark(isDarkMode);
+      setMounted(true);
+    });
+    return () => window.cancelAnimationFrame(raf);
   }, []);
 
   const toggleTheme = () => {

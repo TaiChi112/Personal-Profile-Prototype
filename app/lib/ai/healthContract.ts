@@ -32,37 +32,6 @@ export interface KnownAiBridgeRoute {
 
 export const KNOWN_AI_BRIDGE_ROUTES: readonly KnownAiBridgeRoute[] = [
   {
-    routeKey: "stateflow:intent",
-    endpoint: "/api/stateflow/intent",
-    provider: "gemini",
-    description:
-      "StateFlow AI finite state machine natural-language patch bridge",
-  },
-  {
-    routeKey: "pms:draft-goal",
-    endpoint: "/api/pms/synthesize",
-    provider: "gemini",
-    description: "PMS AI Agent Phase 1 SMART goal synthesis",
-  },
-  {
-    routeKey: "pms:evaluation",
-    endpoint: "/api/pms/synthesize",
-    provider: "gemini",
-    description: "PMS AI Agent Phase 3 evidence-grounded evaluation",
-  },
-  {
-    routeKey: "pms:feedback",
-    endpoint: "/api/pms/synthesize",
-    provider: "gemini",
-    description: "PMS AI Agent Phase 5 corporate feedback & IDP draft",
-  },
-  {
-    routeKey: "agentic-testing:intent",
-    endpoint: "/api/agentic-testing/intent",
-    provider: "gemini",
-    description: "Agentic Testing Simulator QA graph mutation bridge",
-  },
-  {
     routeKey: "chat:assistant",
     endpoint: "/api/chat",
     provider: "gemini",
@@ -73,12 +42,6 @@ export const KNOWN_AI_BRIDGE_ROUTES: readonly KnownAiBridgeRoute[] = [
     endpoint: "/api/terminal",
     provider: "gemini",
     description: "Interactive taichi112.works engineering CLI stream",
-  },
-  {
-    routeKey: "webhooks:line-ai",
-    endpoint: "/api/webhooks/line",
-    provider: "openai-glm",
-    description: "LINE Messaging Bot finance & habit webhook AI bridge",
   },
 ] as const;
 

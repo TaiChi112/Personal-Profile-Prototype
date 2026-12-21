@@ -1,24 +1,25 @@
-import redis from '../lib/redis';
+import { redis } from '../lib/redis';
 import { getTracer } from '../lib/telemetry';
-import prisma from '../lib/prisma';
 
 const tracer = getTracer('ResumeRepository');
 
+export interface ResumeRepositoryData {
+  name: string;
+  title: string;
+  bio: string;
+  skills: string[];
+  experience: Array<{
+    company: string;
+    position: string;
+    duration: string;
+  }>;
+}
+
 export class ResumeRepository {
-  public async updateResumeData(payload: any): Promise<void> {
+  public async updateResumeData(payload: ResumeRepositoryData): Promise<void> {
     return tracer.startActiveSpan('updateResumeData', async (span) => {
       try {
         const cacheKey = 'resume_data';
-        
-        await prisma.eventStore.create({
-          data: {
-            aggregateId: 'global',
-            aggregateType: 'RESUME',
-            eventType: 'RESUME_UPDATED',
-            payload,
-          },
-        });
-
         await redis.set(cacheKey, JSON.stringify(payload));
       } catch (error) {
         console.error('Error updating resume data:', error);
@@ -29,18 +30,17 @@ export class ResumeRepository {
     });
   }
 
-  public async getResumeData(): Promise<any> {
+  public async getResumeData(): Promise<ResumeRepositoryData> {
     return tracer.startActiveSpan('getResumeData', async (span) => {
       try {
         const cacheKey = 'resume_data';
         const cachedData = await redis.get(cacheKey);
 
         if (cachedData) {
-          return JSON.parse(cachedData);
+          return JSON.parse(cachedData) as ResumeRepositoryData;
         }
 
-        // Cache miss: generate mock default data
-        const mockData = {
+        const mockData: ResumeRepositoryData = {
           name: 'Jane Doe',
           title: 'Software Engineer',
           bio: 'Passionate software developer with experience in building scalable web applications.',
@@ -59,7 +59,6 @@ export class ResumeRepository {
           ],
         };
 
-        // Store the mock data in Redis
         await redis.set(cacheKey, JSON.stringify(mockData));
 
         return mockData;

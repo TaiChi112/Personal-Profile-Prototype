@@ -86,7 +86,7 @@ describe("Stock UI Primitives", () => {
       await act(async () => {
         tabHitl?.click();
       });
-      expect(current).toBe("HITL");
+      expect(current).toBe("HITL" as typeof current);
     } finally {
       await act(async () => {
         root.unmount();
@@ -104,19 +104,16 @@ describe("Stock UI Primitives", () => {
     try {
       await act(async () => {
         root.render(
-          React.createElement(
-            DialogModal,
-            {
-              open: true,
-              onClose: () => {
-                closed = true;
-              },
-              titleId: "demo-modal-title",
-              title: "Confirm Action",
-              dialogTestId: "demo-dialog",
+          React.createElement(DialogModal, {
+            open: true,
+            onClose: () => {
+              closed = true;
             },
-            React.createElement("p", null, "Modal content"),
-          ),
+            titleId: "demo-modal-title",
+            title: "Confirm Action",
+            dialogTestId: "demo-dialog",
+          } as Parameters<typeof DialogModal>[0],
+          React.createElement("p", null, "Modal content")),
         );
       });
 
