@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { useTheme } from 'next-themes';
 import { getInitialThemePreference } from '../models/theme/ThemeConfig';
 import { AppSystemFacade } from '../services/system/AppSystemFacade';
@@ -15,31 +15,31 @@ export function ThemeProvider({ children }: { readonly children: ReactNode }) {
   const setLangKey = useThemeStore((s) => s.setLangKey);
   const setIsAdmin = useSessionStore((s) => s.setIsAdmin);
   const isDark = useThemeStore((s) => s.isDark);
+  const lastSyncedIsDarkRef = useRef<boolean>(isDark);
 
   useEffect(() => {
     void AppSystemFacade.initializeSystem(
-      { setDark: setIsDark, setStyle: setStyleKey, setFont: setFontKey, setAdmin: setIsAdmin, setLang: setLangKey },
+      // Let next-themes remain the single source of truth for persisted dark/light preference.
+      { setDark: () => {}, setStyle: setStyleKey, setFont: setFontKey, setAdmin: setIsAdmin, setLang: setLangKey },
       () => {},
       getInitialThemePreference,
     );
-  }, [setIsDark, setStyleKey, setFontKey, setIsAdmin, setLangKey]);
+  }, [setStyleKey, setFontKey, setIsAdmin, setLangKey]);
 
-  // Keep Zustand theme store aligned with next-themes (single source of truth).
+  // Sync next-themes -> Zustand store without triggering the reverse effect.
   useEffect(() => {
     if (!resolvedTheme) return;
     const nextIsDark = resolvedTheme === 'dark';
-    if (nextIsDark !== isDark) {
-      setIsDark(nextIsDark);
-    }
-  }, [resolvedTheme, isDark, setIsDark]);
+    lastSyncedIsDarkRef.current = nextIsDark;
+    setIsDark(nextIsDark);
+  }, [resolvedTheme, setIsDark]);
 
-  // Keep next-themes updated when legacy store toggles change.
+  // Sync user-triggered Zustand toggles -> next-themes.
   useEffect(() => {
-    const desired = isDark ? 'dark' : 'light';
-    if (resolvedTheme && resolvedTheme !== desired) {
-      setTheme(desired);
-    }
-  }, [isDark, resolvedTheme, setTheme]);
+    if (isDark === lastSyncedIsDarkRef.current) return;
+    lastSyncedIsDarkRef.current = isDark;
+    setTheme(isDark ? 'dark' : 'light');
+  }, [isDark, setTheme]);
 
   return <>{children}</>;
 }
