@@ -1,4 +1,4 @@
-import { getServerSession } from "@/lib/auth-session";
+import { getServerSession, isNextDynamicUsageError } from "@/lib/auth-session";
 
 export class AuthService {
   /**
@@ -19,6 +19,9 @@ export class AuthService {
 
       return { authorized: true, user: session.user };
     } catch (error) {
+      if (isNextDynamicUsageError(error)) {
+        throw error;
+      }
       console.error("[AuthService] Error in requireAdmin:", error);
       return { authorized: false, reason: "Authentication error" };
     }

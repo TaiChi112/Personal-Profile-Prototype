@@ -1,39 +1,61 @@
+import { randomBytes } from "node:crypto";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { nextCookies } from "better-auth/next-js";
 import { prisma } from "@/lib/prisma";
 
 const OWNER_EMAIL = process.env.OWNER_EMAIL;
+const isNextBuildPhase = process.env.NEXT_PHASE === "phase-production-build";
+
+const envSecret = (
+  process.env.BETTER_AUTH_SECRET ||
+  process.env.AUTH_SECRET ||
+  process.env.NEXTAUTH_SECRET ||
+  ""
+).trim();
 
 const resolvedSecret =
-  process.env.BETTER_AUTH_SECRET ??
-  process.env.AUTH_SECRET ??
-  process.env.NEXTAUTH_SECRET ??
-  (process.env.NODE_ENV !== "production"
-    ? "local-dev-ephemeral-auth-secret-do-not-use-in-prod"
-    : undefined);
+  envSecret.length > 0
+    ? envSecret
+    : isNextBuildPhase
+      ? randomBytes(32).toString("hex")
+      : process.env.NODE_ENV !== "production"
+        ? "local-dev-ephemeral-auth-secret-do-not-use-in-prod"
+        : undefined;
+
+function normalizeOrigin(raw: string | undefined): string | null {
+  const trimmed = raw?.trim();
+  if (!trimmed) {
+    return null;
+  }
+  const withScheme =
+    trimmed.startsWith("http://") || trimmed.startsWith("https://")
+      ? trimmed
+      : `https://${trimmed}`;
+  try {
+    return new URL(withScheme).origin;
+  } catch {
+    return null;
+  }
+}
 
 const resolvedBaseURL =
-  process.env.BETTER_AUTH_URL ??
-  process.env.AUTH_URL ??
-  process.env.NEXTAUTH_URL ??
-  (process.env.VERCEL_URL
-    ? `https://${process.env.VERCEL_URL}`
-    : "http://localhost:3000");
+  normalizeOrigin(process.env.BETTER_AUTH_URL) ??
+  normalizeOrigin(process.env.AUTH_URL) ??
+  normalizeOrigin(process.env.NEXTAUTH_URL) ??
+  normalizeOrigin(process.env.VERCEL_URL) ??
+  "http://localhost:3000";
 
-const trustedOrigins: string[] = [resolvedBaseURL];
-if (process.env.VERCEL_URL) {
-  const origin = `https://${process.env.VERCEL_URL}`;
-  if (!trustedOrigins.includes(origin)) {
-    trustedOrigins.push(origin);
-  }
-}
-if (process.env.VERCEL_BRANCH_URL) {
-  const origin = `https://${process.env.VERCEL_BRANCH_URL}`;
-  if (!trustedOrigins.includes(origin)) {
-    trustedOrigins.push(origin);
-  }
-}
+const trustedOrigins = Array.from(
+  new Set(
+    [
+      resolvedBaseURL,
+      normalizeOrigin(process.env.VERCEL_URL),
+      normalizeOrigin(process.env.VERCEL_BRANCH_URL),
+      normalizeOrigin(process.env.VERCEL_PROJECT_PRODUCTION_URL),
+    ].filter((origin): origin is string => origin !== null),
+  ),
+);
 
 export interface SafeAuthUser {
   id: string;

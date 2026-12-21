@@ -17,7 +17,7 @@ import {
   mapPlatformRoleToEnterpriseRole,
   type StateFlowPermission,
 } from "@/app/projects/(micro-apps)/stateflow-ai/engine/rbacEngine";
-import { getServerSession } from "@/lib/auth-session";
+import { getServerSession, isNextDynamicUsageError } from "@/lib/auth-session";
 
 export type StateFlowAuthSource = "auth_session" | "guest_header";
 
@@ -69,7 +69,10 @@ async function defaultSafeAuth(): Promise<StateFlowAuthSession | null> {
   try {
     const session = await getServerSession();
     return (session as StateFlowAuthSession | null) ?? null;
-  } catch {
+  } catch (error) {
+    if (isNextDynamicUsageError(error)) {
+      throw error;
+    }
     return null;
   }
 }
