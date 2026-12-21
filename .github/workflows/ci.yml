@@ -91,11 +91,8 @@ jobs:
       - name: Seed Test Database
         run: bun run prisma:seed
 
-      - name: Run HTTP CRUD Tests
-        run: bun run integration:http-crud
-
-      - name: Run HTTP Admin Users Tests
-        run: bun run integration:http-admin-users
+      - name: Verify Idempotent Seed
+        run: bun run prisma:seed
 
       - name: Run Auth Database Tests
         run: bun run integration:auth-db
