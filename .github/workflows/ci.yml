@@ -88,6 +88,9 @@ jobs:
       - name: Run Database Migrations
         run: bun run prisma migrate deploy
 
+      - name: Seed Test Database
+        run: bun run prisma:seed
+
       - name: Run HTTP CRUD Tests
         run: bun run integration:http-crud
 
