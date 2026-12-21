@@ -263,7 +263,7 @@ export const MOCK_RESUME: ResumeData = {
     { id: '2', role: 'Web Dev', company: 'Agency XY', period: '2019-2021', description: ['Built client sites.', 'Implemented UI designs.'] },
   ],
   education: [{ id: '1', degree: 'B.Sc. CS', institution: 'Ramkhamhaeng University', year: '2022-2026' }],
-  contact: { email: 'anothai.0978452316@gmail.com', location: 'Bangkok' },
+  contact: { email: 'contact.anothai.v@gmail.com', location: 'Bangkok' },
 };
 
 export const MOCK_DOCS: Doc[] = [

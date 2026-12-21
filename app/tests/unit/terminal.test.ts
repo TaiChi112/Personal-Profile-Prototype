@@ -144,7 +144,7 @@ describe("Terminal Static Commands", () => {
       { raw: "contact", name: "contact", args: [] },
       ctx,
     );
-    expect(res?.output).toContain("anothai.0978452316@gmail.com");
+    expect(res?.output).toContain("contact.anothai.v@gmail.com");
     expect(res?.output).toContain("github.com/TaiChi112");
   });
 

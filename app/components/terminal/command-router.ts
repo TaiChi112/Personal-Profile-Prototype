@@ -39,7 +39,7 @@ function getOfflineCyberpunkResponse(prompt: string): string {
     return [
       "[SYS-ADMIN] Operational Status: Ready for engineering deployment.",
       "Target Candidate: Anothai Vichapaiboon (Software Engineer).",
-      "Direct Channel:    anothai.0978452316@gmail.com",
+      "Direct Channel:    contact.anothai.v@gmail.com",
       "GitHub Node:       https://github.com/TaiChi112",
     ].join("\n");
   }

@@ -295,7 +295,7 @@ export const staticCommandHandlers: CommandHandler[] = [
     execute: () => {
       const output = [
         "=================== COMMUNICATIONS DIRECTORY ===================",
-        "EMAIL:     anothai.0978452316@gmail.com",
+        "EMAIL:     contact.anothai.v@gmail.com",
         "GITHUB:    https://github.com/TaiChi112",
         "LOCATION:  Bangkok, Thailand",
         "TIMEZONE:  UTC+7 (Indochina Time)",

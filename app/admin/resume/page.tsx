@@ -1,17 +1,46 @@
+import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getServerSession } from "@/lib/auth-session";
 import { prisma } from '@/app/lib/prisma';
 import { Download } from 'lucide-react';
 
+export const dynamic = 'force-dynamic';
+
 export default async function AdminResumePage() {
   const session = await getServerSession();
 
-  // Basic admin check - fallback to hardcoded email if role is not properly set
-  const isOwner = session?.user?.email === 'anothai.0978452316@gmail.com';
-  const isAdmin = session?.user?.role === 'admin';
+  if (!session?.user) {
+    redirect('/admin');
+  }
 
-  if (!session?.user || (!isAdmin && !isOwner)) {
-    redirect('/');
+  if (session.user.role !== 'admin') {
+    return (
+      <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center px-4">
+        <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-8">
+          <p className="text-xs font-mono uppercase tracking-widest text-rose-400 mb-2">
+            403 Forbidden
+          </p>
+          <h1 className="text-2xl font-bold mb-2">Access Denied</h1>
+          <p className="text-sm text-slate-400 mb-6">
+            Administrator access is required to view resume download leads.
+          </p>
+          <div className="flex items-center gap-3">
+            <Link
+              href="/admin"
+              className="px-4 py-2 rounded-lg text-sm bg-indigo-600 hover:bg-indigo-500 text-white transition-colors"
+            >
+              Admin Hub
+            </Link>
+            <Link
+              href="/"
+              className="px-4 py-2 rounded-lg text-sm text-slate-300 border border-slate-700 hover:bg-slate-800 transition-colors"
+            >
+              Home
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   const leads = await prisma.resumeDownloadLead.findMany({
