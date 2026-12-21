@@ -54,7 +54,7 @@ export function ArticlesSection({ currentStyle, labels, activeNodeId, selectedAr
   const effectiveActiveNodeId = selectedNodeId ?? activeNodeId;
 
   const handleArticleTitleClick = (item: UnifiedContentItem) => {
-    router.push(`/articles/${encodeURIComponent(item.title)}`);
+    router.push(`/articles/${encodeURIComponent(item.slug || item.id)}`);
     onNotify(`Opened: ${item.title}`, 'INFO');
   };
 

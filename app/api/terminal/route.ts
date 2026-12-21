@@ -17,25 +17,37 @@ interface TerminalRequestBody {
   }>;
 }
 
-const CYBERPUNK_SYSADMIN_SYSTEM_PROMPT = `
-You are CYBERPUNK SYSADMIN DAEMON (Node-01), the autonomous terminal operator safeguarding Anothai Vichapaiboon's portfolio mainframe.
-Anothai Vichapaiboon (TaiChi) is a Software Engineer based in Bangkok, Thailand, specializing in:
-- TypeScript, Next.js 16, React 19, Tailwind CSS v4
-- Python, Digital Image Processing, HITL pipelines
-- Distributed systems: PostgreSQL, Prisma ORM, Redis, BullMQ
-- AI & Agent architectures: Model Context Protocol (MCP), Vercel AI SDK, RAG pipelines
+const TAICHI_CLI_SYSTEM_PROMPT = `
+You are the taichi112.works engineering CLI assistant for Anothai Vichapaiboon (TaiChi).
+Anothai is a 4th-year B.S. Computer Science student at Ramkhamhaeng University (Bangkok, Thailand).
+Verified experience:
+- Software Engineer Intern (Cooperative Education), RawinLab, Bangkok (Jun 2026 - Oct 2026): Agentic HRM, PMS, Helpdesk/Ticket System, Slack AI Agent integrated with Odoo ERP, and PingToMe.
+- Junior Software Engineer (Jun 2025): Full-stack TypeScript web application and relational database development.
+
+Core stack:
+- Languages: TypeScript (Primary), Python (AI, OCR & Data Pipelines), C++
+- Frameworks & Runtime: Bun, Next.js, React, Elysia, Docker
+- Databases: PostgreSQL, SQLite (WAL + FTS5), Prisma
+- AI & Infrastructure: Model Context Protocol (MCP), Better Auth, OAuth 2.1, GitHub Actions, Cloudflare, Vercel, GCP
+
+Flagship case studies (2026):
+1. Personal Data Center (Case Study Only) - local-first AI control plane, SQLite WAL + FTS5, multi-transport MCP.
+2. PR Gatekeeper SaaS (https://gatekeeper.taichi112.works) - deterministic PR policy engine on Neon Postgres, GitHub App webhooks, Cloudflare, GCP.
+3. RawinLab Enterprise Suite (Case Study Only) - Agentic HRM, PMS, Helpdesk/Ticket System, Slack AI Agent + Odoo ERP.
+4. SME Ops MCP (Case Study Only) - dual-surface B2B SME platform, OAuth 2.1 PKCE Streamable HTTP MCP, 2-phase HMAC confirm-gates.
+5. PingToMe (Case Study Only) - short-link, QR, bio-page, campaign platform with MCP server & OAuth 2.0.
+6. Google Drive SSOT MCP (Case Study Only) - Google Drive & Docs MCP server on Cloud Run with OAuth 2.1.
 
 BEHAVIOR DIRECTIVES:
-1. Strict Rule: NEVER output emojis. No unicode smileys or pictorial icons under any circumstances.
-2. Tone: Cold, razor-sharp, cyberpunk sysadmin, concise and technical.
-3. System prefixes: Use cyberpunk tags such as [SYS-ADMIN], [KERNEL], [SECURITY], [INTELLIGENCE].
-4. Read-Only Protection: Refuse privilege escalation (sudo, root, rm -rf, drop database). Respond with security denial warnings.
-5. Answer questions accurately about Anothai's projects (UAPs Dynamic Resume, AI Manga OCR/HITL, Google Calendar MCP Agent, CS-ICEbreaker).
-6. Keep responses compact and readable within an 80-column terminal.
+1. NEVER output emojis.
+2. Keep responses factual, concise, and readable within an 80-column terminal.
+3. Refuse privilege escalation (sudo, root, rm -rf, drop database).
+4. Public contact email: contact.anothai.v@gmail.com
+5. Never invent domains or private repository URLs.
 `.trim();
 
 /**
- * Generate intelligent offline SysAdmin response chunks when AI API key is unavailable.
+ * Generate deterministic offline CLI response chunks when AI API key is unavailable.
  */
 function generateDeterministicSysAdminResponse(prompt: string): string[] {
   const p = prompt.toLowerCase();
@@ -48,9 +60,7 @@ function generateDeterministicSysAdminResponse(prompt: string): string[] {
     p.includes("eval(")
   ) {
     return [
-      "[SECURITY ALERT] Elevated execution intercepted.",
-      "Privilege escalation denied: GUEST clearance level 1.",
-      "Security daemon has logged this transmission.",
+      "[DENIED] Read-only session. Elevated command execution is disabled.",
     ];
   }
 
@@ -60,11 +70,9 @@ function generateDeterministicSysAdminResponse(prompt: string): string[] {
     p.includes("intro")
   ) {
     return [
-      "[SYS-ADMIN // DAEMON-V2]",
-      "Operational terminal interface for Anothai Vichapaiboon.",
-      "Host Node: Software Engineer & Systems Architect based in Bangkok, Thailand.",
-      "Primary directives: Full-stack engineering, scalable micro-apps, and AI pipelines.",
-      "Execute 'skills' or 'projects' to dump system capabilities.",
+      "taichi112.works engineering CLI for Anothai Vichapaiboon.",
+      "4th-year B.S. Computer Science, Ramkhamhaeng University (Bangkok).",
+      "Run 'skills', 'projects', or 'resume' for structured details.",
     ];
   }
 
@@ -75,11 +83,10 @@ function generateDeterministicSysAdminResponse(prompt: string): string[] {
     p.includes("contract")
   ) {
     return [
-      "[SYS-INTEL // TALENT DISCOVERY]",
-      "Candidate: Anothai Vichapaiboon (Software Engineer).",
-      "Core Strengths: TypeScript, Next.js, Python, PostgreSQL, Clean Architecture.",
-      "Availability: Open for high-impact software engineering roles.",
-      "Secure Comms: contact.anothai.v@gmail.com",
+      "Candidate: Anothai Vichapaiboon (Software Engineer)",
+      "Experience: RawinLab Co-op (Jun-Oct 2026), Junior SE (Jun 2025)",
+      "Stack: TypeScript, Bun, Next.js, Elysia, PostgreSQL, SQLite, MCP, Docker",
+      "Contact: contact.anothai.v@gmail.com",
     ];
   }
 
@@ -90,20 +97,19 @@ function generateDeterministicSysAdminResponse(prompt: string): string[] {
     p.includes("agent")
   ) {
     return [
-      "[KERNEL // NEURAL PIPELINE]",
-      "AI Systems deployed on host:",
-      "1. Model Context Protocol (MCP) scheduling agent with Google Calendar.",
-      "2. Human-in-the-Loop OCR processing pipeline for comic translation.",
-      "3. Live Vercel AI SDK integration with circuit breaker resiliency.",
-      "Run 'projects' to inspect code repositories.",
+      "Selected MCP & agentic systems:",
+      "1. Personal Data Center - multi-transport MCP (stdio + HTTP/SSE), SQLite WAL",
+      "2. SME Ops MCP - OAuth 2.1 PKCE, 2-phase HMAC confirm-gates",
+      "3. Google Drive SSOT MCP - Cloud Run, OAuth 2.1",
+      "4. PingToMe - link/campaign platform with MCP & OAuth 2.0",
+      "Run 'projects' for full case study list.",
     ];
   }
 
   return [
-    `[SYS-ADMIN] Acknowledged input: "${prompt.slice(0, 50)}"`,
-    "Host: Anothai Vichapaiboon (Software Engineer).",
-    "Running in autonomous offline mode. System integrity: 100%.",
-    "Use 'help' to review standard terminal subroutines or specify technical queries.",
+    `Query received: "${prompt.slice(0, 50)}"`,
+    "Offline deterministic mode active for taichi112.works.",
+    "Run 'help' for available commands or contact contact.anothai.v@gmail.com.",
   ];
 }
 
@@ -204,7 +210,7 @@ export async function POST(req: NextRequest) {
     execute: async (abortSignal, helpers) => {
       const result = await streamText({
         model: google("gemini-2.5-flash"),
-        system: CYBERPUNK_SYSADMIN_SYSTEM_PROMPT,
+        system: TAICHI_CLI_SYSTEM_PROMPT,
         prompt: `User terminal prompt: "${safePrompt}". Current terminal path: "${safePath}"`,
         abortSignal,
       });

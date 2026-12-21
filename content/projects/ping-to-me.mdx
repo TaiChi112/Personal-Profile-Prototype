@@ -1,0 +1,30 @@
+---
+title: PingToMe
+summary: Short-link, QR code, bio-page, and campaign management platform with built-in MCP server and OAuth 2.0 support.
+date: '2026-09-20'
+category: Backend & SaaS
+featured: true
+techStack:
+  - TypeScript
+  - Bun
+  - PostgreSQL
+  - MCP
+  - OAuth 2.0
+---
+
+## Problem
+Marketing and internal ops teams often split short links, QR codes, link-in-bio pages, and campaign tracking across multiple SaaS tools, making it difficult to automate link lifecycle management safely through AI agents.
+
+## Architecture
+PingToMe consolidates short-link routing, dynamic QR generation, bio-page composition, and campaign grouping on TypeScript, Bun, and PostgreSQL. Alongside the management dashboard, an integrated MCP server authenticated with OAuth 2.0 allows authorized tools and agents to create, inspect, and update campaign links programmatically.
+
+## Key Engineering Trade-offs
+- **Unified Schema for Links and Campaigns:** Modeling links, QR assets, and bio-page entries in PostgreSQL simplifies analytics joins and permission checks compared to disparate storage layers.
+- **OAuth 2.0 Scoped MCP Access:** Limits automated agents strictly to granted link-management capabilities rather than issuing broad static API keys.
+- **Fast Redirect Path:** Keeping resolution logic lightweight minimizes redirect overhead under concurrent campaign traffic.
+
+## Tech Stack
+TypeScript, Bun, PostgreSQL, Model Context Protocol (MCP), OAuth 2.0.
+
+## Availability
+Case Study Only (internal / UAT platform).

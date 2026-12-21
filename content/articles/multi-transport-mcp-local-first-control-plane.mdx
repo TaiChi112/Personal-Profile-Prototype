@@ -1,0 +1,29 @@
+---
+title: Multi-Transport MCP in a Local-First Control Plane
+excerpt: Architecture note covering stdio and Streamable HTTP/SSE MCP client wiring, child-process env allowlist isolation, and idempotent SQLite WAL migrations.
+publishedAt: '2026-12-18'
+tags:
+  - MCP
+  - TypeScript
+  - SQLite
+  - Architecture
+readTime: 7 min
+authorName: Anothai Vichapaiboon
+---
+
+## Context
+In Personal Data Center, agents need to connect to both local CLI tools (via `stdio`) and remote services (via Streamable HTTP/SSE). Treating both transports uniformly at the orchestration layer prevents connector-specific hacks from leaking into UI or workflow code.
+
+## Child-Process Env Allowlist Isolation
+Spawning a `stdio` MCP server inherits `process.env` by default in Node.js and Bun, which exposes unrelated cloud tokens and database credentials to tool subprocesses. We introduced `buildSafeChildEnv` to construct a minimal environment containing only standard runtime variables (`PATH`, `HOME`, `TMPDIR`) plus explicitly declared per-connector variables.
+
+## Graceful Degradation
+Not every connector is configured on every developer machine. Instead of aborting startup when a token or binary is missing, the client registry transitions that connector to an explicit `DISCONNECTED / CONFIG REQUIRED` state while keeping the rest of the control plane responsive.
+
+## Idempotent SQLite WAL Migrations
+Local-first persistence uses SQLite configured in WAL mode with FTS5 indexing. Startup migrations run idempotently inside transactions so repeated restarts, interrupted upgrades, and concurrent local reads remain consistent without manual database intervention.
+
+## Takeaways
+- Never pass full `process.env` to spawned `stdio` MCP subprocesses.
+- Model unconfigured connectors as explicit degraded states instead of startup crashes.
+- Pair SQLite WAL mode with idempotent transactional migrations for reliable local-first indexing.

@@ -24,7 +24,6 @@ export function createNavItems(labels: UILabels): NavItem[] {
     { name: labels.nav.projects, id: 'projects', icon: <Code size={18} />, href: '/projects' },
     { name: labels.nav.docs, id: "docs", icon: <FileText size={18} />, href: "/docs" },
     { name: labels.nav.articles, id: "articles", icon: <BookOpen size={18} />, href: "/articles" },
-    { name: labels.nav.blog, id: "blog", icon: <FileText size={18} />, href: "/blogs" },
     // {
     //   name: labels.nav.library,
     //   id: 'library-group',

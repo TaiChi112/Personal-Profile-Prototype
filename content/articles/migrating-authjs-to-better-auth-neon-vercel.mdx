@@ -1,0 +1,31 @@
+---
+title: Migrating from Auth.js v5 to Better Auth on Neon Postgres and Vercel
+excerpt: Post-mortem covering OAuth-only admin RBAC hardening, fail-open session caching trade-offs, and zero-downtime custom domain DNS cutover.
+publishedAt: '2026-12-12'
+tags:
+  - Better Auth
+  - Next.js
+  - PostgreSQL
+  - Security
+readTime: 6 min
+authorName: Anothai Vichapaiboon
+---
+
+## Context
+Production authentication on `taichi112.works` previously ran on Auth.js v5. Moving to Better Auth on Neon Serverless PostgreSQL and Vercel simplified session schema management, reduced middleware complexity, and gave us explicit control over OAuth-only admin RBAC.
+
+## OAuth-Only Admin RBAC Hardening
+Rather than supporting password credentials or open sign-ups for administrative routes, access was restricted to verified Google OAuth sessions matched against an explicit server-side role/email allowlist. Every `/admin` and privileged API route verifies the session server-side before returning data.
+
+## Fail-Open Session Caching Trade-Offs
+On serverless runtimes, hitting Postgres on every edge request adds cold-start tail latency. We separated non-privileged public reads from authenticated admin reads:
+- Public portfolio routes remain statically generated or cached without requiring a database session lookup.
+- Privileged mutations and admin dashboards strictly fail closed when the session is absent or invalid.
+
+## Zero-Downtime Custom Domain Cutover
+DNS and OAuth redirect URIs were pre-staged for `taichi112.works` prior to switching the primary domain. Keeping callback URLs synchronized across Google Cloud Console, Better Auth `trustedOrigins`, and Vercel environment variables avoided `CallbackRouteError` incidents during cutover.
+
+## Takeaways
+- Keep admin authentication strictly OAuth-only with explicit server-side RBAC checks.
+- Separate public read paths from database-backed session verification.
+- Pre-register production callback origins before flipping custom domain DNS records.

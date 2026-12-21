@@ -1,0 +1,30 @@
+---
+title: Google Drive SSOT MCP
+summary: Single-Source-of-Truth Google Drive and Docs MCP server bridging browser AI research with local CLI coding agents.
+date: '2026-11-01'
+category: AI & MCP
+featured: true
+techStack:
+  - TypeScript
+  - MCP
+  - Google Drive API
+  - OAuth 2.1
+  - GCP Cloud Run
+---
+
+## Problem
+Research notes and specs created in browser-based AI tools frequently drift out of sync with the specifications read by local CLI coding agents. Manual copy-pasting introduces stale requirements and breaks traceability.
+
+## Architecture
+Google Drive SSOT MCP wraps the Google Drive and Google Docs APIs inside a typed TypeScript MCP server deployed on GCP Cloud Run and protected by OAuth 2.1. Both browser AI assistants and local CLI coding agents read, search, create, and update the exact same cloud documents as a Single Source of Truth (SSOT).
+
+## Key Engineering Trade-offs
+- **Cloud Run Deployment:** Keeps the MCP server accessible from both desktop agents and remote sessions with automatic scale-to-zero cost control.
+- **Structured CRUD Tools:** Exposing explicit, schema-validated operations (read, paginated read, find-and-replace, folder management) reduces accidental overwrites compared to raw whole-document replacement.
+- **OAuth 2.1 Token Scoping:** Ensures tool invocations respect standard delegated authorization rather than embedding long-lived service-account keys in client configs.
+
+## Tech Stack
+TypeScript, Model Context Protocol (MCP), Google Drive API, OAuth 2.1, GCP Cloud Run.
+
+## Availability
+Case Study Only (private MCP server).

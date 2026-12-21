@@ -1,0 +1,32 @@
+---
+title: Personal Data Center
+summary: Local-first personal AI control plane unifying multi-transport MCP clients, SQLite WAL + FTS5 indexing, and approval-gated transactions.
+date: '2026-12-01'
+category: AI & MCP
+featured: true
+techStack:
+  - TypeScript
+  - Bun
+  - Next.js 16
+  - SQLite (WAL + FTS5)
+  - MCP
+---
+
+## Problem
+Modern AI coding workflows scatter context across local files, browser tabs, and cloud APIs. Connecting autonomous agents directly to personal or operational data without deterministic approval boundaries creates silent data corruption and credential-leak risks.
+
+## Architecture
+Personal Data Center operates as a local-first control plane built on TypeScript, Bun, and Next.js 16. State and full-text search run on embedded SQLite configured with WAL journaling and FTS5 virtual tables for fast local indexing without external database dependencies.
+
+The orchestration layer speaks Multi-Transport Model Context Protocol (MCP), bridging both local `stdio` child processes and remote Streamable HTTP/SSE servers behind a unified client registry. Every mutating action passes through an approval-gated transaction queue before committing.
+
+## Key Engineering Trade-offs
+- **Local-First SQLite vs. Hosted Postgres:** Eliminates network latency and cloud hosting cost for personal indexing, while requiring disciplined WAL checkpointing and idempotent schema migrations.
+- **Process Isolation vs. Convenience:** Spawning `stdio` MCP servers uses an explicit environment allowlist (`buildSafeChildEnv`) so host secrets are never leaked into third-party tool subprocesses.
+- **Graceful Degradation:** Unconfigured MCP connectors surface explicit `DISCONNECTED / CONFIG REQUIRED` status instead of crashing the control plane startup.
+
+## Tech Stack
+TypeScript, Bun, Next.js 16, SQLite (WAL + FTS5), Multi-Transport MCP (stdio + HTTP/SSE), Approval-Gated Transactions.
+
+## Availability
+Case Study Only (local-first private control plane).

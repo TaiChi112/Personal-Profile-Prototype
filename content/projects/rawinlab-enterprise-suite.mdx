@@ -1,0 +1,34 @@
+---
+title: RawinLab Enterprise Suite
+summary: Internal enterprise systems built during Cooperative Education at RawinLab (Jun-Oct 2026) covering Agentic HRM, PMS, Helpdesk, and Slack AI Agent with Odoo ERP integration.
+date: '2026-10-30'
+category: Enterprise
+featured: true
+techStack:
+  - TypeScript
+  - Next.js
+  - PostgreSQL
+  - Odoo ERP
+  - Slack AI Agent
+---
+
+## Problem
+Growing internal operations across HR, performance tracking, and IT support create fragmented workflows when employees must switch between ERP screens, ticketing portals, and chat threads for routine requests.
+
+## Architecture
+Delivered during the Cooperative Education internship at RawinLab (Jun-Oct 2026), this suite unified four internal systems on a TypeScript, Next.js, and PostgreSQL foundation:
+- **Agentic HRM:** Automated leave, onboarding, and employee record workflows with human-in-the-loop review steps.
+- **Performance Management System (PMS):** Structured goal tracking, evaluation cycles, and reporting views.
+- **Helpdesk / Ticket System:** Internal issue routing, SLA status tracking, and resolution audit trails.
+- **Slack AI Agent:** Conversational interface integrated with Odoo ERP to query records and trigger approved operational actions directly from Slack.
+
+## Key Engineering Trade-offs
+- **ERP Integration Boundary:** Wrapping Odoo ERP APIs behind typed service adapters isolated internal Next.js modules from upstream schema quirks and made error handling predictable.
+- **Human-in-the-Loop Approvals:** Operational writes triggered from the Slack AI Agent required explicit confirmation before mutating HR or ERP records.
+- **Modular Domain Boundaries:** Separating HRM, PMS, and Helpdesk workflows reduced coupling and allowed incremental delivery during the five-month internship.
+
+## Tech Stack
+TypeScript, Next.js, PostgreSQL, Odoo ERP, Slack AI Agent.
+
+## Availability
+Case Study Only (internal enterprise systems built at RawinLab).

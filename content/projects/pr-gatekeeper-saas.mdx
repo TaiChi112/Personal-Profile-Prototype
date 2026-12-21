@@ -1,0 +1,35 @@
+---
+title: PR Gatekeeper SaaS
+summary: Deterministic pull request policy engine and compliance gatekeeper automating code review checks via GitHub App webhooks.
+date: '2026-11-15'
+category: Backend & SaaS
+liveUrl: 'https://gatekeeper.taichi112.works'
+featured: true
+techStack:
+  - TypeScript
+  - Bun
+  - Next.js
+  - PostgreSQL
+  - GitHub App Webhooks
+  - Cloudflare
+  - GCP
+---
+
+## Problem
+Engineering teams rely heavily on manual PR checklists to enforce security, testing, and documentation standards. As AI-assisted code volume increases, inconsistent manual reviews become a bottleneck and allow policy regressions to reach `main`.
+
+## Architecture
+PR Gatekeeper SaaS is a multi-tenant policy engine running on TypeScript, Bun, and Next.js with Neon Serverless PostgreSQL for durable policy state and audit history. Incoming GitHub App webhooks are cryptographically verified, deduplicated, and evaluated against deterministic rule sets before reporting check-run outcomes back to GitHub.
+
+Production traffic routes through Cloudflare to managed compute on GCP, with clear separation between webhook ingestion, policy evaluation, and reporting.
+
+## Key Engineering Trade-offs
+- **Deterministic Rules vs. Pure LLM Review:** Core compliance checks (required labels, diff limits, protected paths, secret patterns) execute deterministically for predictable pass/fail semantics and zero token cost.
+- **Webhook Idempotency:** GitHub may redeliver events on transient errors; storing delivery IDs in PostgreSQL prevents duplicate check runs and race conditions.
+- **Serverless Postgres Connection Management:** Tuned pooling and bounded query timeouts keep webhook acknowledgement latency well inside GitHub delivery windows.
+
+## Tech Stack
+TypeScript, Bun, Next.js, Neon PostgreSQL, GitHub App Webhooks, Cloudflare, GCP.
+
+## Availability
+Live at [gatekeeper.taichi112.works](https://gatekeeper.taichi112.works).

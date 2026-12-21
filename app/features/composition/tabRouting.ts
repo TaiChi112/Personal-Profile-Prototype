@@ -17,7 +17,7 @@ const TAB_PATH_MAP: Record<TabId, string> = {
   feed: '/feed',
   projects: '/projects',
   articles: '/articles',
-  blog: '/blogs',
+  blog: '/articles',
   podcast: '/podcast',
   dashboard: '/analytics',
   resume: '/resume',
@@ -37,8 +37,8 @@ export function normalizeTabId(value?: string | null): TabId {
     return 'dashboard';
   }
 
-  if (value === 'blogs') {
-    return 'blog';
+  if (value === 'blogs' || value === 'blog') {
+    return 'articles';
   }
 
   if (isTabId(value)) {

@@ -139,198 +139,162 @@ export function validateResumeLinks(resume: InternshipResumeData): string[] {
 
 export const INTERNSHIP_RESUME_EN: InternshipResumeData = {
   name: "Anothai Vichapaiboon",
-  title: "Software Engineer Intern / Agentic Software Engineer Intern",
-  // omise
-  // title: "Solution Architect Intern / Solutions Analyst Intern",
-  // title: "Software Engineer Intern / Backend & API Development",
+  title: "Software Engineer & AI Agentic Orchestrator",
   summary:
-    "Computer Science student focused on software engineering and agentic software systems. Strongest in TypeScript and Python, with hands-on experience building structured applications, APIs, database-driven systems, AI-assisted workflows, and human-in-the-loop software products. Interested in developing reliable, maintainable systems where LLMs and AI agents help connect human goals with tools, data, and services.",
-
-  // omise
-  // summary:
-  //   "Computer Science student focused on software engineering, API-driven systems, and AI-assisted business workflows. Strongest in TypeScript and Python, with hands-on experience building structured applications, backend/API flows, database-driven systems, and human-in-the-loop software products. Interested in technical solutions, API integration, requirement analysis, and translating business problems into reliable software systems.",
-  // summary:
-  //   "Computer Science student focused on software engineering, backend/API development, and maintainable full-stack applications. Strongest in TypeScript and Python, with hands-on experience building structured applications, REST-style APIs, database-driven systems, and AI-assisted development workflows. Interested in learning professional engineering practices in fintech, including code review, testing, debugging, API reliability, and secure software development.",
-
+    "4th-year Computer Science student at Ramkhamhaeng University focused on production TypeScript systems, Model Context Protocol (MCP) servers, and relational databases. Experienced in building B2B SaaS, enterprise internal tools, and human-in-the-loop AI workflows with deterministic approval boundaries. Uses Python specifically for AI, OCR, and data pipelines.",
   skillGroups: [
     {
       id: "languages",
       title: "Languages",
-      items: ["TypeScript (Primary)", "Python", "C++"],
+      items: ["TypeScript (Primary)", "Python (AI, OCR & Data Pipelines)", "C++"],
     },
     {
-      id: "frameworks-tools",
-      title: "Frameworks & Tools",
-      items: ["React", "Next.js", "Express.js", "Elysia", "FastAPI", "Docker"],
-      // omise
-      // items: ["React", "Next.js", "Express.js", "Elysia", "FastAPI", "REST API", "API Integration"],
+      id: "frameworks-runtime",
+      title: "Frameworks & Runtime",
+      items: ["Bun", "Next.js", "React", "Elysia", "Docker"],
     },
     {
       id: "databases",
       title: "Databases",
-      items: ["PostgreSQL", "MySQL", "MongoDB", "Prisma"],
+      items: ["PostgreSQL", "SQLite (WAL + FTS5)", "Prisma"],
     },
-    // omise
-    // {
-    //   id: "tools",
-    //   title: "Tools",
-    //   "items": ["Git", "GitHub", "Docker", "GitHub Actions", "Cloudflare", "Vercel"]
-    // },
-    // omise
-    // {
-    //   id: "ai-assisted workflow",
-    //   title: "AI- assisted Workflow",
-    //   items: ["LLM tools", "human -in -the - loop workflow", "OCR pipeline", "documentation support"]
-
-    // },
     {
-      id: "other",
-      title: "Other",
+      id: "ai-infrastructure",
+      title: "AI & Infrastructure",
       items: [
         "Model Context Protocol (MCP)",
-        "Git",
-        "GitHub",
-        "GitHub Copilot",
-        "GitHub Copilot CLI",
-        "GitHub Action(CI,CD)",
-        "GCP",
-        "Azure",
+        "Better Auth",
+        "OAuth 2.1",
+        "GitHub Actions",
         "Cloudflare",
-        "Gemini CLI",
-        "Claude",
-        "Design Patterns(GoF)",
-        "SOLID",
-        "SDLC",
+        "Vercel",
+        "GCP",
       ],
     },
-    {
-      id: "soft-skills",
-      title: "Working Style & Soft Skills",
-      items: [
-        "Design-First Approach",
-        "Strategic Problem Solving",
-        "Adaptability",
-        "Technical Communication",
-      ],
-    },
-    // omise
-    // {
-    //   id: "work-style",
-    //   title: "Working Style",
-    //   items: ["Technical Communication", "Requirement Analysis", "Design-First Approach", "Strategic Problem Solving"]
-    // }
   ],
   sectionVisibility: {
     summary: true,
+    experience: true,
     education: true,
     projects: true,
     skills: true,
     additionalInformation: true,
-    experience: false,
   },
   atsExportProfile: {
     summaryMaxWords: 70,
-    maxProjects: 5,
+    maxProjects: 6,
     maxBulletsPerProject: 2,
-    includeExperience: false,
+    includeExperience: true,
   },
-  experience: [],
+  experience: [
+    {
+      id: "rawinlab-coop",
+      role: "Software Engineer Intern (Cooperative Education)",
+      company: "RawinLab, Bangkok",
+      period: "Jun 2026 - Oct 2026",
+      description: [
+        "Delivered internal enterprise systems including Agentic HRM, Performance Management System (PMS), and Helpdesk/Ticket System on TypeScript, Next.js, and PostgreSQL.",
+        "Built a Slack AI Agent integrated with Odoo ERP with human-in-the-loop approval gates, and contributed to PingToMe (short-link, QR, bio-page, and campaign platform with MCP & OAuth 2.0).",
+      ],
+    },
+    {
+      id: "junior-se",
+      role: "Junior Software Engineer",
+      company: "Web Application Engineering",
+      period: "Jun 2025",
+      description: [
+        "Built and maintained full-stack TypeScript web applications and relational database workflows.",
+        "Focused on structured API contracts, data integrity, and maintainable component architecture.",
+      ],
+    },
+  ],
   education: [
     {
       id: "ru-cs",
-      degree: "Computer Science",
+      degree: "B.S. in Computer Science (4th Year)",
       institution: "Ramkhamhaeng University, Faculty of Science",
       year: "Expected Graduation: 2027",
       details: [
-        "Relevant Coursework: Software Engineering, Algorithm Design and Analysis, System Analysis and Design, Data Mining, Database, Design Pattern",
+        "Relevant Coursework: Software Engineering, Algorithm Design and Analysis, System Analysis and Design, Data Mining, Database, Design Patterns",
       ],
     },
   ],
   keyProjects: [
     {
-      "id": "calendar-agent",
-      "title": "Google Calendar AI Agent (MCP)",
-      "repoUrl": "https://github.com/TaiChi112/SDLC_HUB_PROTOTYPE",
-      "description": [
-        "Developed a Python-based AI agent using the Model Context Protocol (MCP) to interpret natural language commands, automating complex scheduling tasks.",
-        "Integrated the Google Calendar API for real-time overlap detection, significantly reducing manual calendar management time and eliminating scheduling errors.",
-        "Tech Stack: Python • FastAPI • Model Context Protocol (MCP) • Google Calendar API • Gemini AI • Next.js"
+      id: "personal-data-center",
+      title: "Personal Data Center",
+      description: [
+        "Engineered a local-first personal AI control plane unifying multi-transport MCP clients (stdio + Streamable HTTP/SSE) with child-process env allowlist isolation and approval-gated transactions.",
+        "Implemented SQLite (WAL + FTS5) indexing with idempotent startup migrations and graceful connector degradation.",
       ],
-      "timeline": {
-        "start": "27/01/2026",
-        "status": "refactor"
-      }
+      timeline: {
+        start: "2026-12",
+        status: "present",
+      },
     },
     {
-      "id": "uaps",
-      "title": "Universal Academic Portfolio System (UAPs)",
-      "repoUrl": "https://github.com/TaiChi112/UAPs",
-      "description": [
-        "Designed a normalized relational PostgreSQL database to securely manage professional skills, driving a dynamic resume generator tailored to specific job descriptions.",
-        "Architected a scalable backend with Express.js and Prisma, establishing the foundational data pipeline for future LLM-driven candidate-job matching.",
-        "Tech Stack: TypeScript • Express.js • PostgreSQL • Prisma • React • PDF Generation"
+      id: "pr-gatekeeper-saas",
+      title: "PR Gatekeeper SaaS",
+      repoUrl: "https://gatekeeper.taichi112.works",
+      description: [
+        "Built a deterministic pull request policy engine and compliance gatekeeper processing GitHub App webhooks on TypeScript, Bun, Next.js, and Neon PostgreSQL.",
+        "Deployed behind Cloudflare and GCP with idempotent webhook delivery tracking and predictable pass/fail check runs.",
       ],
-      "timeline": {
-        "start": "29/03/2026",
-        "status": "refactor"
-      }
+      timeline: {
+        start: "2026-11",
+        status: "present",
+      },
     },
     {
-      "id": "ocr-pipeline",
-      "title": "AI-Powered OCR and Translation Pipeline (HITL)",
-      "repoUrl": "https://github.com/TaiChi112/Converter-Mange-OCR",
-      "description": [
-        "Engineered an end-to-end Python pipeline utilizing OpenCV and Tesseract OCR to extract text from complex visual layouts, eliminating inefficient manual translation processes.",
-        "Implemented a Human-in-the-Loop (HITL) workflow via a custom CLI, ensuring high contextual accuracy and rigorous quality control for English-to-Thai translations.",
-        "Tech Stack: Python • OpenCV • Tesseract OCR • Image Processing • CLI Interface"
+      id: "sme-ops-mcp",
+      title: "SME Ops MCP",
+      description: [
+        "Designed a dual-surface B2B SME platform sharing a single deterministic TypeScript domain core across a Next.js Web UI and a stateless OAuth 2.1 PKCE Streamable HTTP MCP server.",
+        "Enforced 2-phase HMAC confirm-gates on mutating MCP tool calls to prevent unintended state changes or replay attacks.",
       ],
-      "timeline": {
-        "start": "24/02/2026",
-        "status": "scale"
-      }
+      timeline: {
+        start: "2026-12",
+        status: "present",
+      },
     },
     {
-      "id": "scaffolding-cli",
-      "title": "Project Scaffolding CLI Tool (MVP)",
-      "repoUrl": "https://github.com/TaiChi112/Project-Scaffolding-CLI-Tool",
-      "description": [
-        "Built a command-line interface (CLI) using TypeScript and Bun to automate project bootstrapping, significantly reducing repetitive manual configuration time.",
-        "Engineered a flexible application architecture designed to support future LLM integrations, enabling developers to scaffold custom projects via natural language prompts.",
-        "Tech Stack: TypeScript • Bun • Elysia • Prisma • Google Gemini API • CLI Development"
+      id: "rawinlab-enterprise-suite",
+      title: "RawinLab Enterprise Suite",
+      description: [
+        "Delivered Agentic HRM, PMS, Helpdesk/Ticket System, and Slack AI Agent integrated with Odoo ERP during Cooperative Education at RawinLab (Jun-Oct 2026).",
+        "Wrapped Odoo ERP APIs behind typed adapters with human-in-the-loop confirmation for operational writes.",
       ],
-      "timeline": {
-        "start": "12/04/2026",
-        "status": "refactor"
-      }
+      timeline: {
+        start: "2026-10",
+        status: "maintenance",
+      },
     },
     {
-      "id": "phygital-platform",
-      "title": "AI-Powered Phygital Icebreaker Platform",
-      "repoUrl": "https://github.com/TaiChi112/CS-ICEbreaker-HUB",
-      "description": [
-        "Developed a full-stack Next.js and FastAPI platform to merge physical and online networking participation, increasing engagement at professional events.",
-        "Applied LLMs (Gemini/Claude) and WebSockets to dynamically generate domain-specific questions and drive real-time interaction, fostering meaningful professional connections.",
-        "Tech Stack: Next.js • FastAPI • WebSocket • LLM (Gemini/Claude) • Real-time Leaderboard • React"
+      id: "uaps",
+      title: "Universal Academic Portfolio System (UAPs)",
+      repoUrl: "https://github.com/TaiChi112/UAPs",
+      description: [
+        "Designed a normalized PostgreSQL schema with Prisma to manage structured skills and experiences for role-tailored resume generation.",
+        "Built a TypeScript backend and React UI laying the foundation for structured candidate-job alignment.",
       ],
-      "timeline": {
-        "start": "23/03/2026",
-        "status": "refactor"
-      }
+      timeline: {
+        start: "2026-03",
+        status: "maintenance",
+      },
     },
     {
-      "id": "personal-website",
-      "title": "Software Architecture & Design Pattern Playground",
-      "repoUrl": "https://github.com/TaiChi112/personal-profile-prototype",
-      "description": [
-        "Developed a Next.js portfolio website explicitly implementing GoF patterns (Factory, Builder, Visitor) to demonstrate practical frontend software architecture.",
-        "Engineered a highly maintainable codebase serving as a tangible proof-of-concept for clean code practices, bridging theoretical design with real-world application.",
-        "Tech Stack: TypeScript • Next.js 16 • React 19 • Prisma • PostgreSQL • Tailwind CSS • Docker • GitHub Actions (CI/CD) • Cloudflare • Vercel • GCP • Azure"
+      id: "personal-website",
+      title: "Personal Portfolio (taichi112.works)",
+      repoUrl: "https://github.com/TaiChi112/Personal-Profile-Prototype",
+      description: [
+        "Built with Next.js, TypeScript, Better Auth, Neon PostgreSQL, and Keystatic MDX, applying GoF patterns (Factory, Builder, Visitor) for modular UI and content trees.",
+        "Migrated authentication from Auth.js v5 to Better Auth with OAuth-only admin RBAC hardening and custom domain cutover.",
       ],
-      "timeline": {
-        "start": "18/01/2026",
-        "status": "refactor"
-      }
-    }
+      timeline: {
+        start: "2026-01",
+        status: "present",
+      },
+    },
   ],
   additionalInformation: [
     "Language Proficiency: Thai (Native), English",
@@ -347,165 +311,165 @@ export const INTERNSHIP_RESUME_EN: InternshipResumeData = {
 
 export const INTERNSHIP_RESUME_TH: InternshipResumeData = {
   name: "อโณทัย วิชาไพบูลย์",
-  title: "นักศึกษาฝึกงาน Software Engineer / Agentic Software Engineer",
+  title: "Software Engineer & AI Agentic Orchestrator",
   summary:
-    "นักศึกษาวิทยาการคอมพิวเตอร์ที่สนใจการนำ AI มาประยุกต์กับการพัฒนาซอฟต์แวร์อย่างเป็นระบบ ถนัด TypeScript และ Python โดยมีจุดแข็งด้านการใช้ LLM เป็นเครื่องมือช่วยเพิ่มความเร็วในการพัฒนา ภายใต้การตัดสินใจเชิงวิศวกรรมของตนเอง สนใจงานด้าน AI Agent, การออกแบบระบบ (System Design) และสถาปัตยกรรมซอฟต์แวร์ (Software Architecture) และกำลังมองหาโอกาสฝึกงานเพื่อสร้างซอฟต์แวร์ที่แก้ปัญหาได้จริง",
+    "นักศึกษาวิทยาการคอมพิวเตอร์ชั้นปีที่ 4 มหาวิทยาลัยรามคำแหง เชี่ยวชาญการพัฒนาระบบ TypeScript, เซิร์ฟเวอร์ Model Context Protocol (MCP) และฐานข้อมูลเชิงสัมพันธ์ มีประสบการณ์พัฒนาระบบ B2B SaaS, ระบบภายในองค์กร และเวิร์กโฟลว์ AI แบบ Human-in-the-Loop ที่ควบคุมการเปลี่ยนแปลงข้อมูลได้ชัดเจน ใช้ Python เฉพาะด้าน AI, OCR และ Data Pipelines",
   skillGroups: [
     {
       id: "languages",
       title: "ภาษาโปรแกรม",
-      items: ["TypeScript (Primary)", "Python", "C++", "Go"],
+      items: ["TypeScript (Primary)", "Python (AI, OCR & Data Pipelines)", "C++"],
     },
     {
-      id: "frameworks-tools",
-      title: "เฟรมเวิร์กและเครื่องมือ",
-      items: ["Next.js", "Express.js", "Elysia", "Prisma", "FastAPI", "Docker"],
+      id: "frameworks-runtime",
+      title: "เฟรมเวิร์กและรันไทม์",
+      items: ["Bun", "Next.js", "React", "Elysia", "Docker"],
     },
     {
       id: "databases",
       title: "ฐานข้อมูล",
-      items: ["PostgreSQL", "MySQL", "MongoDB", "SQL", "NoSQL"],
+      items: ["PostgreSQL", "SQLite (WAL + FTS5)", "Prisma"],
     },
     {
-      id: "other",
-      title: "อื่นๆ",
+      id: "ai-infrastructure",
+      title: "AI และโครงสร้างพื้นฐาน",
       items: [
         "Model Context Protocol (MCP)",
-        "Git",
-        "GitHub",
-        "GitHub Copilot",
-        "Gemini",
-        "Claude",
-        "GoF Design Patterns",
-        "SOLID",
-        "SDLC",
-      ],
-    },
-    {
-      id: "soft-skills",
-      title: "รูปแบบการทำงานและทักษะการสื่อสาร",
-      items: [
-        "Design-First Approach",
-        "Strategic Problem Solving",
-        "Adaptability",
-        "Technical Communication",
+        "Better Auth",
+        "OAuth 2.1",
+        "GitHub Actions",
+        "Cloudflare",
+        "Vercel",
+        "GCP",
       ],
     },
   ],
   sectionVisibility: {
     summary: true,
+    experience: true,
     education: true,
     projects: true,
     skills: true,
     additionalInformation: true,
-    experience: false,
   },
   atsExportProfile: {
     summaryMaxWords: 70,
-    maxProjects: 5,
+    maxProjects: 6,
     maxBulletsPerProject: 2,
-    includeExperience: false,
+    includeExperience: true,
   },
-  experience: [],
+  experience: [
+    {
+      id: "rawinlab-coop",
+      role: "นักศึกษาฝึกงานสหกิจศึกษา Software Engineer",
+      company: "RawinLab, กรุงเทพมหานคร",
+      period: "มิ.ย. 2026 - ต.ค. 2026",
+      description: [
+        "พัฒนาระบบภายในองค์กร ได้แก่ Agentic HRM, Performance Management System (PMS) และ Helpdesk/Ticket System ด้วย TypeScript, Next.js และ PostgreSQL",
+        "พัฒนา Slack AI Agent เชื่อมต่อ Odoo ERP พร้อมกลไกยืนยันแบบ Human-in-the-Loop และมีส่วนร่วมพัฒนา PingToMe (แพลตฟอร์ม Short-link, QR, Bio-page และ Campaign รองรับ MCP และ OAuth 2.0)",
+      ],
+    },
+    {
+      id: "junior-se",
+      role: "Junior Software Engineer",
+      company: "Web Application Engineering",
+      period: "มิ.ย. 2025",
+      description: [
+        "พัฒนาและดูแลเว็บแอปพลิเคชัน Full-stack ด้วย TypeScript และระบบฐานข้อมูลเชิงสัมพันธ์",
+        "เน้นสัญญา API ที่ชัดเจน ความถูกต้องของข้อมูล และสถาปัตยกรรมโค้ดที่ดูแลรักษาง่าย",
+      ],
+    },
+  ],
   education: [
     {
       id: "ru-cs",
-      degree: "วิทยาการคอมพิวเตอร์",
+      degree: "วิทยาการคอมพิวเตอร์ (ชั้นปีที่ 4)",
       institution: "มหาวิทยาลัยรามคำแหง คณะวิทยาศาสตร์",
       year: "คาดว่าจะสำเร็จการศึกษา: 2027",
       details: [
-        "รายวิชาที่เกี่ยวข้อง: Software Engineering, Algorithm Design and Analysis, System Analysis and Design, Data Mining, Database, Design Pattern",
+        "รายวิชาที่เกี่ยวข้อง: Software Engineering, Algorithm Design and Analysis, System Analysis and Design, Data Mining, Database, Design Patterns",
       ],
     },
   ],
   keyProjects: [
     {
-      "id": "uaps",
-      "title": "Universal Academic Portfolio System (UAPs)",
-      "repoUrl": "https://github.com/TaiChi112",
-      "description": [
-        "ออกแบบและพัฒนาระบบสร้างเรซูเม่แบบไดนามิก โดยใช้โครงสร้างฐานข้อมูลเชิงสัมพันธ์แบบบรรทัดฐาน (Normalized Relational Database) เพื่อจัดการทักษะและประสบการณ์ของผู้ใช้ให้มีความยืดหยุ่นและปลอดภัย",
-        "เพิ่มโอกาสการได้งานของผู้สมัครโดยสร้างเอกสารเรซูเม่ที่ปรับแต่งให้ตรงกับ Job Description อัตโนมัติ พร้อมวางโครงสร้างสถาปัตยกรรมซอฟต์แวร์เพื่อรองรับการจับคู่งานด้วย LLM ในอนาคต",
-        "Tech Stack: TypeScript • Express.js • PostgreSQL • Prisma • React • PDF Generation"
+      id: "personal-data-center",
+      title: "Personal Data Center",
+      description: [
+        "พัฒนา Personal AI Control Plane แบบ Local-first รวมการเชื่อมต่อ MCP แบบหลาย Transport (stdio + Streamable HTTP/SSE) พร้อมแยก Environment ด้วย allowlist และระบบ Transaction ที่ต้องผ่านการอนุมัติ",
+        "ใช้ SQLite (WAL + FTS5) สำหรับการจัดดัชนีและค้นหาในเครื่อง พร้อม Idempotent Migration และ Graceful Degradation",
       ],
-      "timeline": {
-        "start": "2024-06",
-        "status": "present"
-      }
+      timeline: {
+        start: "2026-12",
+        status: "present",
+      },
     },
     {
-      "id": "calendar-agent",
-      "title": "Google Calendar AI Agent (MCP)",
-      "repoUrl": "https://github.com/TaiChi112",
-      "description": [
-        "พัฒนา AI Agent ด้วย Python และ Model Context Protocol (MCP) เพื่อรองรับและประมวลผลคำสั่งภาษาธรรมชาติ (Natural Language) สำหรับการจัดการตารางนัดหมาย",
-        "เชื่อมต่อระบบเข้ากับ Google Calendar API เพื่อสร้างตารางงานและตรวจสอบเวลาซ้อนทับแบบเรียลไทม์ ซึ่งช่วยลดระยะเวลาและความผิดพลาดจากการจัดการตารางงานด้วยตนเองได้อย่างมีนัยสำคัญ",
-        "Tech Stack: Python • FastAPI • Model Context Protocol (MCP) • Google Calendar API • Gemini AI • Next.js"
+      id: "pr-gatekeeper-saas",
+      title: "PR Gatekeeper SaaS",
+      repoUrl: "https://gatekeeper.taichi112.works",
+      description: [
+        "พัฒนาเอนจินตรวจสอบนโยบาย Pull Request แบบ Deterministic และรับ GitHub App Webhooks ด้วย TypeScript, Bun, Next.js และ Neon PostgreSQL",
+        "Deploy ผ่าน Cloudflare และ GCP พร้อมระบบป้องกันการประมวลผล Webhook ซ้ำ",
       ],
-      "timeline": {
-        "start": "2024-12",
-        "status": "present"
-      }
+      timeline: {
+        start: "2026-11",
+        status: "present",
+      },
     },
     {
-      "id": "scaffolding-cli",
-      "title": "Project Scaffolding CLI Tool (MVP)",
-      "repoUrl": "https://github.com/TaiChi112",
-      "description": [
-        "สร้างเครื่องมือ Command Line Interface (CLI) เพื่อทำระบบอัตโนมัติในการตั้งต้นโครงสร้างโปรเจกต์ซอฟต์แวร์ ช่วยลดระยะเวลาและลดความซ้ำซ้อนในกระบวนการทำงาน",
-        "ออกแบบสถาปัตยกรรมระบบให้มีความยืดหยุ่นสูง เพื่อรองรับการบูรณาการเทคโนโลยี LLM ในอนาคต ซึ่งจะช่วยให้นักพัฒนาสามารถสร้างโครงสร้างโปรเจกต์ได้ผ่านคำสั่งภาษาธรรมชาติ",
-        "Tech Stack: TypeScript • Bun • Elysia • Prisma • Google Gemini API • CLI Development"
+      id: "sme-ops-mcp",
+      title: "SME Ops MCP",
+      description: [
+        "ออกแบบแพลตฟอร์ม B2B SME แบบ Dual-surface ใช้ Domain Core เดียวกันระหว่าง Next.js Web UI และ Stateless OAuth 2.1 PKCE Streamable HTTP MCP Server",
+        "ใช้กลไก 2-phase HMAC Confirm-gate ก่อนยืนยันคำสั่งที่เปลี่ยนแปลงข้อมูล",
       ],
-      "timeline": {
-        "start": "2024-05",
-        "status": "present"
-      }
+      timeline: {
+        start: "2026-12",
+        status: "present",
+      },
     },
     {
-      "id": "ocr-pipeline",
-      "title": "AI-Powered Manga OCR and Translation Pipeline (HITL)",
-      "repoUrl": "https://github.com/TaiChi112",
-      "description": [
-        "พัฒนาระบบประมวลผลข้อมูลแบบ End-to-End Pipeline ด้วยภาษา Python โดยผสานเทคโนโลยี Image Processing และ Optical Character Recognition (OCR) เพื่อสกัดข้อความจากภาพคอมิกอัตโนมัติ",
-        "ประยุกต์ใช้กระบวนการทำงานแบบ Human-in-the-Loop (HITL) เข้ากับระบบแปลภาษาอังกฤษเป็นไทย เพื่อเพิ่มความแม่นยำของบริบทและยกระดับการควบคุมคุณภาพผลงานแปล",
-        "Tech Stack: Python • OpenCV • Tesseract OCR • Image Processing • CLI Interface"
+      id: "rawinlab-enterprise-suite",
+      title: "RawinLab Enterprise Suite",
+      description: [
+        "พัฒนาระบบ Agentic HRM, PMS, Helpdesk/Ticket System และ Slack AI Agent ที่เชื่อมต่อ Odoo ERP ระหว่างฝึกงานสหกิจศึกษาที่ RawinLab (มิ.ย.-ต.ค. 2026)",
+        "ห่อหุ้ม Odoo ERP API ด้วย Typed Adapter พร้อม Human-in-the-Loop สำหรับการแก้ไขข้อมูลสำคัญ",
       ],
-      "timeline": {
-        "start": "2024-08",
-        "status": "present"
-      }
+      timeline: {
+        start: "2026-10",
+        status: "maintenance",
+      },
     },
     {
-      "id": "personal-website",
-      "title": "Personal Website (Design Pattern Playground)",
-      "repoUrl": "https://github.com/TaiChi112/personal-profile-prototype",
-      "description": [
-        "พัฒนาเว็บไซต์พอร์ตโฟลิโอแบบใช้งานจริงด้วย TypeScript และ Next.js เพื่อใช้เป็นพื้นที่ทดสอบและแสดงผลงานเชิงปฏิบัติสำหรับการประยุกต์ใช้ Software Design Patterns ระดับสูง",
-        "ประยุกต์ใช้รูปแบบการออกแบบสถาปัตยกรรมตามมาตรฐาน GoF (Factory, Builder, Visitor) เพื่อปรับปรุงโครงสร้างโค้ดให้ง่ายต่อการบำรุงรักษาและสามารถรองรับการขยายตัวได้อย่างมีประสิทธิภาพ",
-        "Tech Stack: TypeScript • Next.js 16 • React 19 • Prisma • PostgreSQL • Tailwind CSS • Docker • GitHub Actions (CI/CD)"
+      id: "uaps",
+      title: "Universal Academic Portfolio System (UAPs)",
+      repoUrl: "https://github.com/TaiChi112/UAPs",
+      description: [
+        "ออกแบบฐานข้อมูลเชิงสัมพันธ์ PostgreSQL ร่วมกับ Prisma เพื่อจัดการทักษะและประสบการณ์สำหรับสร้างเรซูเม่ตามตำแหน่งงาน",
+        "พัฒนาด้วย TypeScript และ React เพื่อรองรับการจัดโครงสร้างข้อมูลอย่างเป็นระบบ",
       ],
-      "timeline": {
-        "start": "2024-10",
-        "status": "present"
-      }
+      timeline: {
+        start: "2026-03",
+        status: "maintenance",
+      },
     },
     {
-      "id": "phygital-platform",
-      "title": "AI-Powered Phygital Icebreaker Platform",
-      "repoUrl": "https://github.com/TaiChi112",
-      "description": [
-        "พัฒนาแพลตฟอร์ม Phygital ที่ผสานประสบการณ์การใช้งานระหว่างโลกออนไลน์และออฟไลน์ เพื่อแก้ไขปัญหาการมีส่วนร่วมต่ำในงานกิจกรรมเครือข่าย (Networking Events)",
-        "บูรณาการระบบ AI เพื่อสร้างและสุ่มคำถามสำหรับละลายพฤติกรรม (Icebreaker) โดยอ้างอิงตามกลุ่มความสนใจเฉพาะด้าน (เช่น Computer Science, Data Science) เพื่อยกระดับคุณภาพและเพิ่มประสิทธิภาพในการเริ่มต้นบทสนทนา",
-        "Tech Stack: Next.js • FastAPI • WebSocket • LLM (Gemini/Claude) • Real-time Leaderboard • React"
+      id: "personal-website",
+      title: "Personal Portfolio (taichi112.works)",
+      repoUrl: "https://github.com/TaiChi112/Personal-Profile-Prototype",
+      description: [
+        "พัฒนาด้วย Next.js, TypeScript, Better Auth, Neon PostgreSQL และ Keystatic MDX โดยประยุกต์ใช้ GoF Patterns (Factory, Builder, Visitor)",
+        "ย้ายระบบยืนยันตัวตนจาก Auth.js v5 เป็น Better Auth พร้อม OAuth-only Admin RBAC",
       ],
-      "timeline": {
-        "start": "2024-09",
-        "status": "present"
-      }
-    }
+      timeline: {
+        start: "2026-01",
+        status: "present",
+      },
+    },
   ],
   additionalInformation: [
-    "ความสามารถด้านภาษา: Thai (Native), English (Intermediate)",
+    "ความสามารถด้านภาษา: ไทย (เจ้าของภาษา), อังกฤษ",
   ],
   contact: {
     phone: "+66 96 910 7926",
@@ -513,12 +477,11 @@ export const INTERNSHIP_RESUME_TH: InternshipResumeData = {
     location: "กรุงเทพมหานคร, ประเทศไทย",
     linkedin: "linkedin.com/in/anothai-vichapaiboon-a88790260",
     github: "github.com/TaiChi112",
-    portfolio: "personal-profile-prototype.vercel.app",
+    portfolio: "taichi112.works",
   },
 };
 
-export const INTERNSHIP_RESUMES: Record<ResumeLanguage, InternshipResumeData> =
-{
+export const INTERNSHIP_RESUMES: Record<ResumeLanguage, InternshipResumeData> = {
   en: INTERNSHIP_RESUME_EN,
   th: INTERNSHIP_RESUME_TH,
 };

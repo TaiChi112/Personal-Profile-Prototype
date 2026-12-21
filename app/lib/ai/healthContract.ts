@@ -72,7 +72,7 @@ export const KNOWN_AI_BRIDGE_ROUTES: readonly KnownAiBridgeRoute[] = [
     routeKey: "terminal:stream",
     endpoint: "/api/terminal",
     provider: "gemini",
-    description: "Interactive OS Terminal cyberpunk sysadmin stream",
+    description: "Interactive taichi112.works engineering CLI stream",
   },
   {
     routeKey: "webhooks:line-ai",
