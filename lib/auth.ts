@@ -23,7 +23,7 @@ const resolvedSecret =
         ? "local-dev-ephemeral-auth-secret-do-not-use-in-prod"
         : undefined;
 
-function normalizeOrigin(raw: string | undefined): string | null {
+export function normalizeOrigin(raw: string | undefined): string | null {
   const trimmed = raw?.trim();
   if (!trimmed) {
     return null;
@@ -39,23 +39,46 @@ function normalizeOrigin(raw: string | undefined): string | null {
   }
 }
 
-const resolvedBaseURL =
-  normalizeOrigin(process.env.BETTER_AUTH_URL) ??
-  normalizeOrigin(process.env.AUTH_URL) ??
-  normalizeOrigin(process.env.NEXTAUTH_URL) ??
-  normalizeOrigin(process.env.VERCEL_URL) ??
-  "http://localhost:3000";
+export function resolveAuthBaseURL(
+  env: Record<string, string | undefined> = process.env,
+): string {
+  return (
+    normalizeOrigin(env.BETTER_AUTH_URL) ??
+    normalizeOrigin(env.AUTH_URL) ??
+    normalizeOrigin(env.NEXTAUTH_URL) ??
+    normalizeOrigin(env.VERCEL_PROJECT_PRODUCTION_URL) ??
+    normalizeOrigin(env.VERCEL_URL) ??
+    "http://localhost:3000"
+  );
+}
 
-const trustedOrigins = Array.from(
-  new Set(
-    [
-      resolvedBaseURL,
-      normalizeOrigin(process.env.VERCEL_URL),
-      normalizeOrigin(process.env.VERCEL_BRANCH_URL),
-      normalizeOrigin(process.env.VERCEL_PROJECT_PRODUCTION_URL),
-    ].filter((origin): origin is string => origin !== null),
-  ),
-);
+export function resolveTrustedOrigins(
+  env: Record<string, string | undefined> = process.env,
+  baseURL: string = resolveAuthBaseURL(env),
+): string[] {
+  const devOrigins =
+    env.NODE_ENV !== "production"
+      ? ["http://localhost:3000", "http://127.0.0.1:3000"]
+      : [];
+
+  return Array.from(
+    new Set(
+      [
+        baseURL,
+        normalizeOrigin(env.VERCEL_PROJECT_PRODUCTION_URL),
+        normalizeOrigin(env.VERCEL_URL),
+        normalizeOrigin(env.VERCEL_BRANCH_URL),
+        "https://taichi112.vercel.app",
+        "https://taichi112.works",
+        "https://www.taichi112.works",
+        ...devOrigins,
+      ].filter((origin): origin is string => origin !== null),
+    ),
+  );
+}
+
+const resolvedBaseURL = resolveAuthBaseURL(process.env);
+const trustedOrigins = resolveTrustedOrigins(process.env, resolvedBaseURL);
 
 export interface SafeAuthUser {
   id: string;

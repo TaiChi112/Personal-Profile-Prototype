@@ -1,14 +1,21 @@
 name: Continuous Deployment (CD)
 
-# 🚀 ไฟล์นี้จะทำงานเฉพาะตอนที่คุณ Push หรือ Merge โค้ดเข้า branch 'main' เท่านั้น
-# ซึ่งหมายความว่าโค้ดชุดนี้ผ่านด่านตรวจ (ci.yml) มาเรียบร้อยแล้ว
+# Runs on pushes to main to build and publish the container image.
+# Legacy VM SSH deploys are gated behind manual workflow_dispatch.
 on:
   push:
     branches:
       - main
+  workflow_dispatch:
+    inputs:
+      deploy_legacy_vms:
+        description: "Run legacy SSH deploys to GCP and Azure VMs"
+        required: false
+        type: boolean
+        default: false
 
 jobs:
-  # 🏭 Job 1: โรงงานประกอบตู้ (ทำบนเครื่องเซิร์ฟเวอร์สุดแรงของ GitHub)
+  # Job 1: Build and push container image to GHCR
   build-and-push:
     runs-on: ubuntu-latest
     permissions:
@@ -33,8 +40,9 @@ jobs:
           push: true
           tags: ghcr.io/taichi112/personal-profile-app:latest
 
-  # 🚚 Job 2: หุ่นยนต์ส่งของไปที่ Google Cloud (GCP)
+  # Job 2: Legacy SSH deploy to GCP VM (manual opt-in only)
   deploy-gcp:
+    if: github.event_name == 'workflow_dispatch' && inputs.deploy_legacy_vms == true
     needs: build-and-push
     runs-on: ubuntu-latest
     steps:
@@ -58,18 +66,19 @@ jobs:
             docker compose -f docker-compose.prod.yml pull app
             docker compose -f docker-compose.prod.yml up -d
 
-  # 🚀 Job 3: หุ่นยนต์ส่งของไปที่ Azure (ฐานทัพใหม่ - RAM 1GB)
+  # Job 3: Legacy SSH deploy to Azure VM (manual opt-in only)
   deploy-azure:
+    if: github.event_name == 'workflow_dispatch' && inputs.deploy_legacy_vms == true
     needs: build-and-push
     runs-on: ubuntu-latest
     steps:
       - name: Check if Secret is Empty
         run: |
           if [ -z "${{ secrets.AZURE_SSH_KEY }}" ]; then
-            echo "🚨 พังพินาศ! หุ่นยนต์มองไม่เห็นกุญแจ AZURE_SSH_KEY"
+            echo "ERROR: AZURE_SSH_KEY secret is not configured"
             exit 1
           else
-            echo "✅ เยี่ยม! หุ่นยนต์เจอกุญแจแล้ว"
+            echo "OK: AZURE_SSH_KEY secret is present"
           fi
 
       - name: Deploying to Azure via SSH
