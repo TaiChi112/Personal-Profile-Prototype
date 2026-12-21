@@ -51,7 +51,7 @@ export default async function DocsRootLayout({
   ];
 
   return (
-    <RootProvider i18n={i18n.provider(tab)}>
+    <RootProvider i18n={i18n.provider(tab)} theme={{ enabled: false }}>
       <div className="relative min-h-screen">
         <DocsClientBackground />
 

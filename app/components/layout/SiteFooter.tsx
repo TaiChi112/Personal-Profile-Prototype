@@ -1,6 +1,11 @@
+"use client";
+
 import Link from "next/link";
+import { useSessionStore } from "@/app/store/useSessionStore";
 
 export function SiteFooter() {
+  const isAdmin = useSessionStore((s) => s.isAdmin);
+
   return (
     <footer className="print:hidden border-t border-slate-200 dark:border-slate-800/80 bg-white/40 dark:bg-slate-950/60 mt-16">
       <div className="max-w-6xl mx-auto px-4 py-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-slate-600 dark:text-slate-400">
@@ -35,12 +40,14 @@ export function SiteFooter() {
           </a>
         </div>
 
-        <Link
-          href="/admin"
-          className="text-xs text-slate-400 dark:text-slate-600 hover:text-slate-600 dark:hover:text-slate-400 transition-colors"
-        >
-          Admin
-        </Link>
+        {isAdmin && (
+          <Link
+            href="/admin"
+            className="text-xs text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 transition-colors"
+          >
+            Admin
+          </Link>
+        )}
       </div>
     </footer>
   );
