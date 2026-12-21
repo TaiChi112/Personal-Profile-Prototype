@@ -33,7 +33,7 @@ This article is a work in progress and may contain incomplete information or ina
 | **Speckle Noise**       | พบในภาพ Ultrasound           | Adaptive Filtering             |
 | **Poisson Noise**       | เกิดจากการนับโฟตอนในภาพ      | Variance Stabilizing Transform |
 
-💡 **ฝึกปฏิบัติ**:
+**ฝึกปฏิบัติ**:
 ```python
 # ตัวอย่าง Code ลดสัญญาณรบกวนด้วย OpenCV
 import cv2
@@ -71,7 +71,7 @@ print("PSNR NLM:", psnr(img, nlm_blur))
 | Out of Focus            | Laplacian Sharpening, Unsharp Masking        |
 | Camera Shake            | Blind Deconvolution                          |
 
-💡 **ฝึกปฏิบัติ**:
+**ฝึกปฏิบัติ**:
 ```python
 # ตัวอย่าง Code การแก้ภาพเบลอ
 import cv2
@@ -110,7 +110,7 @@ cv2.waitKey(0)
 | CLAHE (Contrast Limited Adaptive Histogram Equalization) | เหมาะสำหรับภาพทางการแพทย์            |
 | Gamma Correction                                         | ใช้กับภาพที่สว่างเกินไปหรือมืดเกินไป |
 
-💡 **ฝึกปฏิบัติ**:
+**ฝึกปฏิบัติ**:
 ```python
 # ตัวอย่าง Code การปรับคอนทราสต์
 import cv2
@@ -152,7 +152,7 @@ cv2.waitKey(0)
 | Canny Edge Detection        | ต้องการขอบที่คมและลด noise |
 | Laplacian of Gaussian (LoG) | ภาพที่มีรายละเอียดสูง      |
 
-💡 **ฝึกปฏิบัติ**:
+**ฝึกปฏิบัติ**:
 ```python
 # ตัวอย่าง Code การหาขอบภาพ
 import cv2
@@ -197,7 +197,7 @@ cv2.waitKey(0)
 | Barrel Distortion (ขอบภาพพองออก)     | Camera Calibration + Remapping |
 | Pincushion Distortion (ขอบภาพหดเข้า) | Camera Calibration             |
 
-💡 **ฝึกปฏิบัติ**:
+**ฝึกปฏิบัติ**:
 ```python
 # ตัวอย่าง Code การแก้ไขภาพบิดเบี้ยว
 import cv2
@@ -238,7 +238,7 @@ cv2.waitKey(0)
 | Watershed Segmentation  | แยกวัตถุที่ทับซ้อนกัน |
 | GrabCut                 | แยกวัตถุซับซ้อน       |
 
-💡 **ฝึกปฏิบัติ**:
+**ฝึกปฏิบัติ**:
 ```python
 # ตัวอย่าง Code การทำ Segmentation
 import cv2
@@ -287,7 +287,7 @@ cv2.waitKey(0)
 | Highlights               | Highlight Recovery Techniques          |
 | Low Light               | Multi-Scale Retinex                    |
 
-💡 **ฝึกปฏิบัติ**:
+**ฝึกปฏิบัติ**:
 ```python
 # ตัวอย่าง Code แก้ปัญหาแสงไม่สม่ำเสมอ
 import cv2
@@ -330,7 +330,7 @@ cv2.waitKey(0)
 | ต้องการเน้นเฉพาะสี | Masking + Color Space Conversion (BGR → HSV) |
 | Color Cast         | Color Transfer, Color Grading                |
 
-💡 **ฝึกปฏิบัติ**:
+**ฝึกปฏิบัติ**:
 ```python
 # ตัวอย่าง Code การแก้ไขปัญหาสี
 import cv2
@@ -410,7 +410,7 @@ cv2.waitKey(0)
 | Low Saturation          | Saturation Adjustment                  |
 | Mixed Lighting Sources  | Color Temperature Correction           |
 
-💡 **ฝึกปฏิบัติ**:
+**ฝึกปฏิบัติ**:
 ```python
 # ตัวอย่าง Code การปรับแต่งสีด้วย LAB Color Space
 import cv2
@@ -464,7 +464,7 @@ cv2.waitKey(0)
 | Color Banding           | Dithering, Color Space Transformation |
 | JPEG Compression        | JPEG Artifact Removal Filters         |
 
-💡 **ฝึกปฏิบัติ**:
+**ฝึกปฏิบัติ**:
 ```python
 # ตัวอย่าง Code การลด Compression Artifacts
 import cv2
@@ -507,7 +507,7 @@ cv2.waitKey(0)
 | ESRGAN                      | พัฒนาจาก SRGAN ให้ได้ผลดีกว่า                   |
 | Real-ESRGAN                 | เวอร์ชันล่าสุด ทำงานได้ดีกับภาพจริง             |
 
-💡 **หมายเหตุ**:
+**หมายเหตุ**:
 - PSNR (Peak Signal-to-Noise Ratio) และ SSIM (Structural Similarity Index) เป็นมาตรฐานที่ใช้วัดคุณภาพของภาพหลังการประมวลผล
 - ลองใช้ OpenCV หรือ scikit-image ในการทดลองเทคนิคต่าง ๆ เหล่านี้ เพื่อเพิ่มทักษะและความเข้าใจใน Digital Image Processing (DIP) อย่างครบถ้วน
 

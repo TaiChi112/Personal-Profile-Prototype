@@ -29,7 +29,7 @@ An educational psychologist wants to find relationships like "Children who answe
 
 **Problem:** Algorithms for Association Analysis (like Apriori) require **Binary (0/1)** data indicating "whether this item is in the basket or not".
 
-<Callout title="💡 Solution" type="info">
+<Callout title="Solution" type="info">
 We must transform the data using **One-Hot Encoding** (spreading options into new columns).
 </Callout>
 
@@ -56,7 +56,7 @@ Suppose there are only 2 questions (Q1, Q2) and options A, B.
 
 **Calculation:** 100 questions × 4 choices = 400 columns (Items).
 
-<Callout title="⚠️ Note" type="warn">
+<Callout title="Note" type="warn">
 This data will be highly **Sparse** because out of these 400 columns, 1 student will have a value of "1" in only 100 slots (equal to number of questions). The other 300 slots will be "0".
 </Callout>
 
@@ -70,7 +70,7 @@ Between adjacent days (Day t and Day t+1), which dataset has a higher Correlatio
 
 ### Answer
 
-<Callout title="✅ Answer" type="success">
+<Callout title="Answer" type="success">
 **Daily Temperature** has a higher correlation for adjacent days.
 </Callout>
 

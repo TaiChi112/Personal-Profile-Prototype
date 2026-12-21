@@ -72,16 +72,16 @@ The problem provides a Decision Tree along with Training data (10 rows) and Vali
 |---|---
 
 |---|---|------|-------|------|
-| 1 | 0 | 0 | 0 | (+) | + | ✅ Correct |
-| 2 | 0 | 0 | 1 | (+) | + | ✅ Correct |
-| 3 | 0 | 1 | 0 | (+) | - | ❌ Incorrect |
-| 4 | 0 | 1 | 1 | (-) | - | ✅ Correct |
-| 5 | 1 | 0 | 0 | (+) | + | ✅ Correct |
-| 6 | 1 | 0 | 0 | (+) | + | ✅ Correct |
-| 7 | 1 | 1 | 0 | (-) | + | ❌ Incorrect |
-| 8 | 1 | 0 | 1 | (+) | - | ❌ Incorrect |
-| 9 | 1 | 1 | 0 | (-) | + | ❌ Incorrect |
-| 10 | 1 | 1 | 0 | (-) | + | ❌ Incorrect |
+| 1 | 0 | 0 | 0 | (+) | + | Correct |
+| 2 | 0 | 0 | 1 | (+) | + | Correct |
+| 3 | 0 | 1 | 0 | (+) | - | Incorrect |
+| 4 | 0 | 1 | 1 | (-) | - | Correct |
+| 5 | 1 | 0 | 0 | (+) | + | Correct |
+| 6 | 1 | 0 | 0 | (+) | + | Correct |
+| 7 | 1 | 1 | 0 | (-) | + | Incorrect |
+| 8 | 1 | 0 | 1 | (+) | - | Incorrect |
+| 9 | 1 | 1 | 0 | (-) | + | Incorrect |
+| 10 | 1 | 1 | 0 | (-) | + | Incorrect |
 
 #### Data Summary
 
@@ -123,13 +123,13 @@ This method uses the Validation dataset to measure actual performance.
 |---|---
 
 |---|---|------|-------|------|
-| 11 | 0 | 0 | 0 | (+) | + | ✅ Correct |
-| 12 | 0 | 1 | 1 | (+) | - | ❌ Incorrect |
-| 13 | 1 | 1 | 0 | (+) | + | ✅ Correct |
-| 14 | 1 | 0 | 1 | (-) | - | ✅ Correct |
-| 15 | 1 | 0 | 0 | (+) | + | ✅ Correct |
+| 11 | 0 | 0 | 0 | (+) | + | Correct |
+| 12 | 0 | 1 | 1 | (+) | - | Incorrect |
+| 13 | 1 | 1 | 0 | (+) | + | Correct |
+| 14 | 1 | 0 | 1 | (-) | - | Correct |
+| 15 | 1 | 0 | 0 | (+) | + | Correct |
 
-<Callout title="📊 Evaluation Result" type="info">
+<Callout title="Evaluation Result" type="info">
 Mispredicted **1 item** (Item 12) out of **5 items**
 </Callout>
 
@@ -156,7 +156,7 @@ The LOO method pulls data out 1 by 1 to be the Test Set, then Trains with the re
 - **Remaining Training Set:** 49 (+) and 50 (-)
 - **Majority Class:** Negative (-) (because 50 > 49)
 - **Model Predicts:** (-)
-- **Result:** Test instance is (+) but Model predicted (-) → ❌ Incorrect
+- **Result:**Test instance is (+) but Model predicted (-) →  Incorrect
 - *(This happens all 50 times a positive instance is pulled out)*
 
 #### Case 2: Pull out a Negative (-) to Test
@@ -164,12 +164,12 @@ The LOO method pulls data out 1 by 1 to be the Test Set, then Trains with the re
 - **Remaining Training Set:** 50 (+) and 49 (-)
 - **Majority Class:** Positive (+) (because 50 > 49)
 - **Model Predicts:** (+)
-- **Result:** Test instance is (-) but Model predicted (+) → ❌ Incorrect
+- **Result:**Test instance is (-) but Model predicted (+) →  Incorrect
 - *(This happens all 50 times a negative instance is pulled out)*
 
 #### Conclusion
 
-<Callout title="⚠️ Result" type="warn">
+<Callout title="Result" type="warn">
 Incorrect every single time for all 100 rounds.
 </Callout>
 
@@ -201,7 +201,7 @@ This method splits data into 2 equal piles while maintaining the Class proportio
 
 #### Conclusion
 
-<Callout title="📊 Result" type="info">
+<Callout title="Result" type="info">
 Total incorrect **50 items** out of **100 items**
 </Callout>
 
@@ -213,7 +213,7 @@ $$\text{Error Rate} = \frac{50}{100} = \mathbf{0.5} \, (50\%)$$
 
 #### Answer
 
-<Callout title="✅ 2-fold Stratified Cross-validation is more reliable" type="success">
+<Callout title="2-fold Stratified Cross-validation is more reliable" type="success">
 More reliable
 </Callout>
 
