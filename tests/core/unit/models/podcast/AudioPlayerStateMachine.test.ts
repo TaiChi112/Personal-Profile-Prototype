@@ -9,14 +9,14 @@ describe('AudioPlayerStateMachine', () => {
 
   const mockTrack: PodcastEpisode = {
     id: 'ep-1',
-    type: 'podcast',
     title: 'Design Patterns',
     description: 'Talking about state pattern',
     date: '2024-01-01',
     meta: ['Podcast'],
     audioUrl: '/audio.mp3',
-    duration: '10:00'
-  };
+    duration: '10:00',
+    tags: ['podcast'],
+  } as PodcastEpisode;
 
   beforeEach(() => {
     uiCallbackMock = mock();

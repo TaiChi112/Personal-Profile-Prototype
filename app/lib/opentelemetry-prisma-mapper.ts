@@ -28,12 +28,13 @@ export function getOpenTelemetryPrismaExtension() {
                 const result = await query(args);
                 span.setStatus({ code: SpanStatusCode.OK });
                 return result;
-              } catch (error: any) {
+              } catch (error: unknown) {
+                const err = error instanceof Error ? error : new Error(String(error));
                 span.setStatus({
                   code: SpanStatusCode.ERROR,
-                  message: error.message,
+                  message: err.message,
                 });
-                span.recordException(error);
+                span.recordException(err);
                 throw error;
               } finally {
                 span.end();

@@ -2,7 +2,7 @@ export interface SyncTask {
   id: string;
   url: string;
   method: string;
-  body: any;
+  body: unknown;
   timestamp: number;
 }
 

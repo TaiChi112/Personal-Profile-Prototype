@@ -62,9 +62,13 @@ export function useYjsReconnection(options: UseYjsReconnectionOptions = {}) {
 
   // Initial connect if autoConnect is true and we're disconnected without any retries
   useEffect(() => {
-    if (autoConnect && status === 'disconnected' && retryCount === 0) {
-      connect();
+    if (!autoConnect || status !== 'disconnected' || retryCount !== 0) {
+      return;
     }
+    const timer = setTimeout(() => {
+      connect();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [autoConnect, status, retryCount, connect]);
 
   return {

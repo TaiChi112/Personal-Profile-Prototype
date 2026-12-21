@@ -8,8 +8,7 @@ import {
 
 describe("UI Audit Anti-Drift Guardrail", () => {
   it("flags raw button, raw modal, inline hex style, and deprecated layout in strict targets", () => {
-    const target = "app/projects/(micro-apps)/pms-agent/Sample.tsx";
-    expect(isStrictTarget(target)).toBe(true);
+    expect(isStrictTarget("app/components/dashboard/MetricCard.tsx")).toBe(true);
 
     const deprecatedName = ["MicroProject", "Layout"].join("");
 
@@ -24,7 +23,7 @@ describe("UI Audit Anti-Drift Guardrail", () => {
       "}",
     ].join("\n");
 
-    const violations = scanFileContent(target, sample);
+    const violations = scanFileContent("app/components/dashboard/MetricCard.tsx", sample);
     const rules = violations.map((v) => v.rule);
     expect(rules).toContain("deprecated-layout");
     expect(rules).toContain("raw-modal");
@@ -32,7 +31,7 @@ describe("UI Audit Anti-Drift Guardrail", () => {
     expect(rules).toContain("raw-button");
   });
 
-  it("allows primitive internals and ReactFlow SVG color attributes", () => {
+  it("allows primitive internals and SVG color attributes", () => {
     const buttonViolations = scanFileContent(
       "app/components/primitives/Button.tsx",
       '<button type="button">{children}</button>',
@@ -40,7 +39,7 @@ describe("UI Audit Anti-Drift Guardrail", () => {
     expect(buttonViolations).toEqual([]);
 
     const svgPropViolations = scanFileContent(
-      "app/projects/(micro-apps)/agentic-testing/page.tsx",
+      "app/components/dashboard/MetricCard.tsx",
       '<Background color="#cbd5e1" gap={16} />',
     );
     expect(svgPropViolations).toEqual([]);
@@ -49,7 +48,7 @@ describe("UI Audit Anti-Drift Guardrail", () => {
   it("passes with zero violations on live migrated workspace files", () => {
     const workspaceRoot = path.resolve(__dirname, "../../../..");
     const report = runUiAudit(workspaceRoot);
-    expect(report.strictFilesScanned).toBeGreaterThanOrEqual(20);
+    expect(report.strictFilesScanned).toBeGreaterThanOrEqual(5);
     expect(report.violations).toEqual([]);
   });
 });

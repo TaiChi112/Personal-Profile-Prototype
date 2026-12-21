@@ -1,7 +1,8 @@
 import { expect, test, describe, mock, beforeEach } from 'bun:test';
 
 // Create mock function for auth
-const mockAuth = mock(() => Promise.resolve(null));
+type MockSessionResult = { user?: { name: string; role: string }; expires: string } | null;
+const mockAuth = mock((): Promise<MockSessionResult> => Promise.resolve(null));
 
 // Mock the Better Auth session helper module
 mock.module('@/lib/auth-session', () => ({
@@ -43,7 +44,7 @@ describe('Session Guards', () => {
       const result = await requireAuthenticatedSession();
       
       expect(result.error).toBeNull();
-      expect(result.session).toEqual(validSession);
+      expect(result.session as unknown).toEqual(validSession);
     });
   });
 

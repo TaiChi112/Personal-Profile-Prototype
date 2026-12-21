@@ -148,16 +148,12 @@ async function main() {
     where: { email: viewerEmail },
     update: {
       role: 'viewer',
-      provider: 'credentials',
-      providerAccountId: viewerEmail,
       name: 'HTTP Viewer',
     },
     create: {
       email: viewerEmail,
       name: 'HTTP Viewer',
       role: 'viewer',
-      provider: 'credentials',
-      providerAccountId: viewerEmail,
     },
   });
 

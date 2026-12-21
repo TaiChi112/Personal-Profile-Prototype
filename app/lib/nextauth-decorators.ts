@@ -1,7 +1,17 @@
-export function withAuth(handler: any) {
-  return async (...args: any[]) => {
-    // Mock session object
-    const session = {
+interface MockAuthSession {
+  user: {
+    id: string;
+    name: string;
+    email: string;
+  };
+  expires: string;
+}
+
+export function withAuth<TArgs extends unknown[], TResult>(
+  handler: (...args: [...TArgs, MockAuthSession]) => TResult | Promise<TResult>,
+) {
+  return async (...args: TArgs) => {
+    const session: MockAuthSession = {
       user: {
         id: "mock-user-id",
         name: "Mock User",
@@ -10,15 +20,6 @@ export function withAuth(handler: any) {
       expires: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
     };
 
-    if (!session) {
-      // Mock unauthorized response if no session
-      return new Response(JSON.stringify({ error: "Unauthorized" }), {
-        status: 401,
-        headers: { "Content-Type": "application/json" },
-      });
-    }
-
-    // Call the original handler with the session injected
     return handler(...args, session);
   };
 }
