@@ -777,6 +777,7 @@ export function createResumeExporters(notify: NotifyFn) {
         element?: HTMLElement,
         options?: PdfExportOptions,
       ) => {
+        void _language;
         try {
           const resume = asExportableResume(data);
           if (!resume) {

@@ -11,6 +11,6 @@ const cloudflareLoader = ({ src, width, quality }: { src: string; width: number;
   return `https://mock.cloudflare.images.com/cdn-cgi/image/${params.join(',')}/${src}`;
 };
 
-export default function NextImageCdnLoader(props: ImageProps) {
-  return <Image {...props} loader={cloudflareLoader} />;
+export default function NextImageCdnLoader({ alt, ...props }: ImageProps) {
+  return <Image {...props} alt={alt} loader={cloudflareLoader} />;
 }

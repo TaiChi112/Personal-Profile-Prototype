@@ -27,7 +27,7 @@ export function ResumeLeadModal({ isOpen, onClose, onSubmit }: ResumeLeadModalPr
     setIsSubmitting(true);
     try {
       await onSubmit({ name, company, email });
-    } catch (err) {
+    } catch {
       setError('Something went wrong. Please try again.');
     } finally {
       setIsSubmitting(false);

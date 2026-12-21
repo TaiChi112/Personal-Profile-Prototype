@@ -26,7 +26,7 @@ export function LiveGitActivity() {
     <div className="mt-16 w-full max-w-3xl mx-auto">
       <h2 className="text-2xl font-semibold mb-8 text-center">Live Git Activity</h2>
       <div className="relative border-l border-gray-200 dark:border-gray-700 ml-3 md:ml-0">
-        {COMMITS.map((commit, index) => (
+        {COMMITS.map((commit) => (
           <div key={commit.id} className="mb-10 ml-6">
             <span className="absolute flex items-center justify-center w-6 h-6 bg-blue-100 rounded-full -left-3 ring-8 ring-white dark:ring-gray-900 dark:bg-blue-900">
               <svg className="w-2.5 h-2.5 text-blue-800 dark:text-blue-300" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="currentColor" viewBox="0 0 20 20">
