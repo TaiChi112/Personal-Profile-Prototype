@@ -86,7 +86,7 @@ jobs:
         run: bun run prisma:generate
 
       - name: Run Database Migrations
-        run: bun run prisma migrate dev --name init
+        run: bun run prisma migrate deploy
 
       - name: Run HTTP CRUD Tests
         run: bun run integration:http-crud
