@@ -1,6 +1,7 @@
 import type { IdeaVaultItem, Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { hashPasscode } from "./crypto";
+import { ensureIdeaVaultTable } from "./seed-service";
 import {
   type CreateVaultItemInput,
   type UpdateVaultItemInput,
@@ -52,6 +53,7 @@ function normalizeNullableUrl(value: string | null | undefined): string | null |
 }
 
 export async function listVaultItems(filters: VaultFilterParams = {}): Promise<VaultItemDTO[]> {
+  await ensureIdeaVaultTable(prisma);
   const where: Prisma.IdeaVaultItemWhereInput = {};
 
   if (filters.stage) where.stage = filters.stage;

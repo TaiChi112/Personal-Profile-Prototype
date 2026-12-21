@@ -9,6 +9,7 @@ import {
   Globe,
   Lock,
   Plus,
+  RefreshCw,
   Search,
   Shield,
   Trash2,
@@ -58,6 +59,7 @@ export function VaultDashboard({ initialItems }: VaultDashboardProps) {
   const [createOpen, setCreateOpen] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [syncing, setSyncing] = useState(false);
   const [notice, setNotice] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
   // Quick-create state
@@ -249,6 +251,42 @@ export function VaultDashboard({ initialItems }: VaultDashboardProps) {
     }
   }
 
+  async function handleSyncArchived() {
+    setSyncing(true);
+    setNotice(null);
+    try {
+      const seedRes = await fetch("/api/admin/vault/seed", { method: "POST" });
+      const seedData = (await seedRes.json()) as {
+        ok?: boolean;
+        inserted?: number;
+        skipped?: number;
+        total?: number;
+        error?: string;
+      };
+      if (!seedRes.ok) {
+        setNotice({ type: "err", text: seedData.error ?? "Failed to sync archived prototypes." });
+        return;
+      }
+
+      const listRes = await fetch("/api/admin/vault", { method: "GET" });
+      if (listRes.ok) {
+        const listData = (await listRes.json()) as { items?: VaultItemDTO[] };
+        if (Array.isArray(listData.items)) {
+          setItems(listData.items);
+        }
+      }
+
+      setNotice({
+        type: "ok",
+        text: `Synced: ${seedData.inserted ?? 0} inserted, ${seedData.skipped ?? 0} skipped, ${seedData.total ?? 0} total.`,
+      });
+    } catch {
+      setNotice({ type: "err", text: "Network error while syncing archived prototypes." });
+    } finally {
+      setSyncing(false);
+    }
+  }
+
   async function handleDelete() {
     if (!selected) return;
     setBusy(true);
@@ -280,13 +318,22 @@ export function VaultDashboard({ initialItems }: VaultDashboardProps) {
               {counts.total} total items ({counts.private} private, {counts.protected} protected, {counts.public} public)
             </p>
           </div>
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2.5">
             <Link
               href="/admin"
               className="px-3.5 py-2 rounded-lg text-sm border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
             >
               Admin Hub
             </Link>
+            <button
+              type="button"
+              onClick={handleSyncArchived}
+              disabled={syncing || busy}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-sm font-medium border border-indigo-300 dark:border-indigo-700 text-indigo-700 dark:text-indigo-300 bg-indigo-50/70 dark:bg-indigo-950/40 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-colors disabled:opacity-50 cursor-pointer"
+            >
+              <RefreshCw className={`w-4 h-4 ${syncing ? "animate-spin" : ""}`} />
+              {syncing ? "Syncing..." : "Sync 62 Archived Prototypes"}
+            </button>
             <button
               type="button"
               onClick={() => setCreateOpen(true)}
@@ -406,8 +453,23 @@ export function VaultDashboard({ initialItems }: VaultDashboardProps) {
         </div>
 
         {filteredItems.length === 0 && (
-          <div className="mt-10 text-center py-12 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-            <p className="text-sm text-slate-600 dark:text-slate-400">No vault items match the current filter.</p>
+          <div className="mt-10 text-center py-12 px-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+            <p className="text-sm text-slate-600 dark:text-slate-400">
+              {items.length === 0
+                ? "Your vault currently has 0 total items. Sync the bundled catalog to populate all 62 archived prototypes."
+                : "No vault items match the current filter."}
+            </p>
+            {items.length === 0 && (
+              <button
+                type="button"
+                onClick={handleSyncArchived}
+                disabled={syncing || busy}
+                className="mt-4 inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium bg-indigo-600 hover:bg-indigo-500 text-white transition-colors disabled:opacity-50 cursor-pointer"
+              >
+                <RefreshCw className={`w-4 h-4 ${syncing ? "animate-spin" : ""}`} />
+                {syncing ? "Syncing..." : "Sync 62 Archived Prototypes"}
+              </button>
+            )}
           </div>
         )}
       </div>
