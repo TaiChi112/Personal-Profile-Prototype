@@ -20,13 +20,16 @@ function LinkedInIcon({ size = 13 }: { readonly size?: number }) {
 }
 import { getInternshipResume, normalizeExternalUrl, validateResumeLinks } from '../../data/resume';
 import type { ResumeLanguage } from '../../data/resume';
+import type { ResumeBundle } from '@/lib/resume/schema';
 import type { StyleFactory, UILabels } from '../../models/theme/ThemeConfig';
 import type { EventType } from '../../services/system/notification/NotificationBridge';
 
 type ResumeSectionProps = {
-  currentStyle: StyleFactory;
-  labels: UILabels;
-  onNotify: (message: string, level: EventType) => void;
+  currentStyle?: StyleFactory;
+  labels?: UILabels;
+  onNotify?: (message: string, level: EventType) => void;
+  initialBundle?: ResumeBundle;
+  previewBanner?: string | null;
 };
 
 type SectionHeadingLabels = {
@@ -80,9 +83,12 @@ function formatTimeline(timeline?: { start: string; status?: string }): string {
   return `${start} | ${status}`;
 }
 
-export function ResumeSection({ onNotify }: Readonly<ResumeSectionProps>) {
+export function ResumeSection({ onNotify, initialBundle, previewBanner }: Readonly<ResumeSectionProps>) {
   const [viewLanguage, setViewLanguage] = useState<ResumeLanguage>('en');
-  const resume = useMemo(() => getInternshipResume(viewLanguage), [viewLanguage]);
+  const resume = useMemo(
+    () => (initialBundle ? initialBundle[viewLanguage] : getInternshipResume(viewLanguage)),
+    [initialBundle, viewLanguage],
+  );
   const headings = SECTION_LABELS[viewLanguage];
 
   useEffect(() => {
@@ -100,7 +106,7 @@ export function ResumeSection({ onNotify }: Readonly<ResumeSectionProps>) {
   };
 
   const handlePrint = () => {
-    onNotify('Preparing printable A4 resume...', 'INFO');
+    onNotify?.('Preparing printable A4 resume...', 'INFO');
     window.print();
   };
 
@@ -114,6 +120,11 @@ export function ResumeSection({ onNotify }: Readonly<ResumeSectionProps>) {
 
   return (
     <div className="min-h-screen bg-[#020617] print:bg-white">
+      {previewBanner ? (
+        <div className="bg-amber-500/15 border-b border-amber-500/30 text-amber-200 text-xs font-medium px-4 py-2 text-center print:hidden">
+          {previewBanner}
+        </div>
+      ) : null}
       <div className="sticky top-16 z-30 bg-slate-950/90 backdrop-blur border-b border-slate-800 print:hidden">
         <div className="max-w-[820px] mx-auto px-4 py-3 flex items-center justify-between gap-4">
           <div

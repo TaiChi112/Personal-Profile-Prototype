@@ -472,3 +472,21 @@ model StateFlowWebhookDelivery {
   @@index([status, nextRetryAt])
   @@map("stateflow_webhook_deliveries")
 }
+
+// --- PR 4: Resume Version History & Owner CRUD ---
+model ResumeVersion {
+  id             String   @id @default(cuid())
+  versionNumber  Int      @unique
+  track          String   @default("default")
+  label          String
+  changeNote     String   @default("")
+  dataJson       Json
+  isPublished    Boolean  @default(false)
+  sourceCommit   String?
+  createdByEmail String?
+  createdAt      DateTime @default(now())
+
+  @@index([isPublished, createdAt])
+  @@index([track])
+  @@map("resume_versions")
+}
