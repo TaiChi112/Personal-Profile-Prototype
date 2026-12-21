@@ -1,4 +1,4 @@
-import { auth } from "@/auth";
+import { getServerSession } from "@/lib/auth-session";
 
 export class AuthService {
   /**
@@ -7,7 +7,7 @@ export class AuthService {
    */
   static async requireAdmin() {
     try {
-      const session = await auth();
+      const session = await getServerSession();
       
       if (!session || !session.user) {
         return { authorized: false, reason: "Not logged in" };

@@ -1,10 +1,10 @@
 import { redirect } from 'next/navigation';
-import { auth } from '@/auth';
+import { getServerSession } from "@/lib/auth-session";
 import { prisma } from '@/app/lib/prisma';
 import { Download } from 'lucide-react';
 
 export default async function AdminResumePage() {
-  const session = await auth();
+  const session = await getServerSession();
 
   // Basic admin check - fallback to hardcoded email if role is not properly set
   const isOwner = session?.user?.email === 'anothai.0978452316@gmail.com';

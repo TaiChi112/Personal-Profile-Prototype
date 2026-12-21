@@ -1,11 +1,11 @@
 "use server";
 
-import { auth } from "@/auth";
+import { getServerSession } from "@/lib/auth-session";
 import { LedgerRepository } from "@/lib/repositories/ledger.repository";
 import { revalidatePath } from "next/cache";
 
 export async function getRecords() {
-  const session = await auth();
+  const session = await getServerSession();
   if (!session?.user?.id) {
     throw new Error("Unauthorized");
   }
@@ -13,7 +13,7 @@ export async function getRecords() {
 }
 
 export async function addRecord(name: string, item: string, date: string) {
-  const session = await auth();
+  const session = await getServerSession();
   if (!session?.user?.id) {
     throw new Error("Unauthorized");
   }
@@ -23,7 +23,7 @@ export async function addRecord(name: string, item: string, date: string) {
 }
 
 export async function toggleReturn(id: string) {
-  const session = await auth();
+  const session = await getServerSession();
   if (!session?.user?.id) {
     throw new Error("Unauthorized");
   }
@@ -33,7 +33,7 @@ export async function toggleReturn(id: string) {
 }
 
 export async function deleteRecord(id: string) {
-  const session = await auth();
+  const session = await getServerSession();
   if (!session?.user?.id) {
     throw new Error("Unauthorized");
   }

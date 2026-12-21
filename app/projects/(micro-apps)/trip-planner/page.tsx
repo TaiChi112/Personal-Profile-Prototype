@@ -1,10 +1,10 @@
 import Link from 'next/link';
 import TripCalc from './components/TripCalc';
-import { auth } from '@/auth';
+import { getServerSession } from "@/lib/auth-session";
 import { TripRepository } from '@/lib/repositories/trip.repository';
 
 export default async function Page() {
-  const session = await auth();
+  const session = await getServerSession();
 
   if (!session?.user?.id) {
     return (

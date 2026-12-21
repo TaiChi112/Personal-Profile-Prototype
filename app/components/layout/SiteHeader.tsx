@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useSession, signIn, signOut } from "next-auth/react";
+import { authClient } from "@/lib/auth-client";
 import { Menu, X } from "lucide-react";
 import {
   createNavItems,
@@ -25,13 +25,13 @@ export function SiteHeader({
   onNavigate,
 }: SiteHeaderProps) {
   const pathname = usePathname();
-  const { data: session, status } = useSession();
+  const { data: session, isPending } = authClient.useSession();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isLangMenuOpen, setIsLangMenuOpen] = useState(false);
   const styleKey = useThemeStore((s) => s.styleKey);
   const langKey = useThemeStore((s) => s.langKey);
 
-  const isAuthenticated = status === "authenticated";
+  const isAuthenticated = !isPending && Boolean(session?.user);
   const userDisplayName = session?.user?.name ?? session?.user?.email ?? null;
 
   const resolvedStyle = STYLES[styleKey];
@@ -160,8 +160,17 @@ export function SiteHeader({
                 type="button"
                 onClick={() =>
                   isAuthenticated
-                    ? signOut({ callbackUrl: "/" })
-                    : signIn()
+                    ? authClient.signOut({
+                        fetchOptions: {
+                          onSuccess: () => {
+                            window.location.href = "/";
+                          },
+                        },
+                      })
+                    : authClient.signIn.social({
+                        provider: "google",
+                        callbackURL: pathname || "/",
+                      })
                 }
                 className={`px-3 py-1.5 rounded-md text-xs font-bold transition-colors ${
                   isAuthenticated
@@ -203,9 +212,18 @@ export function SiteHeader({
                 onClick={() => {
                   setIsMenuOpen(false);
                   if (isAuthenticated) {
-                    signOut({ callbackUrl: "/" });
+                    authClient.signOut({
+                      fetchOptions: {
+                        onSuccess: () => {
+                          window.location.href = "/";
+                        },
+                      },
+                    });
                   } else {
-                    signIn();
+                    authClient.signIn.social({
+                      provider: "google",
+                      callbackURL: pathname || "/",
+                    });
                   }
                 }}
                 className={`px-3 py-1.5 rounded-md text-xs font-bold transition-colors ${

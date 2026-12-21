@@ -4,15 +4,21 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { Briefcase, LogOut, User as UserIcon } from "lucide-react";
 import { ResumeBuilderProvider } from "@/features/resume-builder/state/context";
-import { SessionProvider, useSession, signOut } from "next-auth/react";
+import { authClient } from "@/lib/auth-client";
 
 function HeaderContent() {
-  const { data: session } = useSession();
+  const { data: session } = authClient.useSession();
   const user = session?.user;
 
   const handleLogout = async (e: React.MouseEvent) => {
     e.preventDefault();
-    await signOut({ callbackUrl: "/" });
+    await authClient.signOut({
+      fetchOptions: {
+        onSuccess: () => {
+          window.location.href = "/";
+        },
+      },
+    });
   };
 
   return (
@@ -77,14 +83,12 @@ export default function ResumeBuilderLayout({
 }) {
   return (
     <div className="min-h-screen bg-slate-50/50 flex flex-col font-sans">
-      <SessionProvider>
-        <ResumeBuilderProvider>
-          <HeaderContent />
-          <main className="flex-1 w-full max-w-[1400px] mx-auto p-4 md:p-8">
-            {children}
-          </main>
-        </ResumeBuilderProvider>
-      </SessionProvider>
+      <ResumeBuilderProvider>
+        <HeaderContent />
+        <main className="flex-1 w-full max-w-[1400px] mx-auto p-4 md:p-8">
+          {children}
+        </main>
+      </ResumeBuilderProvider>
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { auth } from "@/auth";
+import { getServerSession } from "@/lib/auth-session";
 import {
   dispatchTestBridgeAlertAsync,
   flushBridgeAuditArchiveAsync,
@@ -85,7 +85,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   let sessionRole: string | null = null;
   try {
-    const session = await auth();
+    const session = await getServerSession();
     sessionRole = session?.user?.role ?? null;
   } catch {
     sessionRole = null;

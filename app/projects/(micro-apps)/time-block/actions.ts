@@ -1,11 +1,11 @@
 'use server';
 
-import { auth } from '@/auth';
+import { getServerSession } from "@/lib/auth-session";
 import { revalidatePath } from 'next/cache';
 import { addTimeBlock, deleteTimeBlock } from '@/lib/repositories/timeblock.repository';
 
 export async function addTimeBlockAction(formData: FormData) {
-  const session = await auth();
+  const session = await getServerSession();
   if (!session?.user?.id) { throw new Error('Unauthorized'); }
 
   const title = formData.get('title') as string;
@@ -27,7 +27,7 @@ export async function addTimeBlockAction(formData: FormData) {
 }
 
 export async function deleteTimeBlockAction(id: string) {
-  const session = await auth();
+  const session = await getServerSession();
   if (!session?.user?.id) { throw new Error('Unauthorized'); }
 
   await deleteTimeBlock(id, session.user.id);

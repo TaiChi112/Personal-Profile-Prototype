@@ -1,11 +1,11 @@
 import Link from 'next/link';
 import TimePie from './components/TimePie';
-import { auth } from '@/auth';
+import { getServerSession } from "@/lib/auth-session";
 import { redirect } from 'next/navigation';
 import { getTimeBlocks } from '@/lib/repositories/timeblock.repository';
 
 export default async function Page() {
-  const session = await auth();
+  const session = await getServerSession();
   if (!session?.user?.id) {
     redirect('/api/auth/signin');
   }
