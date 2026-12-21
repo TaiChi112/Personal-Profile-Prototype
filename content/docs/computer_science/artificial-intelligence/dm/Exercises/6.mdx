@@ -35,7 +35,7 @@ The core lies in **"probability of getting representatives from all groups"** an
 - 100% guarantee to get data from all $k$ groups according to their real proportions.
 - This method is excellent if our data is **Imbalanced** (e.g. contains very rare groups).
 
-<Callout title="📌 Example: University Opinion Poll" type="info">
+<Callout title="Example: University Opinion Poll" type="info">
 There are 9,000 students and 100 professors.
 
 If sampling via **Stratified**, we force a quota that professors must be included.
@@ -60,7 +60,7 @@ From the university case, if randomly pooled, we might only get students and no 
 
 ### Conclusion
 
-<Callout title="✅ Recommendation" type="success">
+<Callout title="Recommendation" type="success">
 If you know the data is already divided into groups and want each group to be represented, you must use **Stratified**.
 
 (This is also the Standard for splitting Train/Test sets in Classification tasks).
@@ -75,9 +75,9 @@ If you know the data is already divided into groups and want each group to be re
 ### Data
 
 Total 8 balls:
-- 🔴 Red: 4 balls
-- 🟢 Green: 2 balls
-- 🔵 Blue: 2 balls
+- Red: 4 balls
+- Green: 2 balls
+- Blue: 2 balls
 
 ### Entropy Formula:
 
@@ -133,7 +133,7 @@ $$
 
 ### Answer
 
-<Callout title="✅ Result" type="success">
+<Callout title="Result" type="success">
 The Entropy value is **1.5 bits**.
 </Callout>
 
@@ -145,7 +145,7 @@ The Entropy value is **1.5 bits**.
 
 If 3 ball colors have exactly equal amounts (equal occurrence probability), the highest Entropy value would be $\log_2(3) \approx 1.585$ bits.
 
-<Callout title="💡 Result Interpretation" type="info">
+<Callout title="Result Interpretation" type="info">
 Our calculated value of **1.5**, which is almost the Max, means this dataset **"has high uncertainty"** (hard to guess what color will be drawn, even though Red is the most abundant).
 </Callout>
 

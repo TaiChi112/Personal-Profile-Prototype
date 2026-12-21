@@ -170,7 +170,7 @@ plt.title("Decision Tree Logic for Customer Churn Prediction")
 plt.show() # Display the image
 ```
 
-<Callout title="⚠️ The most important thing in reading this Diagram (Read before running!)" type="warn">
+<Callout title="The most important thing in reading this Diagram (Read before running!)" type="warn">
 Because in the Preprocessing step we did **Normalization (Min-Max Scaling)**, all data was compressed to between **0 and 1**.
 
 Therefore, in the Diagram you will **not see** conditions like `"Age <= 30 years"`, but you will see conditions like this instead:
@@ -198,8 +198,8 @@ When run, you will get an image roughly like this (actual shape will change base
 - **Top box (Root Node):** This is the first most important question the model uses to split people. E.g. it might ask about "absent days" first.
 
 - **Box color (Filled Color):**
-  - 🔵 **Blue color** (cool tone): Tendency is the group that will **"Stay"**
-  - 🟠 **Orange color** (warm tone): Tendency is the group that will **"Churn"**
+  - **Blue color**(cool tone): Tendency is the group that will **"Stay"**
+  - **Orange color**(warm tone): Tendency is the group that will **"Churn"**
 
 - **gini:** This is the mathematical value that tells "impurity" of data in that box.
   - Closer to `0.0` = That box has only purely people of the same group (very good)

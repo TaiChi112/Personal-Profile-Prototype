@@ -11,29 +11,29 @@ This article is a work in progress and may contain incomplete information or ina
 
 # Data Mining Exercise 3
 
-## 📏 Distance & Similarity Measures
+## Distance & Similarity Measures
 
-<Callout title="💡 Core Concept" type="info">
+<Callout title="Core Concept" type="info">
 These mathematical formulas (Distance & Similarity Measures) are like a **"ruler"** in the world of Data Mining.
 </Callout>
 
 If we don't have these "rulers", the computer won't know how **"similar"** or **"different"** data A is from data B.
 
 And if it doesn't know similarity/difference, it cannot do:
-- 📊 **Clustering**
-- 🎯 **Recommendation**
+- **Clustering**
+- **Recommendation**
 
 Let's look at calculations with **"Real-world Scenarios (Use Cases)"** that will make you see the clear picture.
 
 ---
 
-## 📝 Problem 2.1: Data in the same direction, but different magnitude
+## Problem 2.1: Data in the same direction, but different magnitude
 
 **Input:** $x = (1,1,1,1)$ and $y = (2,2,2,2)$
 
-### 🧮 1. Calculation
+### 1. Calculation
 
-#### 📐 Euclidean Distance
+#### Euclidean Distance
 
 $d(x,y) = \sqrt{(1-2)^2 + (1-2)^2 + (1-2)^2 + (1-2)^2} = \sqrt{1+1+1+1} = \sqrt{4} = \mathbf{2}$
 
@@ -41,7 +41,7 @@ $d(x,y) = \sqrt{(1-2)^2 + (1-2)^2 + (1-2)^2 + (1-2)^2} = \sqrt{1+1+1+1} = \sqrt{
 
 $\cos(x,y) = \frac{x \cdot y}{||x|| ||y||} = \frac{(1\times2 + 1\times2 + 1\times2 + 1\times2)}{\sqrt{4} \times \sqrt{16}} = \frac{8}{2 \times 4} = \mathbf{1.0}$
 
-#### 📈 Correlation
+#### Correlation
 
 <Callout title="Important" type="warn">
 Since values in $x$ are all equal (Variance = 0) and $y$ are all equal, finding Correlation will result in **divide by zero (Undefined)**.
@@ -49,7 +49,7 @@ Since values in $x$ are all equal (Variance = 0) and $y$ are all equal, finding 
 **Meaning in Data Mining:** Cannot find linear relationship because data does not change at all (Flat line).
 </Callout>
 
-### 🌍 2. Real-world Scenario
+### 2. Real-world Scenario
 
 **Context:** Analyzing word frequency in documents (Text Mining)
 
@@ -58,38 +58,38 @@ Suppose vectors represent frequency of words "Data", "Mining", "KDD", "AI" in do
 - **Document x:** Each word 1 time (Short abstract)
 - **Document y:** Each word 2 times (Full article, same content as x but twice as long)
 
-<Callout title="🎯 Key Takeaway" type="success">
+<Callout title="Key Takeaway" type="success">
 - **Euclidean = 2** (Far apart): Says "These two files are not the same length"
 - **Cosine = 1** (Exactly the same): Says "These two files talk about exactly the same thing!"
 </Callout>
 
-#### 💡 Application:
+#### Application:
 
 If you build a **Search Engine** or **Plagiarism Detection**, you should use **Cosine** because we care about **"content"**, not the **"length"** of the document.
 
 ---
 
-## 📝 Problem 2.2: Binary data (0/1) that are opposite
+## Problem 2.2: Binary data (0/1) that are opposite
 
 **Input:** $x = (0,1,0,1)$ and $y = (1,0,1,0)$
 
-### 🧮 1. Calculation
+### 1. Calculation
 
-#### 📐 Euclidean Distance
+#### Euclidean Distance
 
 {/* d(x,y) = √[(0-1)² + (1-0)² + (0-1)² + (1-0)²] = √4 = **2** */}
 $$d(x,y) = \sqrt{(0-1)^2 + (1-0)^2 + (0-1)^2 + (1-0)^2} = \sqrt{1+1+1+1} = \mathbf{2}$$
 
-#### 📊 Cosine Similarity
+#### Cosine Similarity
 
 {/* cos(x,y) = (0×1 + ...) / (‖x‖ · ‖y‖) = 0 / (√2 × √2) = **0** */}
 $$\cos(x,y) = \frac{(0\times1 + ...)}{||x|| ||y||} = \frac{0}{\sqrt{2} \times \sqrt{2}} = \mathbf{0}$$
 
-<Callout title="📌 Note" type="info">
+<Callout title="Note" type="info">
 Dot product of 0 means **perpendicular** or **no similarity at all**.
 </Callout>
 
-#### 🔗 Jaccard Similarity
+#### Jaccard Similarity
 
 - M₁₁ (Both have 1) = `0`
 - M₀₁ or M₁₀ (Only one has 1) = `4`
@@ -97,11 +97,11 @@ Dot product of 0 means **perpendicular** or **no similarity at all**.
 {/* J = M₁₁ / (M₀₁ + M₁₀ + M₁₁) = 0 / 4 = **0** */}
 $$J = \frac{M_{11}}{M_{01} + M_{10} + M_{11}} = \frac{0}{4} = \mathbf{0}$$
 
-#### 📈 Correlation
+#### Correlation
 
 Calculated to be **-1.0** (Perfect Negative Correlation) because when $x$ is 1, $y$ is always 0 (opposite direction).
 
-### 🌍 2. Real-world Scenario
+### 2. Real-world Scenario
 
 **Context:** Recommender System or Market Basket Analysis
 
@@ -110,47 +110,47 @@ Suppose vectors represent buying 4 items: `{Milk, Beer, Diapers, Snacks}`
 - **Customer x:** Bought (Beer, Snacks) → `(0,1,0,1)`
 - **Customer y:** Bought (Milk, Diapers) → `(1,0,1,0)`
 
-<Callout title="🎯 Key Takeaway" type="success">
+<Callout title="Key Takeaway" type="success">
 - **Jaccard = 0:** Says "These two people do not buy any of the same items" (used to filter out unalike people)
 - **Correlation = -1:** Goes deeper saying "The tastes of these two people are completely opposite"
 </Callout>
 
-#### 💡 Application:
+#### Application:
 
 In KDD, if we want to do **Clustering** (grouping customers):
 
-- ✅ If using **Euclidean** → Distance is 2 (seems not a lot)
-- ✅ If using **Jaccard** or **Cosine** → Will clearly state it is 0 (clearly different groups)
+- If using **Euclidean**→ Distance is 2 (seems not a lot)
+- If using **Jaccard**or **Cosine**→ Will clearly state it is 0 (clearly different groups)
 
-<Callout title="⚡ Conclusion" type="warn">
+<Callout title="Conclusion" type="warn">
 For **Sparse** data (data with many 0s) like shopping baskets, **Jaccard** or **Cosine** often work better than **Euclidean**.
 </Callout>
 
 ---
 
-## 🔄 Summary of relation to KDD Process
+## Summary of relation to KDD Process
 
 These formulas are the **Engine** working behind the scenes of Data Mining steps.
 
-### 1️⃣ Preprocessing Step
+### 1⃣ Preprocessing Step
 
-**🔍 Deduplication:**
+**Deduplication:**
 - **Question:** How do we know if 2 customer records in the database are the same person with a typo?
 - **Solution:** Use **String Similarity** (similar to Cosine/Jaccard) to compare characters. If similar > 90%, merge them.
 
-### 2️⃣ Data Mining Step
+### 2⃣ Data Mining Step
 
-**📊 Clustering (e.g. K-Means):**
+**Clustering (e.g. K-Means):**
 - The algorithm must know which point is **"closest"** to the center.
 - Must use **Euclidean Distance** to measure distance to group data together.
 
-**🎯 Classification (e.g. K-Nearest Neighbors - KNN):**
+**Classification (e.g. K-Nearest Neighbors - KNN):**
 - Will guess which group a new customer belongs to.
 - Must find the **"nearest neighbors"** (first 5 people) by using these Distance formulas to measure who is closest.
 
 ---
 
-## 📋 Decision Guide Summary Table
+## Decision Guide Summary Table
 
 | Formula | Focus                    | Application                                                    |
 | ------

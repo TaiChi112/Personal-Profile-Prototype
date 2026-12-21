@@ -44,12 +44,12 @@ We don't need to pull all the data in the company's universe. We only select dat
 
 Raw data is often dirty. We need to handle it first.
 
-### 🔍 Missing Values
+### Missing Values
 - **Problem:** Customer 102's `Last_Month_Usage` data is missing (NULL).
 - **Solution:** Mean Imputation or drop it.
   - Here, let's assume we fill in the mean = **40 GB**.
 
-### ⚡ Noise/Outlier
+### Noise/Outlier
 - **Problem:** Suppose Customer 104's internet usage last month was 200GB (abnormally high).
 - **Solution:** Check if it's an error or actual usage.
   - If actual usage → Keep it, because they might be a VIP group.
@@ -61,7 +61,7 @@ Raw data is often dirty. We need to handle it first.
 
 This step involves transforming data to make it easier for Algorithms to understand and learn.
 
-### 🔨 Feature Construction
+### Feature Construction
 
 **Create `Usage_Drop_Rate`:**
 ```
@@ -70,13 +70,13 @@ Usage_Drop_Rate = (Last month - This month) / Last month
 
 **Reason:** A sharp drop in usage might mean they've started using another provider's SIM.
 
-### 📊 Normalization
+### Normalization
 
 **Problem:** `Monthly_Bill` (thousands) and `Calls_to_Support` (single digits) have scales that are too different.
 
 **Solution:** Scale everything to a range of **0-1** (Min-Max Scaling).
 
-### 🔢 Encoding
+### Encoding
 
 | ID  | Norm_Bill | Norm_Support_Calls | Usage_Drop_Rate    | Is_Monthly_Contract | Churn (Target) |
 | --- | ---
@@ -99,19 +99,19 @@ Send the table data above into an Algorithm (like **Decision Tree** or **Logisti
 
 We have the "rules" now, we must see if they are reliable.
 
-### 🧪 Test
+### Test
 Try applying the rules to guess a new set of customer data (Test Set).
 
 **Result:**
-- ✅ Guessed correctly **90 people**
-- ❌ Guessed incorrectly **10 people** (e.g., guessed they would churn, but they didn't)
+- Guessed correctly **90 people**
+- Guessed incorrectly **10 people**(e.g., guessed they would churn, but they didn't)
 - **Accuracy = 90%**
 
-### 💡 Interpretation
+### Interpretation
 
 We found an **interesting Pattern (Knowledge):**
 
-<Callout title="📌 Key Finding" type="success">
+<Callout title="Key Finding" type="success">
 "Customers who are on a **Monthly Contract** and have **a usage drop of more than 50%** or **called the Call Center more than 3 times in a single month** have a high chance of churning up to **85%**."
 </Callout>
 
@@ -125,26 +125,26 @@ The model will try to create rules like this:
 
 We have the "rules" now, we must see if they are reliable.
 
-### 🧪 Test
+### Test
 Try applying the rules to guess a new set of customer data (Test Set).
 
 **Result:**
-- ✅ Guessed correctly **90 people**
-- ❌ Guessed incorrectly **10 people** (e.g., guessed they would churn, but they didn't)
+- Guessed correctly **90 people**
+- Guessed incorrectly **10 people**(e.g., guessed they would churn, but they didn't)
 - **Accuracy = 90%**
 
-### 💡 Interpretation
+### Interpretation
 
 We found an **interesting Pattern (Knowledge):**
 ## 6. Knowledge Presentation & Action
 
 This step is the destination of KDD.
 
-### 🎯 Action
+### Action
 
 **The system will automatically pull a list of customers who fall into this Pattern every morning.**
 
-### 🎁 Retention Campaign
+### Retention Campaign
 
 Send an SMS or have an employee call to offer:
 - **"50% discount for 6 months"** immediately.
@@ -152,7 +152,7 @@ Send an SMS or have an employee call to offer:
 
 ---
 
-## 📝 Takeaway
+## Takeaway
 
 | Step           | Details                                                                                           |
 | ------
@@ -162,7 +162,7 @@ Send an SMS or have an employee call to offer:
 | **KDD Process**| Filter → Clean → Transform numbers → Create model → Select rules                                  |
 | **Output**     | "List of at-risk customers" and "Logic" indicating why they are at risk (e.g. frequent Call center calls) |
 
-> **🎯 Goal:** Allow the marketing team to solve the problem directly.
+> **Goal:**Allow the marketing team to solve the problem directly.
 KDD Process: Filter -> Clean -> Transform numbers -> Create model -> Select rules
 
 Output: "List of at-risk customers" and "Logic" indicating why they are at risk (e.g. frequent Call center calls) to allow the marketing team to solve the problem directly.
