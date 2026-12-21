@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
 
@@ -12,7 +12,7 @@ import {
   LOCALES,
   STYLES,
 } from '../../models/theme/ThemeConfig';
-import { notify, setNotificationChannel, subscribeToToasts } from '../../services/system/notification/NotificationBridge';
+import { notify, subscribeToToasts } from '../../services/system/notification/NotificationBridge';
 import { SiteHeader } from '../../components/layout/SiteHeader';
 import { SiteFooter } from '../../components/layout/SiteFooter';
 import { useContentTabMapper } from './useContentTabMapper';
@@ -22,7 +22,7 @@ import { getPathFromTab, normalizeTabId } from './tabRouting';
 import { useThemeStore } from '../../store/useThemeStore';
 import { useSessionStore } from '../../store/useSessionStore';
 import type { CompositeNode } from '../../interfaces/content-tree';
-import type { Blog, Project } from '../../data/content';
+import type { Article, Blog, Project } from '../../data/content';
 
 type PersonalWebsiteAppProps = {
   initialTab?: string;
@@ -34,6 +34,7 @@ type PersonalWebsiteAppProps = {
   initialBlogsTree: CompositeNode;
   initialArticlesTree: CompositeNode;
   blogsList: Blog[];
+  initialArticlesList?: Article[];
 };
 
 export function PersonalWebsiteApp({
@@ -46,6 +47,7 @@ export function PersonalWebsiteApp({
   initialBlogsTree,
   initialArticlesTree,
   blogsList,
+  initialArticlesList,
 }: Readonly<PersonalWebsiteAppProps>) {
   const router = useRouter();
   const normalizedInitialTab = normalizeTabId(initialTab);
@@ -66,10 +68,6 @@ export function PersonalWebsiteApp({
 
   const isAdmin = useSessionStore((s) => s.isAdmin);
   const toggleRole = useSessionStore((s) => s.toggleRole);
-
-  useEffect(() => {
-    setNotificationChannel('Toast');
-  }, []);
 
   const setActiveTabWithoutNavigation = (tabId: string) => {
     setActiveTab(normalizeTabId(tabId));
@@ -114,6 +112,7 @@ export function PersonalWebsiteApp({
     blogsTree: initialBlogsTree,
     articlesTree: initialArticlesTree,
     blogsList,
+    articlesList: initialArticlesList,
     isAdmin,
     activeNodeId,
     onNotify: notify.notify,
@@ -126,7 +125,7 @@ export function PersonalWebsiteApp({
           activeTab={activeTab}
           onNavigate={navigateToTab}
         />
-        <main className="pt-8 flex-1">{content}</main>
+        <main className="pt-8 flex-1 print:pt-0">{content}</main>
         <SiteFooter />
         <ToastContainer style={currentStyle} subscribe={subscribeToToasts} />
 

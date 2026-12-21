@@ -81,5 +81,5 @@ export async function fetchAllKeystaticData() {
     getArticlesTree(articlesList, blogsList),
   ]);
 
-  return { projectsList: curatedProjects, blogsTree, articlesTree, blogsList };
+  return { projectsList: curatedProjects, blogsTree, articlesTree, blogsList, articlesList };
 }

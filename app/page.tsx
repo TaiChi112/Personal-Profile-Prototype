@@ -2,7 +2,7 @@ import { PersonalWebsiteApp } from './features/composition/PersonalWebsiteApp';
 import { fetchAllKeystaticData } from './lib/content-fetcher';
 
 export default async function PersonalWebsite() {
-  const { projectsList, blogsTree, articlesTree, blogsList } = await fetchAllKeystaticData();
+  const { projectsList, blogsTree, articlesTree, blogsList, articlesList } = await fetchAllKeystaticData();
 
   return (
     <PersonalWebsiteApp 
@@ -11,6 +11,7 @@ export default async function PersonalWebsite() {
       initialBlogsTree={blogsTree}
       initialArticlesTree={articlesTree}
       blogsList={blogsList}
+      initialArticlesList={articlesList}
     />
   );
 }

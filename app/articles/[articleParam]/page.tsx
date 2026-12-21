@@ -5,7 +5,7 @@ export default async function ArticleDetailPage({ params }: { params: Promise<{ 
   const resolvedParams = await params;
   const articleParam = Array.isArray(resolvedParams.articleParam) ? resolvedParams.articleParam[0] : resolvedParams.articleParam;
   
-  const { projectsList, blogsTree, articlesTree, blogsList } = await fetchAllKeystaticData();
+  const { projectsList, blogsTree, articlesTree, blogsList, articlesList } = await fetchAllKeystaticData();
 
   return (
     <PersonalWebsiteApp 
@@ -15,6 +15,7 @@ export default async function ArticleDetailPage({ params }: { params: Promise<{ 
       initialBlogsTree={blogsTree}
       initialArticlesTree={articlesTree}
       blogsList={blogsList}
+      initialArticlesList={articlesList}
     />
   );
 }
