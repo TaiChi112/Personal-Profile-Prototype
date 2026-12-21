@@ -64,7 +64,7 @@ export function TerminalTrigger({
     <>
       {/* Floating HUD Button */}
       <aside
-        className={`fixed bottom-6 left-6 z-40 flex items-center ${className}`}
+        className={`fixed bottom-6 left-6 z-40 flex items-center print:hidden ${className}`}
         aria-label="Interactive Terminal Controls"
       >
         <button

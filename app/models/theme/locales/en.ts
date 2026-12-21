@@ -3,7 +3,7 @@ export const EN_LABELS = {
   hero: { titlePrefix: 'Hi, I\'m Anothai (TaiChi)', titleHighlight: 'Software Engineer & AI Agentic Orchestrator.', description: 'Building reliable multi-agent workflows, MCP servers, and production B2B software systems with human-in-the-loop control.', btnProjects: 'View Case Studies', btnArticles: 'Read Writing' },
   sections: {
     feed: 'Unified Feed', feedDesc: 'All engineering updates in one place.',
-    projects: 'Case Studies', projectsDesc: 'Selected production systems, MCP servers, and engineering case studies.',
+    projects: 'Systems & Case Studies', projectsDesc: 'Selected production systems, MCP servers, and engineering case studies.',
     articles: 'Writing', articlesDesc: 'Engineering post-mortems, architecture notes, and MCP system write-ups.',
     blog: 'Writing', blogDesc: 'Engineering post-mortems, architecture notes, and MCP system write-ups.',
     docs: 'Documentation', docsDesc: 'Guides and references in a structured view.',

@@ -1,10 +1,13 @@
 import { useMemo } from 'react';
 import { FeedItemCard } from '../../components/feed/FeedItemCard';
 import {
+  MOCK_ARTICLES_FLAT,
   MOCK_PODCASTS,
   MOCK_PROJECTS,
   MOCK_VIDEOS,
-  type Blog, type Project,
+  type Article,
+  type Blog,
+  type Project,
 } from '../../data/content';
 import type { CompositeNode, } from '../../interfaces/content-tree';
 import type { StyleFactory, UILabels } from '../../models/theme/ThemeConfig';
@@ -39,6 +42,7 @@ type UseContentTabMapperParams = {
   blogsTree: CompositeNode;
   articlesTree: CompositeNode;
   blogsList: Blog[];
+  articlesList?: Article[];
   isAdmin: boolean;
   activeNodeId: string | null;
   onNotify: (message: string, level: EventType) => void;
@@ -56,14 +60,16 @@ export function useContentTabMapper({
   blogsTree,
   articlesTree,
   blogsList,
+  articlesList = MOCK_ARTICLES_FLAT,
   isAdmin,
   activeNodeId,
   onNotify,
 }: UseContentTabMapperParams) {
+  void selectedDocParam;
   return useMemo(() => {
     switch (activeTab) {
       case 'home':
-        return <HeroSection currentStyle={currentStyle} labels={labels} />;
+        return <HeroSection currentStyle={currentStyle} labels={labels} articlesList={articlesList} />;
       case 'dashboard':
         return (
           <DashboardSection
@@ -125,6 +131,7 @@ export function useContentTabMapper({
             activeNodeId={activeNodeId}
             selectedArticleParam={selectedArticleParam}
             articlesTree={articlesTree}
+            articlesList={articlesList}
             isAdmin={isAdmin}
             onNotify={onNotify}
           />
@@ -146,11 +153,12 @@ export function useContentTabMapper({
       case 'contact':
         return <ContactSection currentStyle={currentStyle} labels={labels} onNotify={onNotify} />;
       default:
-        return <HeroSection currentStyle={currentStyle} labels={labels} />;
+        return <HeroSection currentStyle={currentStyle} labels={labels} articlesList={articlesList} />;
     }
   }, [
     activeTab,
     activeNodeId,
+    articlesList,
     currentStyle,
     isAdmin,
     labels,
@@ -161,7 +169,6 @@ export function useContentTabMapper({
     blogsList,
     selectedArticleParam,
     selectedBlogParam,
-    selectedDocParam,
     selectedProjectParam,
   ]);
 }

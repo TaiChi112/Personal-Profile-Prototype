@@ -84,7 +84,6 @@ class NotificationService {
 
   setChannel(channel: INotificationChannel) {
     this.channel = channel;
-    this.notify(`Switched notification channel to ${channel.constructor.name}`, 'INFO');
   }
 
   notify = (message: string, type: EventType = 'INFO') => {

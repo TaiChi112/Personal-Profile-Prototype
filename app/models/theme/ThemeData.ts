@@ -61,8 +61,8 @@ export const THEME_STYLE_DATA = {
     containerClass: 'rounded-2xl p-4 md:p-6 bg-gray-100/50 dark:bg-gray-800/30 border border-gray-200 dark:border-gray-700 backdrop-blur-sm mt-4',
     modalClass: 'bg-white dark:bg-gray-800 rounded-xl shadow-2xl border border-gray-200 dark:border-gray-700 overflow-hidden',
     toastClasses: {
-      success: 'fixed bottom-4 left-4 z-100 px-4 py-3 rounded-lg shadow-lg flex items-center gap-3 animate-in slide-in-from-bottom-5 duration-300 bg-green-600 text-white',
-      default: 'fixed bottom-4 left-4 z-100 px-4 py-3 rounded-lg shadow-lg flex items-center gap-3 animate-in slide-in-from-bottom-5 duration-300 bg-gray-800 text-white dark:bg-white dark:text-black',
+      success: 'fixed bottom-6 right-6 z-100 print:hidden px-4 py-3 rounded-lg shadow-lg flex items-center gap-3 animate-in slide-in-from-bottom-5 duration-300 bg-green-600 text-white',
+      default: 'fixed bottom-6 right-6 z-100 print:hidden px-4 py-3 rounded-lg shadow-lg flex items-center gap-3 animate-in slide-in-from-bottom-5 duration-300 bg-gray-800 text-white dark:bg-white dark:text-black',
     },
     lockedOverlayClass: 'absolute inset-0 bg-white/80 dark:bg-gray-900/80 backdrop-blur-sm flex flex-col items-center justify-center text-center p-4 z-20',
     tourOverlayClass: 'fixed bottom-8 left-1/2 -translate-x-1/2 z-50 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 shadow-2xl rounded-full px-6 py-3 flex items-center gap-6 animate-in slide-in-from-bottom-10',
@@ -82,8 +82,8 @@ export const THEME_STYLE_DATA = {
     containerClass: 'p-0 border-l border-black dark:border-white pl-4 mt-4',
     modalClass: 'bg-white dark:bg-black border-2 border-black dark:border-white shadow-none',
     toastClasses: {
-      success: 'fixed bottom-4 left-4 z-100 px-4 py-3 border-2 border-black dark:border-white flex items-center gap-3 bg-white dark:bg-black text-black dark:text-white uppercase tracking-widest text-xs font-bold',
-      default: 'fixed bottom-4 left-4 z-100 px-4 py-3 border-2 border-black dark:border-white flex items-center gap-3 bg-white dark:bg-black text-black dark:text-white uppercase tracking-widest text-xs font-bold',
+      success: 'fixed bottom-6 right-6 z-100 print:hidden px-4 py-3 border-2 border-black dark:border-white flex items-center gap-3 bg-white dark:bg-black text-black dark:text-white uppercase tracking-widest text-xs font-bold',
+      default: 'fixed bottom-6 right-6 z-100 print:hidden px-4 py-3 border-2 border-black dark:border-white flex items-center gap-3 bg-white dark:bg-black text-black dark:text-white uppercase tracking-widest text-xs font-bold',
     },
     lockedOverlayClass: 'absolute inset-0 bg-white/90 dark:bg-black/90 flex flex-col items-center justify-center text-center p-4 z-20 border-2 border-black dark:border-white m-2',
     tourOverlayClass: 'fixed bottom-8 left-1/2 -translate-x-1/2 z-50 bg-white dark:bg-black border-2 border-black dark:border-white px-6 py-3 flex items-center gap-6 shadow-none',
@@ -103,8 +103,8 @@ export const THEME_STYLE_DATA = {
     containerClass: 'p-4 border border-cyan-900/50 bg-slate-900/50 mt-4',
     modalClass: 'bg-slate-900 border border-cyan-500/50 shadow-[0_0_30px_rgba(6,182,212,0.2)] rounded-none',
     toastClasses: {
-      success: 'fixed bottom-4 left-4 z-100 px-4 py-3 bg-slate-900 border border-cyan-500 text-cyan-400 flex items-center gap-3 shadow-[0_0_15px_rgba(6,182,212,0.4)]',
-      default: 'fixed bottom-4 left-4 z-100 px-4 py-3 bg-slate-900 border border-cyan-500 text-cyan-400 flex items-center gap-3 shadow-[0_0_15px_rgba(6,182,212,0.4)]',
+      success: 'fixed bottom-6 right-6 z-100 print:hidden px-4 py-3 bg-slate-900 border border-cyan-500 text-cyan-400 flex items-center gap-3 shadow-[0_0_15px_rgba(6,182,212,0.4)]',
+      default: 'fixed bottom-6 right-6 z-100 print:hidden px-4 py-3 bg-slate-900 border border-cyan-500 text-cyan-400 flex items-center gap-3 shadow-[0_0_15px_rgba(6,182,212,0.4)]',
     },
     lockedOverlayClass: 'absolute inset-0 bg-slate-900/90 border border-cyan-500/50 flex flex-col items-center justify-center text-center p-4 z-20',
     tourOverlayClass: 'fixed bottom-8 left-1/2 -translate-x-1/2 z-50 bg-slate-900 border border-cyan-500 text-cyan-400 px-6 py-3 flex items-center gap-6 shadow-[0_0_20px_rgba(6,182,212,0.5)]',
@@ -124,8 +124,8 @@ export const THEME_STYLE_DATA = {
     containerClass: 'p-6 border-2 border-double border-gray-300 dark:border-gray-600 mt-4',
     modalClass: 'bg-[#fdfbf7] dark:bg-[#1a1a1a] border-4 border-double border-gray-300 dark:border-gray-600 rounded-sm',
     toastClasses: {
-      success: 'fixed bottom-4 left-4 z-100 px-6 py-3 bg-[#fdfbf7] dark:bg-[#1a1a1a] border-2 border-double border-gray-400 text-gray-800 dark:text-gray-200 font-serif italic shadow-md',
-      default: 'fixed bottom-4 left-4 z-100 px-6 py-3 bg-[#fdfbf7] dark:bg-[#1a1a1a] border-2 border-double border-gray-400 text-gray-800 dark:text-gray-200 font-serif italic shadow-md',
+      success: 'fixed bottom-6 right-6 z-100 print:hidden px-6 py-3 bg-[#fdfbf7] dark:bg-[#1a1a1a] border-2 border-double border-gray-400 text-gray-800 dark:text-gray-200 font-serif italic shadow-md',
+      default: 'fixed bottom-6 right-6 z-100 print:hidden px-6 py-3 bg-[#fdfbf7] dark:bg-[#1a1a1a] border-2 border-double border-gray-400 text-gray-800 dark:text-gray-200 font-serif italic shadow-md',
     },
     lockedOverlayClass: 'absolute inset-0 bg-[#fdfbf7]/90 dark:bg-[#1a1a1a]/90 flex flex-col items-center justify-center text-center p-4 z-20 border-2 border-double border-gray-400',
     tourOverlayClass: 'fixed bottom-8 left-1/2 -translate-x-1/2 z-50 bg-[#fdfbf7] dark:bg-[#1a1a1a] border-2 border-double border-gray-400 px-6 py-3 flex items-center gap-6 shadow-md',
