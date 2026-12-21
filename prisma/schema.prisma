@@ -490,3 +490,29 @@ model ResumeVersion {
   @@index([track])
   @@map("resume_versions")
 }
+
+// --- Admin Idea & Prototype Vault ---
+model IdeaVaultItem {
+  id            String   @id @default(uuid())
+  slug          String   @unique
+  title         String
+  summary       String   @default("")
+  notesMarkdown String   @default("") @map("notes_markdown")
+  category      String   @default("General")
+  stage         String   @default("IDEA")
+  priority      String   @default("MEDIUM")
+  visibility    String   @default("PRIVATE")
+  passcodeHash  String?  @map("passcode_hash")
+  archivePath   String?  @map("archive_path")
+  archiveTag    String?  @default("archive-micro-apps-v1") @map("archive_tag")
+  repoUrl       String?  @map("repo_url")
+  liveUrl       String?  @map("live_url")
+  tags          String[] @default([])
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  @@index([visibility, updatedAt(sort: Desc)])
+  @@index([stage, priority])
+  @@index([category])
+  @@map("idea_vault_items")
+}
