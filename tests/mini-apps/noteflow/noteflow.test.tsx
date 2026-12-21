@@ -12,8 +12,8 @@ const mockAddNoteAction = mock();
 const mockUpdateNoteAction = mock();
 const mockDeleteNoteAction = mock();
 
-mock.module("@/auth", () => ({
-  auth: mockAuth,
+mock.module("@/lib/auth-session", () => ({
+getServerSession: mockAuth,
 }));
 
 mock.module("@/lib/repositories/noteflow.repository", () => ({

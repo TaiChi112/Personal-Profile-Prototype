@@ -61,14 +61,14 @@ async function loginAsAdmin() {
   const loginCookies = toCookieHeader(getSetCookieHeaders(loginRes));
   const cookieHeader = [csrfCookieHeader, loginCookies].filter(Boolean).join('; ');
 
-  if (!cookieHeader.includes('next-auth')) {
+  if (!cookieHeader.includes('better-auth')) {
     throw new Error('session cookie not set after admin login');
   }
 
-  const sessionRes = await fetch(`${baseUrl}/api/auth/session`, {
+  const sessionRes = await fetch(`${baseUrl}/api/auth/get-session`, {
     headers: { cookie: cookieHeader },
   });
-  assertStatus('GET /api/auth/session (admin)', sessionRes.status, 200);
+  assertStatus('GET /api/auth/get-session (admin)', sessionRes.status, 200);
 
   const session = (await sessionRes.json()) as { user?: { role?: string } };
   if (session.user?.role !== 'admin') {

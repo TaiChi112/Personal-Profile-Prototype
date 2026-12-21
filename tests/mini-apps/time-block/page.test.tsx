@@ -11,8 +11,8 @@ mock.module("next/navigation", () => ({
 
 // Mock auth
 let mockAuthSession: any = null;
-mock.module("@/auth", () => ({
-  auth: () => Promise.resolve(mockAuthSession),
+mock.module("@/lib/auth-session", () => ({
+getServerSession: () => Promise.resolve(mockAuthSession),
 }));
 mock.module("../../../auth", () => ({
   auth: () => Promise.resolve(mockAuthSession),

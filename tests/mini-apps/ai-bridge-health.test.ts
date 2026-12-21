@@ -6,8 +6,8 @@ const mockAuth = mock<() => Promise<{ user?: { role?: string } } | null>>(
   async () => null,
 );
 
-mock.module("@/auth", () => ({
-  auth: mockAuth,
+mock.module("@/lib/auth-session", () => ({
+getServerSession: mockAuth,
 }));
 
 registerAiSdkMocks();

@@ -1,128 +1,81 @@
 /**
- * Integration test: Auth callbacks <-> Database round-trip
+ * Integration test: Better Auth <-> Database round-trip
  *
- * This script exercises the three Auth.js callbacks (signIn -> jwt -> session)
- * against a live database to verify that:
- *   1. Seeded admin user exists.
- *   2. `signIn` persists the user record.
- *   3. `jwt` attaches the correct userId claim.
- *   4. `session` exposes session.user.id to the application layer.
- *   5. A note can be created, read, updated, and deleted for that user.
- *
- * Type strategy:
- *   - All mock parameters are typed via `Parameters<NonNullable<typeof ...>>[0]`
- *     so they stay in sync with the actual callback signatures automatically.
- *   - `unknown` is used for intermediate `as unknown as X` double-casts where
- *     we deliberately provide only the fields the callback actually reads, which
- *     is structurally narrower than the full parameter type.
- *   - Zero `any` types are used anywhere in this file.
+ * Verifies against a live Postgres database that:
+ *   1. Seeded admin user exists with emailVerified=true and role='admin'.
+ *   2. Better Auth user + credential account + session can be created and queried.
+ *   3. `safeFindUserByEmail` resolves the persisted user without throwing.
+ *   4. App relations (Note CRUD) work cleanly for the Better Auth user.
+ *   5. Test records are cleaned up cleanly.
  */
 
 import { prisma } from '../../../lib/prisma';
-import { authConfig } from '../../../auth';
-
-// ---------------------------------------------------------------------------
-// Utility type aliases derived directly from the authConfig callbacks so that
-// if the callback signatures change, these automatically update.
-// ---------------------------------------------------------------------------
-
-type SignInCallbacks = NonNullable<typeof authConfig.callbacks>;
-type SignInParams = Parameters<NonNullable<SignInCallbacks['signIn']>>[0];
-type JwtParams = Parameters<NonNullable<SignInCallbacks['jwt']>>[0];
-type SessionParams = Parameters<NonNullable<SignInCallbacks['session']>>[0];
-
-// ---------------------------------------------------------------------------
-// Main integration flow
-// ---------------------------------------------------------------------------
+import { safeFindUserByEmail } from '../../../lib/auth';
 
 async function main(): Promise<void> {
   const adminEmail = process.env.ADMIN_TEST_EMAIL ?? 'admin@example.com';
   const seededAdmin = await prisma.user.findUnique({
     where: { email: adminEmail },
-    select: { id: true, email: true },
+    select: { id: true, email: true, role: true, emailVerified: true },
   });
 
   if (!seededAdmin) {
     throw new Error(`[integration] seeded admin user not found: ${adminEmail}`);
   }
+  if (!seededAdmin.emailVerified) {
+    throw new Error(`[integration] seeded admin emailVerified must be true: ${adminEmail}`);
+  }
+  if (seededAdmin.role !== 'admin') {
+    throw new Error(`[integration] seeded admin role must be 'admin', got '${seededAdmin.role}'`);
+  }
 
   const ts = Date.now();
   const email = `integration-${ts}@example.com`;
+  const sessionToken = `ba-session-${ts}`;
 
-  // -- 1. signIn callback ---------------------------------------------------
-  // We cast via `unknown` because we only supply the subset of fields the
-  // callback actually reads (user.email, account.provider, account.providerAccountId).
-  const signInArgs = {
-    user: {
-      id: `integration-user-${ts}`,
+  // -- 1. Create Better Auth User + Account + Session -----------------------
+  const dbUser = await prisma.user.create({
+    data: {
       email,
       name: 'Integration User',
+      emailVerified: true,
+      role: 'viewer',
     },
-    account: {
-      provider: 'google',
-      providerAccountId: `google-integration-${ts}`,
-      type: 'oauth',
-    },
-    // Required shape fields not consumed by our signIn callback
-    credentials: undefined,
-    request: undefined,
-  } as unknown as SignInParams;
-
-  const signInResult = await authConfig.callbacks?.signIn?.(signInArgs);
-
-  if (!signInResult) {
-    throw new Error('[integration] signIn callback rejected the integration user');
-  }
-
-  // -- 2. Verify DB persistence ---------------------------------------------
-  const dbUser = await prisma.user.findUnique({
-    where: { email },
-    select: { id: true, email: true, name: true },
+    select: { id: true, email: true, name: true, role: true },
   });
 
-  if (!dbUser) {
-    throw new Error('[integration] user was not persisted by the signIn callback');
-  }
-
-  // -- 3. jwt callback ------------------------------------------------------
-  const jwtArgs = {
-    token: { email, sub: email },
-    user: { id: `integration-user-${ts}`, email, name: 'Integration User' },
-    account: null,
-    trigger: 'signIn',
-    isNewUser: true,
-    session: undefined,
-  } as unknown as JwtParams;
-
-  const token = await authConfig.callbacks?.jwt?.(jwtArgs);
-
-  if (!token?.userId) {
-    throw new Error('[integration] jwt callback did not set token.userId');
-  }
-
-  // -- 4. session callback --------------------------------------------------
-  // `token` is already typed as the JWT return from step 3 (inferred as JWT).
-  const sessionArgs = {
-    session: {
-      user: { email },
-      expires: new Date(Date.now() + 86_400_000).toISOString(),
+  await prisma.account.create({
+    data: {
+      userId: dbUser.id,
+      accountId: `google-integration-${ts}`,
+      providerId: 'google',
     },
-    token,
-  } as unknown as SessionParams;
+  });
 
-  const session = await authConfig.callbacks?.session?.(sessionArgs);
+  const dbSession = await prisma.session.create({
+    data: {
+      userId: dbUser.id,
+      token: sessionToken,
+      expiresAt: new Date(Date.now() + 86_400_000),
+    },
+    include: { user: true },
+  });
 
-  // After our type augmentation, session.user.id is a `string` field --
-  // no additional narrowing cast required.
-  if (!session?.user?.id) {
-    throw new Error('[integration] session callback did not expose session.user.id');
+  if (dbSession.user.email !== email) {
+    throw new Error('[integration] session did not link to created Better Auth user');
   }
 
-  // -- 5. DB CRUD flow ------------------------------------------------------
+  // -- 2. Verify fail-open helper -------------------------------------------
+  const foundUser = await safeFindUserByEmail(email);
+  if (!foundUser || foundUser.id !== dbUser.id) {
+    throw new Error('[integration] safeFindUserByEmail did not return created user');
+  }
+
+  // -- 3. Verify Note CRUD flow ---------------------------------------------
   const createdNote = await prisma.note.create({
     data: {
       title: 'Integration Flow Note',
-      content: 'created during auth-db integration flow',
+      content: 'created during better-auth integration flow',
       userId: dbUser.id,
     },
   });
@@ -138,18 +91,18 @@ async function main(): Promise<void> {
 
   const updatedNote = await prisma.note.update({
     where: { id: createdNote.id },
-    data: { content: 'updated during auth-db integration flow' },
+    data: { content: 'updated during better-auth integration flow' },
   });
 
-  if (updatedNote.content !== 'updated during auth-db integration flow') {
+  if (updatedNote.content !== 'updated during better-auth integration flow') {
     throw new Error('[integration] note update failed in integration flow');
   }
 
-  // -- 6. Cleanup -----------------------------------------------------------
+  // -- 4. Cleanup -----------------------------------------------------------
   await prisma.note.delete({ where: { id: createdNote.id } });
   await prisma.user.delete({ where: { id: dbUser.id } });
 
-  console.log('[integration] OK: auth callbacks + db CRUD flow passed');
+  console.log('[integration] OK: better-auth + db CRUD flow passed');
 }
 
 main()

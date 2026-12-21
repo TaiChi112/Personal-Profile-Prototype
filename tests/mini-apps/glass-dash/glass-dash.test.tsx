@@ -3,8 +3,8 @@ import { render, screen, act } from "@testing-library/react";
 
 // Mock Auth
 const mockAuth = mock();
-mock.module("@/auth", () => ({
-  auth: mockAuth,
+mock.module("@/lib/auth-session", () => ({
+getServerSession: mockAuth,
 }));
 
 // Mock KanbanRepository

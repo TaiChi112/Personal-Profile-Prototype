@@ -2,12 +2,12 @@ import { describe, it, expect, mock, beforeEach } from 'bun:test';
 import { render, fireEvent, act } from '@testing-library/react';
 
 const mockAuth = mock();
-mock.module('@/auth', () => ({
-  auth: mockAuth,
+mock.module("@/lib/auth-session", () => ({
+getServerSession: mockAuth,
 }));
 
 const mockSignOut = mock();
-mock.module('next-auth/react', () => ({
+mock.module("@/lib/auth-client", () => ({ authClient: { signOut: () => Promise.resolve(), signIn: { social: () => Promise.resolve() }, useSession: () => ({ data: null, isPending: false }) },
   signOut: mockSignOut,
 }));
 
@@ -234,7 +234,7 @@ describe('FinanceFlow Page and FinanceCalc Suite', () => {
         <FinanceCalc initialTransactions={sampleTransactions} user={dummyUser} analytics={[]} />
       );
 
-      const delButtons = getAllByText('✕');
+      const delButtons = getAllByText('x');
       expect(delButtons).toHaveLength(3);
 
       await act(async () => {

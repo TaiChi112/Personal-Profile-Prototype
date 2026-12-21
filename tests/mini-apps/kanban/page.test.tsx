@@ -2,8 +2,8 @@ import { describe, it, expect, mock, beforeEach } from 'bun:test';
 import { render, fireEvent, act } from '@testing-library/react';
 
 const mockAuth = mock();
-mock.module('@/auth', () => ({
-  auth: mockAuth,
+mock.module("@/lib/auth-session", () => ({
+getServerSession: mockAuth,
 }));
 
 const mockRevalidatePath = mock();

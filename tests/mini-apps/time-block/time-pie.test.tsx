@@ -11,8 +11,8 @@ mock.module("next/cache", () => ({
 const mockAuth = mock().mockResolvedValue({
   user: { id: "user-1", email: "test@test.com" },
 });
-mock.module("@/auth", () => ({
-  auth: mockAuth,
+mock.module("@/lib/auth-session", () => ({
+getServerSession: mockAuth,
 }));
 mock.module("../../../auth", () => ({
   auth: mockAuth,
