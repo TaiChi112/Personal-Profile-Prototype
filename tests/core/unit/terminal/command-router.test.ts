@@ -343,7 +343,7 @@ describe("HybridCommandRouter - Offline Fallback Resiliency", () => {
     expect(hireResult.output).toContain(
       "[SYS-ADMIN] Operational Status: Ready for engineering deployment.",
     );
-    expect(hireResult.output).toContain("anothai.0978452316@gmail.com");
+    expect(hireResult.output).toContain("contact.anothai.v@gmail.com");
   });
 
   test("offline fallback handles AI and MCP queries", async () => {

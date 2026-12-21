@@ -1,6 +1,5 @@
 @import "tailwindcss";
 
-/* 1. เพิ่มบรรทัดนี้: บังคับให้ Tailwind ดูที่ Class .dark เท่านั้น (Override System Pref) */
 @variant dark (&:where(.dark, .dark *));
 
 :root {
@@ -33,13 +32,8 @@
   --font-mono: var(--font-geist-mono);
 }
 
-/* 2. ลบ @media (prefers-color-scheme: dark) และเปลี่ยนเป็น .dark แทน */
-/* @media (prefers-color-scheme: dark) { ... }  <-- ลบอันเก่านี้ออก หรือ comment ไว้
-*/
-
-/* ใช้ตัวนี้แทน: ให้เปลี่ยนตัวแปรเมื่อมี class="dark" ที่ html เท่านั้น */
 .dark {
-  --background: #0a0a0a;
+  --background: #020617;
   --foreground: #ededed;
   --surface-canvas: #020617;
   --surface-panel: #0f172a;
@@ -56,7 +50,7 @@
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
 }
 
 /* Hide Fumadocs default language switcher since we moved it to SiteHeader */

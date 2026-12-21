@@ -16,7 +16,6 @@ import { useRouter } from "next/navigation";
 import { profileData } from "../../data/profileData";
 import type { StyleFactory, UILabels } from "../../models/theme/ThemeConfig";
 
-// เพิ่ม Loading Spinner ลงในฟังก์ชันเช็คไอคอน
 const renderIcon = (iconName: string, isLoading = false) => {
   if (isLoading) {
     return <Loader2 size={20} className="animate-spin" />;
@@ -44,90 +43,79 @@ const renderIcon = (iconName: string, isLoading = false) => {
 
 type HeroSectionProps = {
   currentStyle: StyleFactory;
-  labels: UILabels;
+  labels?: UILabels;
   onNavigate?: (tabId: string) => void;
 };
 
 export function HeroSection({
   currentStyle,
-  labels,
   onNavigate,
 }: HeroSectionProps) {
   const router = useRouter();
-
-  // 🎯 สร้าง State สำหรับเก็บว่าปุ่มไหนกำลังโหลดอยู่
   const [loadingTarget, setLoadingTarget] = useState<string | null>(null);
 
   const handleNavigation = (target: string) => {
-    // เซ็ตสถานะให้ปุ่มที่ถูกกด กลายเป็นกำลังโหลด
     setLoadingTarget(target);
 
-    // 1. ถ้าลิงก์ออกภายนอกเว็บ ให้เปิดแท็บใหม่
     if (target.startsWith("http://") || target.startsWith("https://")) {
       window.open(target, "_blank", "noopener,noreferrer");
-      setLoadingTarget(null); // เปิดแท็บใหม่เสร็จ ก็ยกเลิกสถานะโหลดในหน้านี้
+      setLoadingTarget(null);
       return;
     }
 
-    // 2. ถ้ามี / นำหน้า ให้ใช้ router.push เพื่อให้เป็น SPA Navigation (เร็วขึ้นและลดการโหลดใหม่ทั้งหน้า)
     if (target.startsWith("/")) {
       router.push(target);
-      // ใน Next.js Router การย้ายหน้าจะเกิดขึ้นในเบื้องหลัง เราจะคงสถานะ Loading ไว้จนกว่าจะย้ายหน้าสำเร็จ
       return;
     }
 
-    // 3. ถ้าเป็น Tab ภายใน (เช่น 'resume') ให้เปลี่ยน Tab
     if (onNavigate) {
       onNavigate(target);
-      // ใช้ setTimeout เล็กน้อยเพื่อให้เห็นแอนิเมชันตอนสลับ Tab (UI ดูนุ่มนวลขึ้น)
       setTimeout(() => setLoadingTarget(null), 300);
     } else {
       router.push(`/${target}`);
-      // ปล่อยให้มันหมุนไปเรื่อยๆ จนกว่า Router จะพาย้ายหน้าสำเร็จ
     }
   };
 
   return (
-    <div className="max-w-6xl mx-auto px-4 py-12 min-h-[80vh] flex flex-col justify-center">
-      <div className="grid grid-cols-1 md:grid-cols-3 md:grid-rows-2 gap-4">
-        {/* Box 1: Welcome & Headline */}
-        <div className="md:col-span-2 bg-white/50 dark:bg-slate-900/50 backdrop-blur-md border border-gray-200 dark:border-slate-800 p-8 rounded-3xl flex flex-col justify-center hover:shadow-lg transition-shadow">
-          <div className="inline-block px-4 py-1.5 rounded-full bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 text-sm font-semibold mb-6 w-fit">
-            {profileData.currectStatus}
+    <div className="max-w-6xl mx-auto px-4 py-12 space-y-12">
+      <section className="grid grid-cols-1 md:grid-cols-3 md:grid-rows-2 gap-4">
+        <div className="md:col-span-2 bg-white/70 dark:bg-slate-900/70 backdrop-blur-md border border-slate-200 dark:border-slate-800 p-8 rounded-3xl flex flex-col justify-center hover:border-slate-300 dark:hover:border-slate-700 transition-colors">
+          <div className="inline-block px-3.5 py-1.5 rounded-full bg-indigo-500/10 border border-indigo-500/20 text-indigo-700 dark:text-indigo-300 text-xs font-semibold mb-6 w-fit">
+            {profileData.status}
           </div>
           <h1
-            className={`text-4xl md:text-5xl lg:text-6xl font-extrabold mb-4 ${currentStyle.name === "Future" ? "text-transparent bg-clip-text bg-linear-to-r from-cyan-400 to-blue-600" : "text-gray-900 dark:text-white"}`}
+            className={`text-4xl md:text-5xl lg:text-6xl font-extrabold mb-4 tracking-tight ${currentStyle.name === "Future" ? "text-transparent bg-clip-text bg-linear-to-r from-cyan-400 to-blue-600" : "text-slate-900 dark:text-white"}`}
           >
             {profileData.titlePrefix}
           </h1>
-          <h2 className="text-2xl md:text-3xl font-bold text-gray-700 dark:text-gray-300 mb-6">
+          <h2 className="text-xl md:text-2xl font-semibold text-indigo-600 dark:text-indigo-300 mb-5">
             {profileData.titleHighlight}
           </h2>
-          <p className="text-lg text-gray-700 dark:text-gray-300 max-w-xl mb-8">
+          <p className="text-base md:text-lg text-slate-600 dark:text-slate-300 max-w-xl mb-8 leading-relaxed">
             {profileData.description}
           </p>
 
-          <div className="flex flex-wrap gap-4 mt-auto">
+          <div className="flex flex-wrap gap-3 mt-auto">
             {profileData.buttons.map((btn) => {
               const isPrimary = btn.variant === "primary";
-              const isThisBtnLoading = loadingTarget === btn.target; // 👈 ตรวจสอบว่าปุ่มนี้ถูกกดอยู่ไหม
+              const isThisBtnLoading = loadingTarget === btn.target;
 
               return (
                 <button
                   key={btn.id}
+                  type="button"
                   onClick={() => handleNavigation(btn.target)}
-                  disabled={loadingTarget !== null} // ป้องกันการกดปุ่มรัวๆ หรือกดปุ่มอื่นขณะกำลังโหลด
-                  className={`px-6 py-3 rounded-xl font-medium transition-colors flex items-center gap-2 ${
+                  disabled={loadingTarget !== null}
+                  className={`px-5 py-2.5 rounded-xl text-sm font-semibold transition-colors flex items-center gap-2 ${
                     loadingTarget === null
-                      ? "cursor-pointer hover:scale-105"
+                      ? "cursor-pointer"
                       : "opacity-70 cursor-not-allowed"
                   } ${
                     isPrimary
-                      ? "bg-blue-600 text-white hover:bg-blue-700"
-                      : "bg-gray-100 dark:bg-slate-800 text-gray-900 dark:text-white border border-gray-200 dark:border-slate-700 hover:bg-gray-200 dark:hover:bg-slate-700"
+                      ? "bg-indigo-600 text-white hover:bg-indigo-500"
+                      : "bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700"
                   }`}
                 >
-                  {/* แสดง Spinner แทนไอคอนปกติถ้าปุ่มนี้กำลังโหลด */}
                   {renderIcon(btn.iconName, isThisBtnLoading)}
                   {isThisBtnLoading ? "Loading..." : btn.label}
                 </button>
@@ -136,77 +124,147 @@ export function HeroSection({
           </div>
         </div>
 
-        {/* Box 2: Profile / Identity */}
-        <div className="bg-linear-to-br from-blue-500 to-indigo-600 p-8 rounded-3xl flex flex-col items-center justify-center text-white shadow-xl relative overflow-hidden group">
-          <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] opacity-20" />
-          <div className="relative z-10 w-32 h-32 rounded-full mb-6 flex items-center justify-center text-5xl font-bold bg-white/20 backdrop-blur-sm border-2 border-white/30 group-hover:scale-110 transition-transform duration-500 overflow-hidden">
+        <div className="bg-linear-to-br from-slate-900 via-indigo-950 to-slate-900 border border-indigo-500/20 p-8 rounded-3xl flex flex-col items-center justify-center text-white shadow-xl">
+          <div className="w-32 h-32 rounded-full mb-5 flex items-center justify-center text-4xl font-bold bg-indigo-500/20 border-2 border-indigo-400/40 overflow-hidden">
             {profileData.avatar.imageUrl ? (
               <Image
                 src={profileData.avatar.imageUrl}
-                alt="Profile Avatar"
-                width={512}
-                height={512}
+                alt="Anothai Vichapaiboon"
+                width={256}
+                height={256}
                 className="w-full h-full object-cover object-[100%_80%] scale-200"
-                sizes="(max-width: 768px) 150px, 250px"
+                sizes="128px"
                 priority
               />
             ) : (
               profileData.avatar.text
             )}
           </div>
-          <h3 className="text-2xl font-bold z-10 text-center">
+          <h3 className="text-xl font-bold text-center text-white">
             {profileData.avatar.position}
           </h3>
-          <p className="text-blue-100 mt-2 z-10 text-center">
+          <p className="text-sm text-indigo-100/80 mt-2 text-center leading-relaxed">
             {profileData.avatar.description}
           </p>
         </div>
 
-        {/* Box 3: Tech Stack */}
-        <div className="bg-white/50 dark:bg-slate-900/50 backdrop-blur-md border border-gray-200 dark:border-slate-800 p-8 rounded-3xl flex flex-col justify-center">
-          <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-6">
+        <div className="bg-white/70 dark:bg-slate-900/70 backdrop-blur-md border border-slate-200 dark:border-slate-800 p-8 rounded-3xl flex flex-col justify-center">
+          <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-5">
             {profileData.skills.title}
           </h3>
-          <div className="grid grid-cols-2 gap-4">
-            {profileData.skills.data.map((skill, index) => (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {profileData.skills.data.map((skill) => (
               <div
-                key={index}
-                className="flex items-center gap-3 text-gray-700 dark:text-gray-200"
+                key={skill.name}
+                className="flex items-center gap-3 text-slate-700 dark:text-slate-200"
               >
                 <div className={skill.colorClass}>
                   {renderIcon(skill.iconName, false)}
                 </div>
-                <span className="font-medium">{skill.name}</span>
+                <span className="text-sm font-medium">{skill.name}</span>
               </div>
             ))}
           </div>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-5 pt-4 border-t border-slate-200 dark:border-slate-800">
+            {profileData.skills.secondaryNote}
+          </p>
         </div>
 
-        {/* Box 4: Featured Highlight */}
-        <div
-          className="md:col-span-2 bg-white/50 dark:bg-slate-900/50 backdrop-blur-md border border-gray-200 dark:border-slate-800 p-8 rounded-3xl flex items-center justify-between group cursor-pointer hover:bg-gray-50 dark:hover:bg-slate-800/80 transition-colors"
-          onClick={() => handleNavigation(profileData.currentProject.link)}
+        <a
+          href={profileData.currentProject.link}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="md:col-span-2 bg-white/70 dark:bg-slate-900/70 backdrop-blur-md border border-slate-200 dark:border-slate-800 hover:border-indigo-500/50 p-8 rounded-3xl flex items-center justify-between gap-6 group transition-colors"
         >
           <div>
-            <div className="text-sm font-bold tracking-wider text-gray-700 dark:text-gray-300 mb-2 uppercase">
+            <div className="text-xs font-mono font-semibold tracking-wider text-indigo-600 dark:text-indigo-400 mb-2 uppercase">
               {profileData.currentProject.status}
             </div>
-            <h3 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">
+            <h3 className="text-2xl font-bold text-slate-900 dark:text-white mb-2">
               {profileData.currentProject.title}
             </h3>
-            <p className="text-gray-700 dark:text-gray-300">
+            <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed max-w-xl">
               {profileData.currentProject.description}
             </p>
           </div>
-          <div className="w-12 h-12 rounded-full bg-blue-100 dark:bg-blue-900/30 flex shrink-0 items-center justify-center text-blue-600 dark:text-blue-400 group-hover:scale-110 transition-transform">
-            {loadingTarget === profileData.currentProject.link ? (
-              <Loader2 size={24} className="animate-spin" />
-            ) : (
-              <ExternalLink size={24} />
-            )}
+          <div className="w-11 h-11 rounded-full bg-indigo-500/10 flex shrink-0 items-center justify-center text-indigo-600 dark:text-indigo-400 group-hover:bg-indigo-500/20 transition-colors">
+            <ExternalLink size={20} />
           </div>
+        </a>
+      </section>
+
+      <section>
+        <div className="mb-5">
+          <h2 className="text-xl font-bold text-slate-900 dark:text-white">
+            Selected Systems
+          </h2>
         </div>
-      </div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {profileData.selectedSystems.map((system) => (
+            <div
+              key={system.id}
+              className="bg-white/70 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 flex flex-col justify-between"
+            >
+              <div>
+                <div className="text-xs font-mono uppercase tracking-wider text-indigo-600 dark:text-indigo-400 mb-2">
+                  {system.tag}
+                </div>
+                <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-2">
+                  {system.title}
+                </h3>
+                <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed mb-4">
+                  {system.description}
+                </p>
+              </div>
+              <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+                <span className="text-xs font-mono text-slate-500 dark:text-slate-400">
+                  {system.stack}
+                </span>
+                {system.href && (
+                  <a
+                    href={system.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={`Open ${system.title}`}
+                    className="text-indigo-600 dark:text-indigo-400 hover:text-indigo-500 shrink-0"
+                  >
+                    <ExternalLink size={16} />
+                  </a>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section>
+        <div className="mb-5">
+          <h2 className="text-xl font-bold text-slate-900 dark:text-white">
+            Experience Snapshot
+          </h2>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {profileData.experienceSnapshot.map((item) => (
+            <div
+              key={item.id}
+              className="bg-white/70 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 rounded-2xl p-6"
+            >
+              <div className="text-xs font-mono text-slate-500 dark:text-slate-400 mb-2">
+                {item.period}
+              </div>
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                {item.role}
+              </h3>
+              <p className="text-sm font-medium text-indigo-600 dark:text-indigo-400 mb-3">
+                {item.organization}
+              </p>
+              <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                {item.summary}
+              </p>
+            </div>
+          ))}
+        </div>
+      </section>
     </div>
   );
 }

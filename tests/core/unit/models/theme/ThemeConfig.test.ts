@@ -43,7 +43,7 @@ describe('ThemeConfig', () => {
   describe('getInitialThemePreference', () => {
     test('should return default preferences in non-browser environment', () => {
       const prefs = getInitialThemePreference();
-      expect(prefs.dark).toBe(false); // Because window is undefined in typical CLI runner
+      expect(prefs.dark).toBe(true);
       expect(prefs.style).toBe('modern');
       expect(prefs.font).toBe('sans');
       expect(prefs.lang).toBe('en');

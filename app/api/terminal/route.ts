@@ -79,7 +79,7 @@ function generateDeterministicSysAdminResponse(prompt: string): string[] {
       "Candidate: Anothai Vichapaiboon (Software Engineer).",
       "Core Strengths: TypeScript, Next.js, Python, PostgreSQL, Clean Architecture.",
       "Availability: Open for high-impact software engineering roles.",
-      "Secure Comms: anothai.0978452316@gmail.com",
+      "Secure Comms: contact.anothai.v@gmail.com",
     ];
   }
 

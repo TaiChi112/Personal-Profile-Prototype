@@ -163,12 +163,12 @@ describe("CommandParser - Static Commands", () => {
 
     const cmd = parseCommandLine("contact");
     const result = await parser.execute(cmd, context);
-    expect(result?.output).toContain("anothai.0978452316@gmail.com");
+    expect(result?.output).toContain("contact.anothai.v@gmail.com");
     expect(result?.output).toContain("https://github.com/TaiChi112");
 
     for (const alias of ["email", "reach"]) {
       const aliasRes = await parser.execute(parseCommandLine(alias), context);
-      expect(aliasRes?.output).toContain("anothai.0978452316@gmail.com");
+      expect(aliasRes?.output).toContain("contact.anothai.v@gmail.com");
     }
   });
 

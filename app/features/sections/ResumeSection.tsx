@@ -23,8 +23,6 @@ type ExportMenuOption = {
   icon: typeof FileText;
 };
 
-const OWNER_EMAIL = 'anothai.0978452316@gmail.com';
-
 const EXPORT_GROUPS: Array<{ title: string; options: ExportMenuOption[] }> = [
   {
     title: 'Text Formats',
@@ -188,9 +186,10 @@ export function ResumeSection({ labels, onNotify }: Readonly<ResumeSectionProps>
   const resume = useMemo(() => getInternshipResume(viewLanguage), [viewLanguage]);
   const exportResume = useMemo(() => getInternshipResume(exportLanguage), [exportLanguage]);
   const viewLabels = VIEW_LABELS[viewLanguage];
+  const sessionUser = session?.user as { role?: string } | undefined;
   const isOwnerGoogleSession = !isPending
     && Boolean(session?.user)
-    && session?.user?.email === OWNER_EMAIL;
+    && sessionUser?.role === 'admin';
 
   useEffect(() => {
     const warnings = validateResumeLinks(resume);
@@ -503,7 +502,7 @@ export function ResumeSection({ labels, onNotify }: Readonly<ResumeSectionProps>
                               <Icon size={16} className="text-white/70" />
                               <span>{option.label}</span>
                             </span>
-                            <span className="text-white/40">-></span>
+                            <span className="text-white/40">-&gt;</span>
                           </button>
                         );
                       })}

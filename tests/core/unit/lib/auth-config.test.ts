@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import {
+  auth,
   normalizeOrigin,
   resolveAuthBaseURL,
   resolveTrustedOrigins,
@@ -104,5 +105,11 @@ describe("resolveTrustedOrigins", () => {
     expect(origins).toContain("https://taichi112.works");
     expect(origins).toContain("https://www.taichi112.works");
     expect(new Set(origins).size).toBe(origins.length);
+  });
+});
+
+describe("auth options", () => {
+  it("disables emailAndPassword for OAuth-only owner access", () => {
+    expect(auth.options.emailAndPassword?.enabled).toBe(false);
   });
 });

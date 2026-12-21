@@ -102,6 +102,5 @@ export const STYLES: Record<StyleKey, StyleFactory> = mapRecord(
 );
 
 export function getInitialThemePreference(): ThemePreference {
-  const isDark = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-  return { dark: isDark, style: 'modern', font: 'sans', lang: 'en' };
+  return { dark: true, style: 'modern', font: 'sans', lang: 'en' };
 }

@@ -15,7 +15,7 @@ export interface ThemeState {
 }
 
 export const useThemeStore = create<ThemeState>((set) => ({
-  isDark: false,
+  isDark: true,
   styleKey: 'modern',
   fontKey: 'sans',
   langKey: 'en',
