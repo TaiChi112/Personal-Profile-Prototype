@@ -61,4 +61,7 @@ secrets
 /playwright-report/
 /test-results/
 
+# local agent memory databases
+.agents/memory/*.sqlite*
+
 !.env.example
