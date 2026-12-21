@@ -15,10 +15,22 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
+      - name: Check for Cargo.toml
+        id: check_cargo
+        run: |
+          if [ -f "Cargo.toml" ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "No Cargo.toml found in Personal-Profile-Prototype; skipping Wasm build."
+          fi
+
       - name: Install Rust toolchain
+        if: steps.check_cargo.outputs.exists == 'true'
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: wasm32-unknown-unknown
 
       - name: Compile to Wasm
+        if: steps.check_cargo.outputs.exists == 'true'
         run: cargo build --target wasm32-unknown-unknown --release
