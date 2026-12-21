@@ -44,11 +44,11 @@ jobs:
             echo "Please update these links to use /en/docs/... or /th/docs/... to satisfy the i18n router."
             exit 1
           else
-            echo "All internal absolute links have proper language prefixes! 🚀"
+            echo "All internal absolute links have proper language prefixes."
           fi
 
       - name: Verify External Links (Lychee)
-        uses: lycheeverse/lychee-action@v1.9.3
+        uses: lycheeverse/lychee-action@v2.0.2
         with:
           # Check all markdown files in the docs directory
           args: --accept 200,204,429 --exclude-path 'node_modules' --exclude-loopback 'workspaces/Personal-Profile-Prototype/content/docs/**/*.md' 'workspaces/Personal-Profile-Prototype/content/docs/**/*.mdx'
