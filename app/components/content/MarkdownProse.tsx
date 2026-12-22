@@ -79,6 +79,60 @@ export function MarkdownProse({ content }: MarkdownProseProps) {
           }
 
           const lines = block.split("\n").map((line) => line.trim());
+
+          const isTable =
+            lines.length >= 2 &&
+            lines.every((line) => line.startsWith("|")) &&
+            /^\|[\s:|-]+\|?$/.test(lines[1] ?? "");
+
+          if (isTable) {
+            const parseRow = (row: string) =>
+              row
+                .replace(/^\|/, "")
+                .replace(/\|$/, "")
+                .split("|")
+                .map((cell) => cell.trim());
+
+            const headers = parseRow(lines[0] ?? "");
+            const rows = lines.slice(2).map(parseRow);
+
+            return (
+              <div
+                key={key}
+                className="overflow-x-auto my-5 rounded-xl border border-slate-200 dark:border-slate-800"
+              >
+                <table className="w-full text-left text-sm border-collapse">
+                  <thead className="bg-slate-50 dark:bg-slate-900/80 text-slate-900 dark:text-slate-100 border-b border-slate-200 dark:border-slate-800">
+                    <tr>
+                      {headers.map((header, hIndex) => (
+                        <th
+                          key={`${key}-h-${hIndex}`}
+                          className="px-4 py-2.5 font-semibold whitespace-nowrap"
+                        >
+                          {renderInlineFormatting(header)}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200 dark:divide-slate-800 bg-white dark:bg-slate-950/40">
+                    {rows.map((row, rIndex) => (
+                      <tr key={`${key}-r-${rIndex}`}>
+                        {row.map((cell, cIndex) => (
+                          <td
+                            key={`${key}-r-${rIndex}-c-${cIndex}`}
+                            className="px-4 py-2.5 text-slate-700 dark:text-slate-300 align-top"
+                          >
+                            {renderInlineFormatting(cell)}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            );
+          }
+
           if (lines.every((line) => line.startsWith("- ") || /^\d+\.\s/.test(line))) {
             return (
               <ul key={key} className="list-disc list-outside ml-5 space-y-2 text-slate-700 dark:text-slate-300">

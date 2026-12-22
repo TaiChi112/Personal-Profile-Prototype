@@ -11,28 +11,79 @@ readTime: 6 min
 authorName: Anothai Vichapaiboon
 ---
 
-## Why Zero-LLM for the Merge Gate
-LLM-based code reviewers are useful for style commentary, but they are non-deterministic, slow on large diffs, and expensive to run on every push. For a CI merge gate that decides `ALLOW` versus `BLOCK_HITL`, deterministic static analysis is easier to audit and debug.
+## 1. Context & Problem Statement
 
-## Bounded `repo_scoped` Graph Fetching
-To avoid cloning entire monorepos on serverless webhooks, the engine fetches only the changed files plus a bounded neighborhood (`<= 80` files per evaluation) using the GitHub Trees and Blobs APIs. Evaluation stays under 100ms once files are parsed into the AST import graph.
+Pull request reviews in multi-package TypeScript and Python repositories often suffer from two opposing failure modes. On one side, human reviewers miss subtle cross-file regressions when a shared utility, route contract, or SQL migration alters behavior for distant callers. On the other side, LLM-based review bots add 10 to 30 seconds of latency, incur variable token costs on every push, and produce non-deterministic prose that cannot serve as a reproducible CI merge gate.
 
-## Reverse BFS Impact Hops
-Starting from every exported symbol modified in a pull request, the engine runs a reverse breadth-first search across import edges to identify direct and transitive callers:
-- Hop 0: changed file and exported symbol.
-- Hop 1: direct importers referencing the changed export.
-- Hop 2+: downstream modules and route handlers affected by the signature or contract change.
+PR Gatekeeper SaaS needed a deterministic, auditable check that runs on every `pull_request` webhook and answers a narrow structural question before human review begins: which modules and exported symbols are affected by this diff, does any SQL migration introduce destructive risk, and should the pull request be marked `ALLOW` or `BLOCK_HITL`? Running an LLM in that critical path would have undermined repeatability. A zero-LLM AST blast-radius engine solved the problem while keeping evaluation time under 100ms on serverless infrastructure.
 
-## 3-Tier Edge Provenance
-Not all static imports have equal certainty. Each edge carries an explicit provenance label:
-- `EXTRACTED`: resolved directly from static ES/CJS `import` or `export` syntax.
-- `INFERRED`: matched via path aliases or barrel re-exports.
-- `AMBIGUOUS`: dynamic `import()` or unresolved external reference that should not trigger a false-positive block on its own.
+## 2. Architecture & Design Trade-offs
 
-## Deterministic Policies and Upsert Comments
-Policy rules evaluate blast-radius metrics into a binary outcome (`ALLOW` or `BLOCK_HITL`). Instead of spamming a new PR comment on every commit push, the webhook updates a single marker-tagged comment in place (idempotent upsert), keeping review threads clean and readable.
+Rather than cloning the entire repository onto ephemeral disk or running a full compiler program on every webhook, the engine uses a bounded `repo_scoped` graph fetcher backed by the GitHub Trees and Blobs APIs. Each evaluation caps its working set at 80 files so memory usage and network latency stay predictable.
 
-## Takeaways
-- Keep CI merge gates deterministic and auditable before layering optional LLM feedback.
-- Bound file fetching (`<= 80` files) so serverless webhook handlers stay fast and predictable.
-- Track edge provenance (`EXTRACTED`, `INFERRED`, `AMBIGUOUS`) to suppress dynamic-import false positives.
+| Design Dimension | Full Repo Clone + `tsc` | LLM Diff Reviewer | Bounded `repo_scoped` AST Engine |
+| --- | --- | --- | --- |
+| Evaluation latency | 8s to 45s | 10s to 30s | Under 100ms post-fetch |
+| Determinism | High | Low (temperature variance) | High (pure graph traversal) |
+| Serverless footprint | Heavy disk & RAM | Network & token bound | Bounded to `<= 80` files |
+| Cross-file caller graph | Complete | Partial (diff window) | Reverse BFS over import edges |
+| SQL migration guard | Not built in | Heuristic prompting | Explicit AST & regex policy rules |
+
+The engine tracks edge provenance across three confidence tiers: exact relative import resolution, path-alias resolution derived from `tsconfig.json`, and heuristic basename fallback when dynamic or barrel exports obscure the target. By labeling every edge with its provenance tier, downstream policy checks can distinguish confirmed broken callers from lower-confidence hints.
+
+## 3. Implementation Deep-Dive
+
+The evaluation pipeline consists of three cohesive stages: diff parsing, graph construction with reverse breadth-first search (BFS), and policy verdict generation with idempotent PR comment upserts.
+
+```ts
+export type ImpactVerdict = "ALLOW" | "BLOCK_HITL";
+
+export interface BlastRadiusEdge {
+  readonly fromFile: string;
+  readonly toFile: string;
+  readonly symbol: string;
+  readonly provenance: "relative" | "alias" | "barrel";
+}
+
+export interface BlastRadiusReport {
+  readonly filesScanned: number;
+  readonly impactedCallers: readonly string[];
+  readonly sqlRisks: readonly string[];
+  readonly verdict: ImpactVerdict;
+  readonly durationMs: number;
+}
+```
+
+For Python and TypeScript files inside the bounded set, the parser extracts static `import`, `export`, and `from ... import ...` edges into an adjacency map inverted from target to caller. Starting from each modified file at hop 0, reverse BFS walks incoming edges to collect direct importers (hop 1) and transitive downstream routes or services (hop 2+).
+
+A separate SQL migration guard inspects `.sql` files in the diff for destructive statements such as `DROP TABLE`, `ALTER COLUMN ... TYPE`, and unguarded `DELETE FROM` without a `WHERE` clause. Any confirmed SQL risk or high-fanout breaking change triggers `BLOCK_HITL`.
+
+To avoid spamming pull request threads on force pushes, the GitHub App publisher uses an upsert strategy keyed by a hidden HTML marker (`<!-- pr-gatekeeper-report -->`). Subsequent evaluations update the existing comment in place instead of appending duplicates. When a maintainer determines that a flagged change is intentional, posting `/gatekeeper approve` records a human-in-the-loop (HITL) override and updates the check run status.
+
+## 4. Production Verification & Metrics
+
+In continuous integration and live webhook testing across `TaiChi112/Personal-Profile-Prototype` and `TaiChi112/pr-gatekeeper-saas`, the engine demonstrated consistent sub-100ms graph evaluation after fetching file contents:
+
+- Bounded working set: hard cap of `80` files per `repo_scoped` evaluation.
+- Core graph evaluation: `< 100ms` for TypeScript and Python import graphs.
+- Comment noise: `1` comment per pull request via deterministic HTML-marker upsert.
+- Human override latency: immediate check-run resolution upon `/gatekeeper approve` webhook delivery.
+
+Unit test suites cover reverse BFS cycle termination, alias resolution, destructive SQL detection, and idempotent comment updates so regressions in the gatekeeper itself fail CI before deployment.
+
+## 5. Failure Modes & Lessons Learned
+
+Three practical edge cases surfaced during early rollouts:
+
+- **Circular imports causing infinite loops:** Monorepos frequently contain mutual imports between domain modules and barrel `index.ts` files. Tracking a `visited` set keyed by canonical file path guarantees linear termination.
+- **False positives on documentation-only PRs:** Initial evaluations scanned non-code diffs and posted unnecessary warnings. Filtering the entrypoint to code and SQL extensions before calling the Blobs API keeps webhook execution cheap.
+- **Overly broad `action_required` gates:** Flagging every multi-file refactor as blocking creates alert fatigue. Separating low-risk additive edits (`ALLOW`) from destructive SQL or high-fanout symbol changes (`BLOCK_HITL`) preserved maintainer trust.
+
+## 6. Reusable Engineering Checklist
+
+- Keep merge-gate logic deterministic and reserve LLMs for advisory commentary.
+- Cap serverless graph traversal to an explicit file budget (for example `<= 80` files).
+- Tag every inferred dependency edge with its provenance tier.
+- Always guard reverse BFS traversal with a `visited` set to handle cycles safely.
+- Upsert PR review comments using a stable marker instead of appending on every push.
+- Provide an auditable HITL override command (such as `/gatekeeper approve`) for intentional breaking changes.

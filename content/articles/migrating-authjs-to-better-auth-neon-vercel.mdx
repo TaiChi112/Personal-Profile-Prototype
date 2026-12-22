@@ -1,31 +1,82 @@
 ---
 title: Migrating from Auth.js v5 to Better Auth on Neon Postgres and Vercel
-excerpt: Post-mortem covering OAuth-only admin RBAC hardening, fail-open session caching trade-offs, and zero-downtime custom domain DNS cutover.
+excerpt: Executing a zero-downtime auth migration with owner-only Google OAuth RBAC, additive Postgres migrations, and custom domain cutover verification.
 publishedAt: '2026-12-12'
 tags:
   - Better Auth
-  - Next.js
-  - PostgreSQL
-  - Security
+  - Neon
+  - Postgres
+  - Vercel
 readTime: 6 min
 authorName: Anothai Vichapaiboon
 ---
 
-## Context
-Production authentication on `taichi112.works` previously ran on Auth.js v5. Moving to Better Auth on Neon Serverless PostgreSQL and Vercel simplified session schema management, reduced middleware complexity, and gave us explicit control over OAuth-only admin RBAC.
+## 1. Context & Problem Statement
 
-## OAuth-Only Admin RBAC Hardening
-Rather than supporting password credentials or open sign-ups for administrative routes, access was restricted to verified Google OAuth sessions matched against an explicit server-side role/email allowlist. Every `/admin` and privileged API route verifies the session server-side before returning data.
+`Personal-Profile-Prototype` originally relied on Auth.js v5 beta to protect its admin dashboard and Idea Vault routes. As the platform moved toward a custom domain on Vercel (`taichi112.works`) backed by Neon serverless Postgres, beta-era adapter churn and subtle callback URL edge cases made authentication harder to reason about and debug.
 
-## Fail-Open Session Caching Trade-Offs
-On serverless runtimes, hitting Postgres on every edge request adds cold-start tail latency. We separated non-privileged public reads from authenticated admin reads:
-- Public portfolio routes remain statically generated or cached without requiring a database session lookup.
-- Privileged mutations and admin dashboards strictly fail closed when the session is absent or invalid.
+We migrated to Better Auth with a strict set of requirements: zero downtime for existing public pages, owner-only Google OAuth access control (rejecting arbitrary Google accounts from gaining admin privileges), additive Postgres schema migrations, and clean verification across preview and production custom domains.
 
-## Zero-Downtime Custom Domain Cutover
-DNS and OAuth redirect URIs were pre-staged for `taichi112.works` prior to switching the primary domain. Keeping callback URLs synchronized across Google Cloud Console, Better Auth `trustedOrigins`, and Vercel environment variables avoided `CallbackRouteError` incidents during cutover.
+## 2. Architecture & Design Trade-offs
 
-## Takeaways
-- Keep admin authentication strictly OAuth-only with explicit server-side RBAC checks.
-- Separate public read paths from database-backed session verification.
-- Pre-register production callback origins before flipping custom domain DNS records.
+We evaluated patching the existing beta setup against migrating to Better Auth with an explicit Prisma adapter:
+
+| Criterion | Auth.js v5 Beta | Better Auth + Prisma Adapter |
+| --- | --- | --- |
+| API stability | Beta churn across minor releases | Stable TypeScript-first configuration |
+| RBAC & owner gate | Custom callbacks spread across files | Centralized `databaseHooks` / session checks |
+| Schema migration | Coupled to legacy adapter tables | Additive tables on Neon Postgres |
+| Local & custom domain | Sensitive to proxy host headers | Explicit `trustedOrigins` + `baseURL` config |
+
+Choosing an additive migration meant temporarily carrying legacy auth columns until the new flow passed full production verification. That modest storage overhead completely removed the risk of locking out admin access mid-cutover.
+
+## 3. Implementation Deep-Dive
+
+The Better Auth server configuration binds to the shared Prisma client and enforces an exact-match owner allowlist sourced from environment variables.
+
+```ts
+export function isAllowedOwnerEmail(
+  email: string | null | undefined,
+  allowlistCsv: string | undefined,
+): boolean {
+  if (!email || !allowlistCsv) {
+    return false;
+  }
+  const normalized = email.trim().toLowerCase();
+  const allowed = new Set(
+    allowlistCsv
+      .split(",")
+      .map((entry) => entry.trim().toLowerCase())
+      .filter(Boolean),
+  );
+  return allowed.has(normalized);
+}
+```
+
+On the database side, we introduced Better Auth's required tables (`user`, `session`, `account`, `verification`) via an additive Prisma migration without dropping existing portfolio or Idea Vault tables. Preview and production URLs were registered explicitly inside `trustedOrigins`, and Google Cloud OAuth redirect URIs were updated to include the custom domain callback before switching traffic.
+
+Server-side helpers check both session validity and `isAllowedOwnerEmail` before rendering admin screens or executing mutations, ensuring fail-closed behavior if environment variables are misconfigured.
+
+## 4. Production Verification & Metrics
+
+Cutover verification covered both local runtime smoke checks and live custom domain checks:
+
+- Public portfolio and writing routes remained online with HTTP `200` throughout the additive migration.
+- Owner Google OAuth sign-in succeeds cleanly on `https://taichi112.works` with zero `CallbackRouteError` or redirect mismatches.
+- Non-allowlisted accounts are rejected cleanly by server-side RBAC guards.
+- Zero `ECONNREFUSED` database errors on cold serverless invocations against pooled Neon Postgres.
+
+## 5. Failure Modes & Lessons Learned
+
+Two practical details caused friction during cutover:
+
+- **Mismatched `baseURL` behind custom domains:** If the auth server falls back to a Vercel deployment URL instead of the canonical custom domain, OAuth callbacks fail or drop session cookies. Explicitly pinning the production origin fixes the mismatch.
+- **Forgetting non-owner negative tests:** Testing only the happy path with the owner account can hide broken authorization checks. Always verify that an unallowlisted account is denied cleanly.
+
+## 6. Reusable Engineering Checklist
+
+- Use additive database migrations so existing tables remain intact during auth cutovers.
+- Register every preview and custom production domain in both OAuth provider settings and `trustedOrigins`.
+- Enforce exact-match, fail-closed allowlists for owner-only admin routes.
+- Verify both happy-path owner login and rejected non-owner access before removing legacy auth code.
+- Run a live HTTP smoke check after deployment to catch `CallbackRouteError` or origin mismatches immediately.
