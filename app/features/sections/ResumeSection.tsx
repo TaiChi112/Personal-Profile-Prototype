@@ -125,12 +125,12 @@ export function ResumeSection({ onNotify, initialBundle, previewBanner }: Readon
           {previewBanner}
         </div>
       ) : null}
-      <div className="sticky top-16 z-30 bg-white/90 dark:bg-slate-950/90 backdrop-blur border-b border-slate-200 dark:border-slate-800 print:hidden">
-        <div className="max-w-[820px] mx-auto px-4 py-3 flex items-center justify-between gap-4">
+      <div className="py-6 sm:py-10 px-3 sm:px-4 md:px-6 print:p-0">
+        <div className="max-w-[210mm] mx-auto mb-5 flex flex-wrap items-center justify-between gap-3 print:hidden">
           <div
             role="group"
             aria-label="Resume language"
-            className="inline-flex items-center rounded-full bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-0.5"
+            className="inline-flex items-center rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-0.5 shadow-sm"
           >
             <button
               type="button"
@@ -161,18 +161,16 @@ export function ResumeSection({ onNotify, initialBundle, previewBanner }: Readon
           <button
             type="button"
             onClick={handlePrint}
-            className="inline-flex items-center gap-2 px-4 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition-colors cursor-pointer"
+            className="inline-flex items-center gap-2 px-4 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-sm transition-colors cursor-pointer"
           >
             <Printer size={14} />
             Print / Save PDF
           </button>
         </div>
-      </div>
 
-      <div className="py-6 sm:py-10 px-3 sm:px-4 md:px-6 print:p-0">
         <article
           lang={viewLanguage}
-          className={`max-w-[820px] mx-auto bg-white text-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xl p-5 sm:p-8 md:p-12 break-words print:max-w-none print:border-0 print:shadow-none print:rounded-none print:p-0 ${
+          className={`max-w-[210mm] mx-auto bg-white text-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xl p-5 sm:p-8 md:p-12 break-words print:max-w-none print:border-0 print:shadow-none print:rounded-none print:p-0 ${
             viewLanguage === 'th' ? 'font-thai-resume' : ''
           }`}
         >

@@ -516,3 +516,21 @@ model IdeaVaultItem {
   @@index([category])
   @@map("idea_vault_items")
 }
+
+// --- Writing Studio (Owner-Only Markdown CRUD) ---
+model WritingArticle {
+  id              String   @id @default(uuid())
+  slug            String   @unique
+  title           String
+  excerpt         String   @default("")
+  contentMarkdown String   @default("") @map("content_markdown")
+  publishedAt     String   @map("published_at")
+  readingTime     String   @default("5 min") @map("reading_time")
+  tags            String[] @default([])
+  status          String   @default("DRAFT")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@index([status, publishedAt(sort: Desc)])
+  @@map("writing_articles")
+}

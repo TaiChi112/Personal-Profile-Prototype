@@ -1,6 +1,31 @@
 "use client";
 
 import type { ReactNode } from "react";
+import dynamic from "next/dynamic";
+
+const MermaidBlock = dynamic(
+  () => import("./MermaidBlock").then((mod) => mod.MermaidBlock),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="my-5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 p-6 text-center text-xs text-slate-500 dark:text-slate-400">
+        Loading diagram...
+      </div>
+    ),
+  },
+);
+
+const ChartBlock = dynamic(
+  () => import("./ChartBlock").then((mod) => mod.ChartBlock),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="my-5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 p-6 text-center text-xs text-slate-500 dark:text-slate-400">
+        Loading chart...
+      </div>
+    ),
+  },
+);
 
 type MarkdownProseProps = {
   readonly content: string;
@@ -37,7 +62,19 @@ export function MarkdownProse({ content }: MarkdownProseProps) {
     <div className="space-y-4 text-[15px] leading-7 text-slate-700 dark:text-slate-300">
       {segments.map((segment, segIndex) => {
         if (segment.startsWith("```") && segment.endsWith("```")) {
-          const inner = segment.slice(3, -3).replace(/^[a-zA-Z0-9_-]*\n/, "");
+          const rawFence = segment.slice(3, -3);
+          const langMatch = rawFence.match(/^([a-zA-Z0-9_-]*)\r?\n/);
+          const language = (langMatch?.[1] ?? "").trim().toLowerCase();
+          const inner = langMatch ? rawFence.slice(langMatch[0].length) : rawFence;
+
+          if (language === "mermaid") {
+            return <MermaidBlock key={`mermaid-${segIndex}`} code={inner.trimEnd()} />;
+          }
+
+          if (language === "chart") {
+            return <ChartBlock key={`chart-${segIndex}`} raw={inner.trimEnd()} />;
+          }
+
           return (
             <pre
               key={`code-${segIndex}`}
