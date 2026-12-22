@@ -8,7 +8,7 @@ export function SiteFooter() {
 
   return (
     <footer className="print:hidden border-t border-slate-200 dark:border-slate-800/80 bg-white/40 dark:bg-slate-950/60 mt-16">
-      <div className="max-w-6xl mx-auto px-4 py-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-slate-600 dark:text-slate-400">
+      <div className="max-w-6xl mx-auto px-4 pt-8 pb-20 sm:py-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-slate-600 dark:text-slate-400">
         <div className="flex flex-wrap items-center justify-center sm:justify-start gap-x-4 gap-y-2">
           <a
             href="mailto:contact.anothai.v@gmail.com"

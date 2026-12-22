@@ -72,10 +72,10 @@ export function SiteHeader({ activeTab, onNavigate }: SiteHeaderProps) {
   };
 
   const handleNavClick = (e: React.MouseEvent, item: (typeof navItems)[0]) => {
+    setIsMenuOpen(false);
     if (onNavigate && item.id !== "docs") {
       e.preventDefault();
       onNavigate(item.id);
-      setIsMenuOpen(false);
     }
   };
 

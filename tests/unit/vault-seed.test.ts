@@ -14,7 +14,9 @@ mock.module("@/lib/prisma", () => ({
   default: {},
 }));
 
+import type { PrismaClient } from "@prisma/client";
 import { POST as seedVaultPost } from "../../app/api/admin/vault/seed/route";
+import { seedArchivedCatalogItems } from "../../lib/vault/seed-service";
 
 describe("vault archived catalog bundle & seed auth guard", () => {
   beforeEach(() => {
@@ -32,6 +34,32 @@ describe("vault archived catalog bundle & seed auth guard", () => {
     const parsedSlugs = parsed.map((item) => item.slug);
     expect(new Set(bundledSlugs).size).toBe(62);
     expect(bundledSlugs).toEqual(parsedSlugs);
+  });
+
+  it("uses a single batched createMany call with skipDuplicates for all 62 items", async () => {
+    let createManyCalls = 0;
+    let receivedCount = 0;
+    let receivedSkipDuplicates = false;
+
+    const mockClient = {
+      $executeRawUnsafe: async () => 0,
+      ideaVaultItem: {
+        createMany: async (args: { data: unknown[]; skipDuplicates?: boolean }) => {
+          createManyCalls += 1;
+          receivedCount = args.data.length;
+          receivedSkipDuplicates = Boolean(args.skipDuplicates);
+          return { count: 27 };
+        },
+        count: async () => 62,
+      },
+    } as unknown as PrismaClient;
+
+    const result = await seedArchivedCatalogItems(mockClient);
+
+    expect(createManyCalls).toBe(1);
+    expect(receivedCount).toBe(62);
+    expect(receivedSkipDuplicates).toBe(true);
+    expect(result).toEqual({ inserted: 27, skipped: 35, total: 62 });
   });
 
   it("returns 401 when POST /api/admin/vault/seed is called unauthenticated", async () => {

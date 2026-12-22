@@ -98,7 +98,7 @@ export function HeroSection({
     }
   };
 
-  const recentArticles = articlesList.slice(0, 3);
+  const recentArticles = articlesList.slice(0, 4);
 
   return (
     <div className="max-w-6xl mx-auto px-4 py-10 md:py-14 space-y-14">
@@ -239,7 +239,7 @@ export function HeroSection({
             <div className="text-[11px] font-mono font-semibold tracking-wider text-indigo-600 dark:text-indigo-400 mb-2 uppercase">
               {profileData.currentProject.status}
             </div>
-            <h3 className="text-xl md:text-2xl font-bold text-slate-900 dark:text-white mb-2 group-hover:text-indigo-300 transition-colors">
+            <h3 className="text-xl md:text-2xl font-bold text-slate-900 dark:text-white mb-2 group-hover:text-indigo-600 dark:group-hover:text-indigo-300 transition-colors">
               {profileData.currentProject.title}
             </h3>
             <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed max-w-xl">
@@ -259,7 +259,7 @@ export function HeroSection({
           </h2>
           <Link
             href="/projects"
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-indigo-400 hover:text-indigo-300 transition-colors"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 transition-colors"
           >
             All case studies
             <ArrowRight size={14} />
@@ -269,7 +269,7 @@ export function HeroSection({
           {profileData.selectedSystems.map((system) => (
             <div
               key={system.id}
-              className="bg-white/70 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 flex flex-col justify-between hover:border-slate-700 transition-colors"
+              className="bg-white/70 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 flex flex-col justify-between hover:border-slate-300 dark:hover:border-slate-700 transition-colors"
             >
               <div>
                 <div className="text-[11px] font-mono uppercase tracking-wider text-indigo-600 dark:text-indigo-400 mb-2">
@@ -340,7 +340,7 @@ export function HeroSection({
             </h2>
             <Link
               href="/articles"
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-indigo-400 hover:text-indigo-300 transition-colors"
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 transition-colors"
             >
               View all writing
               <ArrowRight size={14} />
@@ -363,14 +363,14 @@ export function HeroSection({
                       </>
                     )}
                   </div>
-                  <h3 className="text-base font-bold text-slate-900 dark:text-white group-hover:text-indigo-300 transition-colors mb-2">
+                  <h3 className="text-base font-bold text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-300 transition-colors mb-2">
                     {article.title}
                   </h3>
                   <p className="text-sm text-slate-600 dark:text-slate-300 line-clamp-2 leading-relaxed">
                     {article.excerpt}
                   </p>
                 </div>
-                <div className="mt-4 pt-3 border-t border-slate-200 dark:border-slate-800 inline-flex items-center gap-1.5 text-xs font-medium text-indigo-400 group-hover:text-indigo-300">
+                <div className="mt-4 pt-3 border-t border-slate-200 dark:border-slate-800 inline-flex items-center gap-1.5 text-xs font-medium text-indigo-600 dark:text-indigo-400 group-hover:text-indigo-700 dark:group-hover:text-indigo-300">
                   Read article
                   <ArrowRight size={13} />
                 </div>

@@ -1,0 +1,33 @@
+---
+title: Pruning 62 Micro-Apps into a Postgres-Backed Idea Vault Without Losing History
+excerpt: Why archiving experimental prototypes behind an annotated Git tag and a PRIVATE/PROTECTED Neon Postgres vault beats hoarding dead routes in a portfolio app.
+publishedAt: '2026-12-19'
+tags:
+  - Architecture
+  - PostgreSQL
+  - Next.js
+  - Git
+readTime: 5 min
+authorName: Anothai Vichapaiboon
+---
+
+## The Cost of Hoarding Dead Routes
+Over several iterations, `Personal-Profile-Prototype` accumulated 62 experimental micro-app routes alongside the core portfolio. Keeping all of them mounted inflated build times, widened the TypeScript/lint surface, and diluted the signal of real production case studies.
+
+## Archiving with Annotated Git Tags
+Deleting files outright feels risky when you still want to reference an old prototype later. Instead, we created an annotated Git tag (`archive-micro-apps-v1`) capturing the exact tree before pruning. Any prototype can be restored in one command:
+
+```bash
+git checkout archive-micro-apps-v1 -- "app/projects/(micro-apps)/<slug>"
+```
+
+## Separating Public Case Studies from the Idea Vault
+Public `/projects` now focuses strictly on curated, production-grade case studies. The 62 archived prototypes moved into an additive Neon Postgres table (`idea_vault_items`) managed under `/admin/vault`, with explicit `PRIVATE`, `PROTECTED` (passcode-gated), and `PUBLIC` visibility levels.
+
+## Fast Idempotent Bulk Seeding
+Seeding 62 rows sequentially via individual Prisma `upsert` calls caused serverless timeouts halfway through the list. Switching to a single batched `createMany({ data, skipDuplicates: true })` call dropped seed time below 300ms while guaranteeing user-edited vault notes are never overwritten.
+
+## Takeaways
+- Use annotated Git tags to preserve retired experiments without carrying dead routes in production builds.
+- Separate public portfolio signal from private idea storage with explicit visibility flags.
+- Prefer batched `createMany` with `skipDuplicates` over sequential per-row upserts in serverless endpoints.
