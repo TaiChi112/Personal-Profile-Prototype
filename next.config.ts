@@ -8,6 +8,9 @@ const withMDX = createMDX();
 const nextConfig: NextConfig = {
   output: process.env.VERCEL ? undefined : "standalone",
   outputFileTracingRoot: path.resolve(__dirname, "../../"),
+  outputFileTracingIncludes: {
+    "/**": ["./content/**/*"],
+  },
   reactStrictMode: true,
   poweredByHeader: false,
   images: {

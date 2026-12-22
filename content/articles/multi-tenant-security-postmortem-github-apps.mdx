@@ -1,29 +1,87 @@
 ---
-title: 'Multi-Tenant Isolation Post-Mortem: Fixing Cross-Account Leaks Before Public Beta'
-excerpt: Concrete security fixes uncovered by testing a GitHub App SaaS with a secondary external account, including installation scoping, IDOR guards, and OAuth session hardening.
+title: "Multi-Tenant Isolation Post-Mortem: Fixing Cross-Account Leaks Before Public Beta"
+excerpt: How a pre-beta security audit caught an App-JWT installation listing leak, hardened owner allowlists, and enforced IDOR guards across every organization route.
 publishedAt: '2026-12-20'
 tags:
   - Security
-  - Multi-Tenancy
+  - Multi-Tenant
   - GitHub Apps
-  - PostgreSQL
+  - Post-Mortem
 readTime: 6 min
 authorName: Anothai Vichapaiboon
 ---
 
-## How the Leaks Were Found
-Single-owner dogfooding hides authorization bugs because every request belongs to the same GitHub account. Testing the dashboard with a second, unprivileged external GitHub account immediately exposed isolation gaps that had to be fixed before opening public beta.
+## 1. Context & Problem Statement
 
-## Unscoped App JWT Installation Listing
-Calling `GET /app/installations` with a GitHub App JWT returns every installation across all tenants, not just the signed-in user. The dashboard was filtering too late—or not at all—on installation metadata. The fix replaced app-level listing with user-scoped OAuth installation queries (`GET /user/installations`) verified against the authenticated user ID stored in the encrypted session.
+Before opening a GitHub App SaaS dashboard to external beta users, we ran an internal multi-tenant security review across every authenticated route and synchronization handler. The application connects user accounts to GitHub App installations, stores repository metadata in Postgres, and exposes organization-scoped dashboards.
 
-## Owner Allowlist Privilege Escalation
-One endpoint inferred admin status from derived repository metadata rather than strictly checking the authenticated session subject. Any caller able to pass a target repo owner string could bypass owner-only actions. We removed derived-metadata checks and centralized authorization on the immutable server-side session user ID.
+During testing with two separate GitHub accounts, the audit uncovered a critical isolation bug: a newly signed-in user could observe installation metadata belonging to another tenant. The root cause was a classic privilege boundary mistake—using a GitHub App JWT (`GET /app/installations`) inside a user-facing sync route instead of a user-scoped OAuth token. Fixing this before public beta prevented cross-account data exposure and forced a systematic audit of every org-scoped endpoint.
 
-## Strict IDOR Guards on Repo and Policy Routes
-Every route accepting an `installationId`, `repoId`, or `owner/repo` parameter now verifies tenant ownership before touching GitHub APIs or Postgres rows. Missing or mismatched ownership returns `403` or `404` consistently without leaking whether the foreign resource exists.
+## 2. Architecture & Design Trade-offs
 
-## Takeaways
-- Always test multi-tenant apps with at least two separate accounts before shipping.
-- Never return `GET /app/installations` directly to an end-user session; scope queries to the authenticated user.
-- Enforce authorization from the verified server-side session, never from request parameters or derived metadata.
+GitHub exposes two distinct authentication planes for Apps: the App JWT (which authenticates as the application itself and can list all installations globally) and the User Access Token (which scopes API responses strictly to the signed-in user's permissions).
+
+| Mechanism | Scope | Safe for User Sync Routes? | Token Storage Requirement |
+| --- | --- | --- | --- |
+| App JWT (`GET /app/installations`) | Global across all tenants | No (leaks foreign installations) | App private key (server only) |
+| User OAuth (`GET /user/installations`) | Current user's accessible orgs | Yes (tenant-scoped by GitHub) | Encrypted at rest (AES-256-GCM) |
+| Installation Access Token | Single installation ID | Yes, after ownership check | Short-lived, minted on demand |
+
+Moving installation discovery to the user-scoped OAuth endpoint introduced a modest complexity cost: OAuth tokens must be encrypted at rest and refreshed safely when expired. That trade-off is strictly preferable to filtering a global App JWT response in application memory, where a single missed conditional leaks tenant metadata.
+
+## 3. Implementation Deep-Dive
+
+The remediation focused on three layers: encrypted user-scoped installation sync, explicit owner allowlist hardening, and route-level Insecure Direct Object Reference (IDOR) guards.
+
+```ts
+export async function assertOrgMembership(params: {
+  readonly userId: string;
+  readonly organizationId: string;
+}): Promise<{ readonly role: "OWNER" | "MEMBER" }> {
+  const membership = await db.organizationMember.findUnique({
+    where: {
+      userId_organizationId: {
+        userId: params.userId,
+        organizationId: params.organizationId,
+      },
+    },
+    select: { role: true },
+  });
+
+  if (!membership) {
+    throw new HttpError(403, "Forbidden: organization access denied");
+  }
+
+  return membership;
+}
+```
+
+First, the sync handler stopped calling `GET /app/installations` with the App JWT and switched exclusively to `GET /user/installations` using the decrypted OAuth token belonging to the authenticated session user. Tokens are decrypted only inside the server-side handler and never serialized to client payloads or structured logs.
+
+Second, privileged admin checks were locked down to an explicit, exact-match owner allowlist sourced from environment configuration. Previously, loose email-prefix or fallback checks created a privilege escalation path if an attacker registered a matching account pattern.
+
+Third, every organization-scoped route handler (`GET`, `POST`, `PATCH`, `DELETE`) was wrapped with `assertOrgMembership` before executing any database read or mutation. Returning `403` (or `404` for concealed resource IDs) prevents callers from enumerating or mutating foreign tenant records by guessing IDs.
+
+## 4. Production Verification & Metrics
+
+Following the patch, we verified tenant isolation using automated integration tests and two-account manual smoke runs:
+
+- Cross-tenant sync test: User B invoking installation sync receives `0` installations belonging to User A.
+- IDOR route sweep: every org-scoped API route returns `403` or `404` when queried with a valid foreign `organizationId`.
+- Owner allowlist check: non-allowlisted verified emails cannot access admin endpoints even with valid sessions.
+- Secret hygiene: zero raw OAuth tokens or App private keys emitted in application logs or error responses.
+
+## 5. Failure Modes & Lessons Learned
+
+Two subtle issues emerged while hardening the authorization layer:
+
+- **Stale cached sessions masking role revocations:** Caching membership checks too aggressively delays revocation effects. Scoping authorization lookups directly to the indexed composite key `(userId, organizationId)` keeps checks fast and immediately consistent.
+- **Assuming `GET` routes are harmless:** Engineers often guard mutations (`POST`/`DELETE`) while overlooking list and detail `GET` endpoints. Treating read isolation with the same rigor as write isolation eliminates passive metadata leaks.
+
+## 6. Reusable Engineering Checklist
+
+- Never call global App-level listing endpoints inside user-facing sync routes.
+- Encrypt user OAuth tokens at rest and decrypt them strictly inside server-side boundaries.
+- Enforce exact-match allowlists for owner/admin privilege checks with no fallback heuristics.
+- Require an explicit membership assertion on every organization-scoped `GET`, `POST`, `PATCH`, and `DELETE` route.
+- Include negative two-tenant tests in CI proving User B cannot read or mutate User A's resources.

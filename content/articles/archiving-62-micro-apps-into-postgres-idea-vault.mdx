@@ -1,33 +1,76 @@
 ---
 title: Pruning 62 Micro-Apps into a Postgres-Backed Idea Vault Without Losing History
-excerpt: Why archiving experimental prototypes behind an annotated Git tag and a PRIVATE/PROTECTED Neon Postgres vault beats hoarding dead routes in a portfolio app.
+excerpt: Archiving 62 experimental micro-apps to a cold Git tag while migrating metadata into a PRIVATE/PROTECTED/PUBLIC Postgres Idea Vault with scrypt passcode unlock.
 publishedAt: '2026-12-19'
 tags:
-  - Architecture
-  - PostgreSQL
   - Next.js
-  - Git
-readTime: 5 min
+  - Prisma
+  - Postgres
+  - Architecture
+readTime: 6 min
 authorName: Anothai Vichapaiboon
 ---
 
-## The Cost of Hoarding Dead Routes
-Over several iterations, `Personal-Profile-Prototype` accumulated 62 experimental micro-app routes alongside the core portfolio. Keeping all of them mounted inflated build times, widened the TypeScript/lint surface, and diluted the signal of real production case studies.
+## 1. Context & Problem Statement
 
-## Archiving with Annotated Git Tags
-Deleting files outright feels risky when you still want to reference an old prototype later. Instead, we created an annotated Git tag (`archive-micro-apps-v1`) capturing the exact tree before pruning. Any prototype can be restored in one command:
+Over a year of rapid prototyping, the `Personal-Profile-Prototype` repository accumulated 62 standalone micro-apps under the App Router. While each experiment taught something useful, keeping all 62 routes live inside a single Next.js application bloated TypeScript checking, slowed production builds, cluttered navigation, and forced maintainers to carry stale dependencies across every upgrade.
 
-```bash
-git checkout archive-micro-apps-v1 -- "app/projects/(micro-apps)/<slug>"
+Simply deleting the directories would have thrown away valuable context and links. Instead, we preserved the full source snapshot behind a dedicated Git archive tag (`archive-micro-apps-v1`) and migrated every project's structured metadata into a Postgres-backed Admin Idea Vault supporting `PRIVATE`, `PROTECTED`, and `PUBLIC` visibility tiers.
+
+## 2. Architecture & Design Trade-offs
+
+We evaluated three ways to retire the experiments while preserving discoverability:
+
+| Strategy | Build Time Impact | Historical Fidelity | Access Control |
+| --- | --- | --- | --- |
+| Keep all 62 routes in Next.js | High (slow builds & `tsc`) | Full runtime | Hard to govern per app |
+| Delete directories outright | Low | Lost except raw Git log | None |
+| Cold Git tag + Postgres Idea Vault | Low (slim App Router) | Full via `archive-micro-apps-v1` | `PRIVATE` / `PROTECTED` / `PUBLIC` |
+
+Pairing a cold Git tag with a database-backed catalog gave us the best of both worlds: zero dead UI code in the active production bundle, instant search and curation in the admin vault, and complete source recovery whenever an archived concept deserves revival.
+
+## 3. Implementation Deep-Dive
+
+The Idea Vault schema models each archived concept with a stable slug, visibility enum, optional `scrypt`-hashed passcode for `PROTECTED` entries, category tags, and a reference back to its archived tag path.
+
+```ts
+export type VaultVisibility = "PRIVATE" | "PROTECTED" | "PUBLIC";
+
+export interface IdeaVaultRecord {
+  readonly slug: string;
+  readonly title: string;
+  readonly summary: string;
+  readonly category: string;
+  readonly visibility: VaultVisibility;
+  readonly passcodeHash: string | null;
+  readonly archiveRef: string;
+}
 ```
 
-## Separating Public Case Studies from the Idea Vault
-Public `/projects` now focuses strictly on curated, production-grade case studies. The 62 archived prototypes moved into an additive Neon Postgres table (`idea_vault_items`) managed under `/admin/vault`, with explicit `PRIVATE`, `PROTECTED` (passcode-gated), and `PUBLIC` visibility levels.
+For `PROTECTED` items, passcodes are hashed with Node's built-in `crypto.scrypt` using a per-record random salt and verified with `crypto.timingSafeEqual` to eliminate timing side channels. Unlocked state is scoped carefully so guessing or modifying client parameters cannot expose `PRIVATE` records.
 
-## Fast Idempotent Bulk Seeding
-Seeding 62 rows sequentially via individual Prisma `upsert` calls caused serverless timeouts halfway through the list. Switching to a single batched `createMany({ data, skipDuplicates: true })` call dropped seed time below 300ms while guaranteeing user-edited vault notes are never overwritten.
+When seeding the initial 62 records into serverless Postgres (Neon), a sequential `for` loop executing individual `upsert` calls timed out after roughly 35 rows. Switching to batched `prisma.ideaVaultItem.createMany({ data: batch, skipDuplicates: true })` collapsed 62 round-trips into a single idempotent transaction that completed reliably inside serverless execution limits.
 
-## Takeaways
-- Use annotated Git tags to preserve retired experiments without carrying dead routes in production builds.
-- Separate public portfolio signal from private idea storage with explicit visibility flags.
-- Prefer batched `createMany` with `skipDuplicates` over sequential per-row upserts in serverless endpoints.
+## 4. Production Verification & Metrics
+
+After pruning the 62 routes and deploying the Idea Vault:
+
+- Cold snapshot preserved permanently under Git tag `archive-micro-apps-v1`.
+- Serverless seed reliability improved from timing out at ~35 rows to 62/62 rows inserted via batched `createMany`.
+- `PROTECTED` passcode verification uses `scrypt` + `timingSafeEqual` with zero plaintext secrets in Postgres.
+- Active App Router surface shrank dramatically, keeping builds, lint, and unit tests fast.
+
+## 5. Failure Modes & Lessons Learned
+
+Two lessons stood out during the migration:
+
+- **Sequential ORM loops fail on serverless databases:** Network round-trip overhead between a serverless runner and pooled Postgres adds up quickly. Always prefer batched `createMany` with `skipDuplicates: true` for idempotent seeds.
+- **Keep archival metadata separated from runtime UI:** Storing old demos as database records rather than live React pages prevents abandoned dependencies from breaking future Next.js or React upgrades.
+
+## 6. Reusable Engineering Checklist
+
+- Tag the repository (for example `archive-micro-apps-v1`) before pruning legacy routes or packages.
+- Replace sequential seed loops with batched `createMany({ skipDuplicates: true })`.
+- Model visibility explicitly (`PRIVATE`, `PROTECTED`, `PUBLIC`) in the database schema rather than ad-hoc flags.
+- Hash shared passcodes with `scrypt` and verify them using `timingSafeEqual`.
+- Enforce server-side visibility filtering on every list and detail query.

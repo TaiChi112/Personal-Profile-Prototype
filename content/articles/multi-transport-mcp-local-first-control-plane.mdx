@@ -1,29 +1,81 @@
 ---
 title: Multi-Transport MCP in a Local-First Control Plane
-excerpt: Architecture note covering stdio and Streamable HTTP/SSE MCP client wiring, child-process env allowlist isolation, and idempotent SQLite WAL migrations.
+excerpt: Designing stdio and Streamable HTTP/SSE transports, buildSafeChildEnv secret isolation, SQLite WAL with FTS5 search, and graceful connector degradation.
 publishedAt: '2026-12-18'
 tags:
   - MCP
-  - TypeScript
   - SQLite
-  - Architecture
-readTime: 7 min
+  - Local-First
+  - TypeScript
+readTime: 6 min
 authorName: Anothai Vichapaiboon
 ---
 
-## Context
-In Personal Data Center, agents need to connect to both local CLI tools (via `stdio`) and remote services (via Streamable HTTP/SSE). Treating both transports uniformly at the orchestration layer prevents connector-specific hacks from leaking into UI or workflow code.
+## 1. Context & Problem Statement
 
-## Child-Process Env Allowlist Isolation
-Spawning a `stdio` MCP server inherits `process.env` by default in Node.js and Bun, which exposes unrelated cloud tokens and database credentials to tool subprocesses. We introduced `buildSafeChildEnv` to construct a minimal environment containing only standard runtime variables (`PATH`, `HOME`, `TMPDIR`) plus explicitly declared per-connector variables.
+Modern AI coding assistants connect to local tools, databases, and private knowledge stores through the Model Context Protocol (MCP). However, real-world workstations rarely standardize on a single client transport: CLI agents typically spawn MCP servers over `stdio`, whereas remote or browser-based tools expect Streamable HTTP or Server-Sent Events (SSE).
 
-## Graceful Degradation
-Not every connector is configured on every developer machine. Instead of aborting startup when a token or binary is missing, the client registry transitions that connector to an explicit `DISCONNECTED / CONFIG REQUIRED` state while keeping the rest of the control plane responsive.
+The Personal Data Center (PDC) needed to operate as a local-first control plane that serves both transports from a single codebase without leaking host environment secrets to child processes, locking up under concurrent reads and writes, or crashing when an optional external connector is unconfigured.
 
-## Idempotent SQLite WAL Migrations
-Local-first persistence uses SQLite configured in WAL mode with FTS5 indexing. Startup migrations run idempotently inside transactions so repeated restarts, interrupted upgrades, and concurrent local reads remain consistent without manual database intervention.
+## 2. Architecture & Design Trade-offs
 
-## Takeaways
-- Never pass full `process.env` to spawned `stdio` MCP subprocesses.
-- Model unconfigured connectors as explicit degraded states instead of startup crashes.
-- Pair SQLite WAL mode with idempotent transactional migrations for reliable local-first indexing.
+We compared exposing separate standalone MCP scripts per tool against centralizing transport, indexing, and secret isolation behind one control plane:
+
+| Concern | Ad-Hoc Per-Tool Scripts | Unified Local-First Control Plane |
+| --- | --- | --- |
+| Transports | Usually `stdio` only | `stdio` + Streamable HTTP/SSE |
+| Child process env | Inherits full `process.env` | Explicit `buildSafeChildEnv` allowlist |
+| Search & indexing | Repeated file scans | SQLite WAL mode + FTS5 index |
+| Missing connector | Crashes server startup | Graceful degraded status response |
+
+Centralizing the control plane adds a small initialization layer, but it guarantees consistent security posture and predictable search performance across every connected AI client.
+
+## 3. Implementation Deep-Dive
+
+The security boundary for spawned connectors starts with `buildSafeChildEnv`. Rather than passing `{ ...process.env }` to `child_process.spawn`, the helper constructs a minimal environment containing only safe runtime variables (`PATH`, `HOME`, `LANG`, `TERM`) plus any keys explicitly declared by that connector.
+
+```ts
+const BASE_ENV_KEYS = ["PATH", "HOME", "LANG", "TERM", "NODE_ENV"] as const;
+
+export function buildSafeChildEnv(
+  source: NodeJS.ProcessEnv,
+  allowlist: readonly string[],
+): Record<string, string> {
+  const safeEnv: Record<string, string> = {};
+  for (const key of [...BASE_ENV_KEYS, ...allowlist]) {
+    const value = source[key];
+    if (typeof value === "string") {
+      safeEnv[key] = value;
+    }
+  }
+  return safeEnv;
+}
+```
+
+For local storage and search, the control plane initializes SQLite in Write-Ahead Logging (WAL) mode (`PRAGMA journal_mode = WAL;`) paired with an FTS5 virtual table. WAL allows concurrent readers to query the FTS5 index while background sync jobs ingest updated markdown notes and metadata without throwing `SQLITE_BUSY` errors.
+
+Optional integrations (such as cloud storage or external calendar APIs) implement a health-check contract that returns `{ status: "degraded", reason }` instead of throwing at startup when credentials are absent.
+
+## 4. Production Verification & Metrics
+
+In local development and automated test suites:
+
+- Dual-transport parity: identical tool schemas and results served over both `stdio` and Streamable HTTP/SSE.
+- Secret isolation test: verifies unallowlisted host secrets (for example `DATABASE_URL` or personal API keys) are stripped from child environments.
+- Concurrent read/write stability: SQLite WAL mode eliminates lock contention during simultaneous FTS5 search and ingestion.
+- Fault tolerance: unconfigured optional connectors report degraded health without blocking healthy local tools.
+
+## 5. Failure Modes & Lessons Learned
+
+Two practical pitfalls appeared early in development:
+
+- **Default `stdout` logging corrupting `stdio` MCP frames:** Any stray `console.log` inside a `stdio` transport breaks JSON-RPC framing. Routing all diagnostics strictly to `stderr` keeps the protocol stream clean.
+- **Unbounded env inheritance:** Many Node SDKs silently forward `process.env` to subprocesses. Using an explicit allowlist prevents accidental credential exposure across third-party tools.
+
+## 6. Reusable Engineering Checklist
+
+- Route all server logs to `stderr` when supporting `stdio` MCP transports.
+- Strip host secrets with a `buildSafeChildEnv` allowlist before spawning any child process.
+- Enable SQLite WAL mode (`PRAGMA journal_mode = WAL`) whenever indexing runs alongside live queries.
+- Use FTS5 virtual tables for fast local full-text search instead of scanning the filesystem on every query.
+- Design optional connectors to degrade gracefully when credentials or network access are unavailable.
