@@ -1,0 +1,38 @@
+---
+title: Building a Zero-LLM AST Blast-Radius Engine for Pull Requests
+excerpt: Designing a bounded repo_scoped graph fetcher, reverse BFS impact traversal, 3-tier edge provenance, and deterministic ALLOW/BLOCK_HITL PR gates in under 100ms.
+publishedAt: '2026-12-21'
+tags:
+  - AST
+  - Static Analysis
+  - GitHub Apps
+  - TypeScript
+readTime: 6 min
+authorName: Anothai Vichapaiboon
+---
+
+## Why Zero-LLM for the Merge Gate
+LLM-based code reviewers are useful for style commentary, but they are non-deterministic, slow on large diffs, and expensive to run on every push. For a CI merge gate that decides `ALLOW` versus `BLOCK_HITL`, deterministic static analysis is easier to audit and debug.
+
+## Bounded `repo_scoped` Graph Fetching
+To avoid cloning entire monorepos on serverless webhooks, the engine fetches only the changed files plus a bounded neighborhood (`<= 80` files per evaluation) using the GitHub Trees and Blobs APIs. Evaluation stays under 100ms once files are parsed into the AST import graph.
+
+## Reverse BFS Impact Hops
+Starting from every exported symbol modified in a pull request, the engine runs a reverse breadth-first search across import edges to identify direct and transitive callers:
+- Hop 0: changed file and exported symbol.
+- Hop 1: direct importers referencing the changed export.
+- Hop 2+: downstream modules and route handlers affected by the signature or contract change.
+
+## 3-Tier Edge Provenance
+Not all static imports have equal certainty. Each edge carries an explicit provenance label:
+- `EXTRACTED`: resolved directly from static ES/CJS `import` or `export` syntax.
+- `INFERRED`: matched via path aliases or barrel re-exports.
+- `AMBIGUOUS`: dynamic `import()` or unresolved external reference that should not trigger a false-positive block on its own.
+
+## Deterministic Policies and Upsert Comments
+Policy rules evaluate blast-radius metrics into a binary outcome (`ALLOW` or `BLOCK_HITL`). Instead of spamming a new PR comment on every commit push, the webhook updates a single marker-tagged comment in place (idempotent upsert), keeping review threads clean and readable.
+
+## Takeaways
+- Keep CI merge gates deterministic and auditable before layering optional LLM feedback.
+- Bound file fetching (`<= 80` files) so serverless webhook handlers stay fast and predictable.
+- Track edge provenance (`EXTRACTED`, `INFERRED`, `AMBIGUOUS`) to suppress dynamic-import false positives.

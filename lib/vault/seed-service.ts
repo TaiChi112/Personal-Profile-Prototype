@@ -29,9 +29,12 @@ export const IDEA_VAULT_ADDITIVE_DDL = [
 ] as const;
 
 export async function ensureIdeaVaultTable(client: PrismaClient): Promise<void> {
-  for (const statement of IDEA_VAULT_ADDITIVE_DDL) {
-    await client.$executeRawUnsafe(statement);
-  }
+  await client.$executeRawUnsafe(IDEA_VAULT_ADDITIVE_DDL[0]);
+  await Promise.all(
+    IDEA_VAULT_ADDITIVE_DDL.slice(1).map((statement) =>
+      client.$executeRawUnsafe(statement),
+    ),
+  );
 }
 
 export interface SeedVaultResult {
@@ -43,48 +46,27 @@ export interface SeedVaultResult {
 export async function seedArchivedCatalogItems(client: PrismaClient): Promise<SeedVaultResult> {
   await ensureIdeaVaultTable(client);
 
-  const existingRows = await client.ideaVaultItem.findMany({
-    select: { slug: true },
+  // Single batched idempotent insert — never overwrites user-edited rows.
+  const result = await client.ideaVaultItem.createMany({
+    data: ARCHIVED_CATALOG_ITEMS.map((item) => ({
+      slug: item.slug,
+      title: item.title,
+      summary: item.summary,
+      notesMarkdown: item.notesMarkdown,
+      category: item.category,
+      stage: item.stage,
+      priority: item.priority,
+      visibility: item.visibility,
+      archivePath: item.archivePath,
+      archiveTag: item.archiveTag,
+      repoUrl: item.repoUrl,
+      tags: [...item.tags],
+    })),
+    skipDuplicates: true,
   });
-  const existingSlugs = new Set(existingRows.map((row) => row.slug));
 
-  let inserted = 0;
-  let skipped = 0;
-
-  for (const item of ARCHIVED_CATALOG_ITEMS) {
-    if (existingSlugs.has(item.slug)) {
-      await client.ideaVaultItem.update({
-        where: { slug: item.slug },
-        // Never overwrite user-edited title, summary, notes, stage, priority, visibility, or passcode.
-        data: {
-          archivePath: item.archivePath,
-          archiveTag: item.archiveTag,
-          repoUrl: item.repoUrl,
-        },
-      });
-      skipped += 1;
-      continue;
-    }
-
-    await client.ideaVaultItem.create({
-      data: {
-        slug: item.slug,
-        title: item.title,
-        summary: item.summary,
-        notesMarkdown: item.notesMarkdown,
-        category: item.category,
-        stage: item.stage,
-        priority: item.priority,
-        visibility: item.visibility,
-        archivePath: item.archivePath,
-        archiveTag: item.archiveTag,
-        repoUrl: item.repoUrl,
-        tags: item.tags,
-      },
-    });
-    inserted += 1;
-  }
-
+  const inserted = result.count;
+  const skipped = ARCHIVED_CATALOG_ITEMS.length - inserted;
   const total = await client.ideaVaultItem.count();
   return { inserted, skipped, total };
 }

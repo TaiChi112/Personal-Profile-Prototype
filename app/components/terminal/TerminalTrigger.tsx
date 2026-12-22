@@ -64,30 +64,30 @@ export function TerminalTrigger({
     <>
       {/* Floating HUD Button */}
       <aside
-        className={`fixed bottom-6 left-6 z-40 flex items-center print:hidden ${className}`}
+        className={`fixed bottom-4 left-4 sm:bottom-6 sm:left-6 z-40 flex items-center print:hidden ${className}`}
         aria-label="Interactive Terminal Controls"
       >
         <button
           type="button"
           onClick={() => setIsOpen(true)}
-          className="group relative flex items-center gap-2 px-3.5 py-2 rounded-full font-mono text-xs font-semibold bg-slate-900/90 hover:bg-slate-900 text-indigo-300 border border-slate-700 hover:border-indigo-500/70 shadow-lg transition-all duration-200 backdrop-blur-md cursor-pointer"
+          className="group relative flex items-center gap-2 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-full font-mono text-xs font-semibold bg-white/95 dark:bg-slate-900/90 hover:bg-slate-50 dark:hover:bg-slate-900 text-indigo-700 dark:text-indigo-300 border border-slate-300 dark:border-slate-700 hover:border-indigo-500/70 shadow-lg transition-all duration-200 backdrop-blur-md cursor-pointer"
           aria-label="Open Interactive Terminal (~ or Ctrl+Shift+T)"
           title="Open Terminal (~ or Ctrl+Shift+T)"
         >
           {/* Status Dot */}
           <span
-            className="w-2 h-2 rounded-full bg-indigo-400"
+            className="w-2 h-2 rounded-full bg-indigo-500 dark:bg-indigo-400"
             aria-hidden="true"
           />
 
           {/* Terminal Label */}
-          <span className="tracking-wide text-indigo-300 group-hover:text-white transition-colors">
+          <span className="tracking-wide text-indigo-700 dark:text-indigo-300 group-hover:text-slate-900 dark:group-hover:text-white transition-colors">
             &gt;_ TERMINAL
           </span>
 
           {/* Shortcut Key Badge */}
           <span
-            className="px-1.5 py-0.5 rounded bg-slate-800 text-[10px] text-slate-300 border border-slate-700"
+            className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[10px] text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700"
             aria-hidden="true"
           >
             ~

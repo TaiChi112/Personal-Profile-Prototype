@@ -1,0 +1,29 @@
+---
+title: 'Multi-Tenant Isolation Post-Mortem: Fixing Cross-Account Leaks Before Public Beta'
+excerpt: Concrete security fixes uncovered by testing a GitHub App SaaS with a secondary external account, including installation scoping, IDOR guards, and OAuth session hardening.
+publishedAt: '2026-12-20'
+tags:
+  - Security
+  - Multi-Tenancy
+  - GitHub Apps
+  - PostgreSQL
+readTime: 6 min
+authorName: Anothai Vichapaiboon
+---
+
+## How the Leaks Were Found
+Single-owner dogfooding hides authorization bugs because every request belongs to the same GitHub account. Testing the dashboard with a second, unprivileged external GitHub account immediately exposed isolation gaps that had to be fixed before opening public beta.
+
+## Unscoped App JWT Installation Listing
+Calling `GET /app/installations` with a GitHub App JWT returns every installation across all tenants, not just the signed-in user. The dashboard was filtering too late—or not at all—on installation metadata. The fix replaced app-level listing with user-scoped OAuth installation queries (`GET /user/installations`) verified against the authenticated user ID stored in the encrypted session.
+
+## Owner Allowlist Privilege Escalation
+One endpoint inferred admin status from derived repository metadata rather than strictly checking the authenticated session subject. Any caller able to pass a target repo owner string could bypass owner-only actions. We removed derived-metadata checks and centralized authorization on the immutable server-side session user ID.
+
+## Strict IDOR Guards on Repo and Policy Routes
+Every route accepting an `installationId`, `repoId`, or `owner/repo` parameter now verifies tenant ownership before touching GitHub APIs or Postgres rows. Missing or mismatched ownership returns `403` or `404` consistently without leaking whether the foreign resource exists.
+
+## Takeaways
+- Always test multi-tenant apps with at least two separate accounts before shipping.
+- Never return `GET /app/installations` directly to an end-user session; scope queries to the authenticated user.
+- Enforce authorization from the verified server-side session, never from request parameters or derived metadata.
