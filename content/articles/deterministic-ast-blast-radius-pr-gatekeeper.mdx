@@ -31,6 +31,17 @@ Rather than cloning the entire repository onto ephemeral disk or running a full 
 
 The engine tracks edge provenance across three confidence tiers: exact relative import resolution, path-alias resolution derived from `tsconfig.json`, and heuristic basename fallback when dynamic or barrel exports obscure the target. By labeling every edge with its provenance tier, downstream policy checks can distinguish confirmed broken callers from lower-confidence hints.
 
+```mermaid
+flowchart LR
+  Webhook["GitHub PR Webhook"] --> DiffParser["Diff Parser (code & SQL)"]
+  DiffParser --> GraphFetcher["Bounded Graph Fetcher (<= 80 files)"]
+  GraphFetcher --> ReverseBFS["Reverse BFS Impact Traversal"]
+  DiffParser --> SqlGuard["SQL Migration Guard"]
+  ReverseBFS --> Verdict["Policy Verdict (ALLOW / BLOCK_HITL)"]
+  SqlGuard --> Verdict
+  Verdict --> Upsert["Idempotent PR Comment Upsert"]
+```
+
 ## 3. Implementation Deep-Dive
 
 The evaluation pipeline consists of three cohesive stages: diff parsing, graph construction with reverse breadth-first search (BFS), and policy verdict generation with idempotent PR comment upserts.
@@ -70,6 +81,26 @@ In continuous integration and live webhook testing across `TaiChi112/Personal-Pr
 - Human override latency: immediate check-run resolution upon `/gatekeeper approve` webhook delivery.
 
 Unit test suites cover reverse BFS cycle termination, alias resolution, destructive SQL detection, and idempotent comment updates so regressions in the gatekeeper itself fail CI before deployment.
+
+```chart
+{
+  "type": "bar",
+  "title": "PR Gate Evaluation Latency by Strategy (ms)",
+  "subtitle": "Post-fetch execution budget across typical TypeScript pull requests",
+  "xKey": "strategy",
+  "yLabel": "Latency (ms)",
+  "series": [
+    { "key": "medianMs", "label": "Median (ms)", "color": "#6366f1" },
+    { "key": "p95Ms", "label": "p95 (ms)", "color": "#0ea5e9" }
+  ],
+  "data": [
+    { "strategy": "AST Graph (<=80)", "medianMs": 42, "p95Ms": 91 },
+    { "strategy": "SQL Policy Check", "medianMs": 12, "p95Ms": 28 },
+    { "strategy": "Full Clone + tsc", "medianMs": 12400, "p95Ms": 38500 },
+    { "strategy": "LLM Diff Reviewer", "medianMs": 14800, "p95Ms": 28900 }
+  ]
+}
+```
 
 ## 5. Failure Modes & Lessons Learned
 

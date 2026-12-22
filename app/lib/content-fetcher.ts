@@ -1,6 +1,11 @@
 import { reader } from './keystatic';
 import { CURATED_CASE_STUDY_SLUGS } from '../data/content';
 import { getBlogsTree, getArticlesTree } from '../services/content/ContentTreeSetup';
+import {
+  listWritingArticlesSafe,
+  mergeBaselineWithDbArticles,
+  toPublicArticleShape,
+} from '@/lib/writing/repository';
 
 const CURATED_ORDER = new Map<string, number>(
   CURATED_CASE_STUDY_SLUGS.map((slug, index) => [slug, index]),
@@ -57,7 +62,7 @@ export async function fetchAllKeystaticData() {
     coverImage: b.entry.coverImage || undefined,
   }));
 
-  const articlesList = await Promise.all(
+  const baselineArticles = await Promise.all(
     articlesListRaw
       .sort((a, b) => (b.entry.publishedAt || '').localeCompare(a.entry.publishedAt || ''))
       .map(async (a) => ({
@@ -74,6 +79,17 @@ export async function fetchAllKeystaticData() {
           avatar: a.entry.authorAvatar || '',
         },
       })),
+  );
+
+  const baselineAuthorMap = new Map(
+    baselineArticles.map((article) => [article.slug, article.author]),
+  );
+  const dbWritingRows = await listWritingArticlesSafe();
+  const mergedArticles = mergeBaselineWithDbArticles(baselineArticles, dbWritingRows, {
+    includeNonPublic: false,
+  });
+  const articlesList = mergedArticles.map((article) =>
+    toPublicArticleShape(article, baselineAuthorMap),
   );
 
   const [blogsTree, articlesTree] = await Promise.all([

@@ -59,6 +59,11 @@ export default async function AdminPage() {
 
   const adminLinks = [
     {
+      href: "/admin/writing",
+      title: "Writing Studio",
+      description: "Split-pane Markdown CRUD editor with live Mermaid, charts, and DB overrides.",
+    },
+    {
       href: "/admin/vault",
       title: "Idea & Prototype Vault",
       description: "Private Blue Ocean notes, 62 archived MVPs, and visibility controls.",

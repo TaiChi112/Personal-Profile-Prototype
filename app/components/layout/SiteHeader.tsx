@@ -116,7 +116,7 @@ export function SiteHeader({ activeTab, onNavigate }: SiteHeaderProps) {
               </Link>
             ))}
 
-            <div className="ml-3 pl-3 border-l border-gray-200 dark:border-gray-700 flex items-center gap-3">
+            <div className="ml-3 pl-3 border-l border-gray-200 dark:border-gray-700 flex items-center gap-3 shrink-0">
               {pathname.match(/^\/(en|th)\/docs/) && (
                 <div className="relative flex items-center mr-1">
                   <button
@@ -189,7 +189,7 @@ export function SiteHeader({ activeTab, onNavigate }: SiteHeaderProps) {
             </div>
           </div>
 
-          <div className="flex md:hidden items-center gap-2">
+          <div className="flex md:hidden items-center gap-2 shrink-0">
             <a
               href="https://github.com/TaiChi112"
               target="_blank"
