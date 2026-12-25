@@ -54,7 +54,7 @@ body {
 }
 
 .font-thai-resume {
-  font-family: var(--font-thai-sans), var(--font-thai-formal), system-ui, sans-serif;
+  font-family: var(--font-thai-sans), system-ui, sans-serif;
   line-height: 1.65;
   letter-spacing: 0.005em;
 }
