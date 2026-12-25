@@ -129,7 +129,14 @@ export function PersonalWebsiteApp({
         <SiteFooter />
         <ToastContainer style={currentStyle} subscribe={subscribeToToasts} />
 
-        <CommandPalette key={isCommandOpen ? 'open' : 'closed'} commands={commands} isOpen={isCommandOpen} onClose={closeCommandPalette} style={currentStyle} />
+        {isCommandOpen ? (
+          <CommandPalette
+            commands={commands}
+            isOpen={isCommandOpen}
+            onClose={closeCommandPalette}
+            style={currentStyle}
+          />
+        ) : null}
       </div>
     </div>
   );

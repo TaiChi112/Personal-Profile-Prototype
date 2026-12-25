@@ -24,7 +24,14 @@ async function readMdxBody(contentLoader: unknown): Promise<string> {
   }
 }
 
-export async function fetchAllKeystaticData() {
+export type FetchKeystaticOptions = {
+  readonly includeBody?: boolean;
+};
+
+export async function fetchAllKeystaticData(
+  options: FetchKeystaticOptions = {},
+) {
+  const includeBody = options.includeBody ?? true;
   const [blogsListRaw, articlesListRaw, projectsListRaw] = await Promise.all([
     reader.collections.blogs.all(),
     reader.collections.articles.all(),
@@ -40,7 +47,7 @@ export async function fetchAllKeystaticData() {
         slug: p.slug,
         title: p.entry.title || '',
         description: p.entry.summary || '',
-        content: await readMdxBody(p.entry.content),
+        content: includeBody ? await readMdxBody(p.entry.content) : '',
         date: p.entry.date || '',
         category: p.entry.category || 'AI & MCP',
         githubUrl: p.entry.githubUrl || undefined,
@@ -73,7 +80,7 @@ export async function fetchAllKeystaticData() {
         publishedAt: a.entry.publishedAt || '',
         tags: a.entry.tags ? [...a.entry.tags] : [],
         readTime: a.entry.readTime || '',
-        content: await readMdxBody(a.entry.content),
+        content: includeBody ? await readMdxBody(a.entry.content) : '',
         author: {
           name: a.entry.authorName || 'Anothai Vichapaiboon',
           avatar: a.entry.authorAvatar || '',
@@ -88,9 +95,10 @@ export async function fetchAllKeystaticData() {
   const mergedArticles = mergeBaselineWithDbArticles(baselineArticles, dbWritingRows, {
     includeNonPublic: false,
   });
-  const articlesList = mergedArticles.map((article) =>
-    toPublicArticleShape(article, baselineAuthorMap),
-  );
+  const articlesList = mergedArticles.map((article) => {
+    const publicArticle = toPublicArticleShape(article, baselineAuthorMap);
+    return includeBody ? publicArticle : { ...publicArticle, content: '' };
+  });
 
   const [blogsTree, articlesTree] = await Promise.all([
     getBlogsTree(articlesList, blogsList),

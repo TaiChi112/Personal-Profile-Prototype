@@ -99,4 +99,49 @@ describe('content-fetcher', () => {
     expect(p.featured).toBe(false);
     expect(p.techStack).toEqual([]);
   });
+
+  test('should skip reading MDX content bodies when includeBody is false', async () => {
+    const mockProjectContentLoader = mock(() => Promise.resolve('# Huge Project Body'));
+    const mockArticleContentLoader = mock(() => Promise.resolve('# Huge Article Body'));
+
+    mockProjectsAll.mockResolvedValueOnce([
+      {
+        slug: 'personal-data-center',
+        entry: {
+          title: 'Personal Data Center',
+          summary: 'Summary only',
+          date: '2026-01-01',
+          category: 'AI & MCP',
+          featured: true,
+          techStack: ['Bun'],
+          content: mockProjectContentLoader,
+        },
+      },
+    ] as never[]);
+
+    mockArticlesAll.mockResolvedValueOnce([
+      {
+        slug: 'perf-guide',
+        entry: {
+          title: 'Performance Guide',
+          excerpt: 'Short excerpt',
+          publishedAt: '2026-12-26',
+          tags: ['perf'],
+          readTime: '5 min read',
+          content: mockArticleContentLoader,
+        },
+      },
+    ] as never[]);
+
+    const data = await fetchAllKeystaticData({ includeBody: false });
+
+    expect(mockProjectContentLoader).not.toHaveBeenCalled();
+    expect(mockArticleContentLoader).not.toHaveBeenCalled();
+    expect(data.projectsList[0]?.content).toBe('');
+    expect(data.projectsList[0]?.title).toBe('Personal Data Center');
+    expect(data.articlesList.find((a) => a.slug === 'perf-guide')?.content).toBe('');
+    expect(data.articlesList.find((a) => a.slug === 'perf-guide')?.excerpt).toBe('Short excerpt');
+    expect(data.articlesTree.id).toBe('art-root');
+    expect(data.blogsTree.id).toBe('blog-root');
+  });
 });

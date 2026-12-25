@@ -1,8 +1,13 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
-import { TerminalModal } from "./TerminalModal";
 import type { TerminalTheme } from "./types";
+
+const TerminalModal = dynamic(
+  () => import("./TerminalModal").then((mod) => mod.TerminalModal),
+  { ssr: false },
+);
 
 export interface TerminalTriggerProps {
   initialTheme?: TerminalTheme;
@@ -95,12 +100,14 @@ export function TerminalTrigger({
         </button>
       </aside>
 
-      {/* Terminal Modal Component */}
-      <TerminalModal
-        isOpen={isOpen}
-        onClose={() => setIsOpen(false)}
-        initialTheme={initialTheme}
-      />
+      {/* Terminal Modal Component (lazy-loaded on demand) */}
+      {isOpen ? (
+        <TerminalModal
+          isOpen={isOpen}
+          onClose={() => setIsOpen(false)}
+          initialTheme={initialTheme}
+        />
+      ) : null}
     </>
   );
 }

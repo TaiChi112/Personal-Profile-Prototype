@@ -8,8 +8,27 @@ import { Mermaid } from "@/app/components/Mermaid";
 import { Quiz } from "@/app/components/mdx/Quiz";
 import { Playground } from "@/app/components/mdx/Playground";
 import { DocsActionsDropdown } from "@/app/components/docs/DocsActionsDropdown";
-import { GitBranch } from "lucide-react";
-import * as LucideIcons from "lucide-react";
+import {
+  BookOpen,
+  Code2,
+  Cpu,
+  Database,
+  FileCode,
+  FileText,
+  GitBranch,
+  Globe,
+  Layers,
+  Layout,
+  Lock,
+  Rocket,
+  Server,
+  Settings,
+  Shield,
+  Sparkles,
+  Terminal,
+  Wrench,
+  Zap,
+} from "lucide-react";
 import path from "path";
 import fs from "fs/promises";
 import {
@@ -19,15 +38,37 @@ import {
   DocsTitle,
 } from "fumadocs-ui/page";
 
+const DOC_CARD_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
+  BookOpen,
+  Code2,
+  Cpu,
+  Database,
+  FileCode,
+  FileText,
+  GitBranch,
+  Globe,
+  Layers,
+  Layout,
+  Lock,
+  Rocket,
+  Server,
+  Settings,
+  Shield,
+  Sparkles,
+  Terminal,
+  Wrench,
+  Zap,
+};
+
 interface CustomCardProps extends React.ComponentProps<typeof Card> {
   icon?: string | React.ReactNode;
 }
 
 const CustomCard = (props: CustomCardProps) => {
   let finalIcon = props.icon;
-  
+
   if (typeof props.icon === 'string') {
-    const IconComponent = (LucideIcons as unknown as Record<string, React.ComponentType>)[props.icon];
+    const IconComponent = DOC_CARD_ICONS[props.icon];
     if (IconComponent) {
       finalIcon = <IconComponent />;
     }
@@ -41,12 +82,10 @@ export default async function Page(props: Readonly<{
 }>) {
   const params = await props.params;
 
-  // ดึงหน้าเอกสารตาม URL และภาษา (โดยใช้ params.tab แทน params.lang)
+  // Fetch docs page by URL slug and language (params.tab maps to lang)
   const page = source.getPage(params.slug, params.tab);
 
-  console.log("DEBUG /docs route:", { slug: params.slug, lang: params.tab, found: !!page });
-
-  // ถ้าไม่เจอไฟล์ .md ที่ตรงกับ URL ให้แสดงหน้า 404
+  // Return 404 when no matching markdown file exists
   if (!page) { notFound(); }
 
   const Mdx = page.data.body;
