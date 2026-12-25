@@ -50,6 +50,7 @@ Resume/
 scripts/
 _sandbox/src/
 test/
+tests/
 
 # Large local text/log artifacts
 *.log
