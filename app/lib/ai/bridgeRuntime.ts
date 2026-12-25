@@ -1286,6 +1286,9 @@ function buildAiBridgeSnapshotCore(params: {
   ).length;
   const geminiKeyConfigured = hasGoogleGeminiKey();
   const glmKeyConfigured = hasGlmLineKey();
+  const hasGlmRoutes = allEntries.some(
+    (entry) => entry.provider === "openai-glm",
+  );
   const hasRecentFallback = allEntries.some(
     (entry) => entry.telemetry.fallbackCount > 0,
   );
@@ -1295,7 +1298,7 @@ function buildAiBridgeSnapshotCore(params: {
     status = "CRITICAL";
   } else if (
     !geminiKeyConfigured ||
-    !glmKeyConfigured ||
+    (hasGlmRoutes && !glmKeyConfigured) ||
     hasRecentFallback ||
     finops.isBudgetExceeded
   ) {

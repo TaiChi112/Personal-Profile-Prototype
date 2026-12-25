@@ -1,21 +1,40 @@
-import { NextResponse } from 'next/server';
-import type { NextRequest } from 'next/server';
+import { NextResponse, type NextRequest } from "next/server";
+import {
+  buildRateLimitHeaders,
+  consumeRateLimit,
+  extractClientIp,
+} from "@/lib/rate-limit";
+
+const API_PROXY_RATE_LIMIT = 100;
+const API_PROXY_RATE_WINDOW_MS = 60_000;
 
 export function proxy(request: NextRequest) {
-  // Check if the route starts with /api/
-  if (request.nextUrl.pathname.startsWith('/api/')) {
-    // Allow the request to pass through
+  if (request.nextUrl.pathname.startsWith("/api/")) {
+    const clientIp = extractClientIp(request.headers);
+    const rate = consumeRateLimit({
+      key: `api-proxy:${clientIp}`,
+      limit: API_PROXY_RATE_LIMIT,
+      windowMs: API_PROXY_RATE_WINDOW_MS,
+    });
+    const rateHeaders = buildRateLimitHeaders(rate);
+
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { error: "Too many API requests. Please retry shortly." },
+        { status: 429, headers: rateHeaders },
+      );
+    }
+
     const response = NextResponse.next();
-    
-    // Add basic rate limit headers
-    response.headers.set('X-RateLimit-Limit', '100');
-    
+    for (const [key, value] of Object.entries(rateHeaders)) {
+      response.headers.set(key, value);
+    }
     return response;
   }
-  
+
   return NextResponse.next();
 }
 
 export const config = {
-  matcher: '/api/:path*',
+  matcher: "/api/:path*",
 };

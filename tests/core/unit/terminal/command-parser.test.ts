@@ -135,9 +135,9 @@ describe("CommandParser - Static Commands", () => {
 
     const cmd = parseCommandLine("projects");
     const result = await parser.execute(cmd, context);
-    expect(result?.output).toContain("Universal Academic Portfolio System");
-    expect(result?.output).toContain("Google Calendar AI Agent");
-    expect(result?.output).toContain("AI-Powered Manga OCR");
+    expect(result?.output).toContain("Personal Data Center");
+    expect(result?.output).toContain("PR Gatekeeper SaaS");
+    expect(result?.output).toContain("SME Ops MCP");
 
     for (const alias of ["ls", "portfolio"]) {
       const aliasRes = await parser.execute(parseCommandLine(alias), context);

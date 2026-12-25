@@ -43,51 +43,59 @@ describe('content-fetcher', () => {
     expect(mockBlogsAll).toHaveBeenCalledTimes(1);
   });
 
-  test('should correctly map raw project data to Project type', async () => {
+  test('should correctly map raw curated project data to Project type and filter non-curated entries', async () => {
     mockProjectsAll.mockResolvedValueOnce([
       {
-        slug: 'test-project',
+        slug: 'personal-data-center',
         entry: {
-          title: 'Test Project',
-          summary: 'A test project',
-          date: '2023-01-01',
-          category: 'Web',
+          title: 'Personal Data Center',
+          summary: 'A curated local-first AI control plane',
+          date: '2026-01-01',
+          category: 'AI & MCP',
           githubUrl: 'https://github.com/test',
           featured: true,
           techStack: ['React', 'Bun']
+        }
+      },
+      {
+        slug: 'non-curated-draft',
+        entry: {
+          title: 'Hidden Draft',
+          summary: 'Should not appear in curated list',
         }
       }
     ] as never[]);
 
     const data = await fetchAllKeystaticData();
-    
+
     expect(data.projectsList.length).toBe(1);
     const p = data.projectsList[0];
-    
-    expect(p.id).toBe('test-project');
-    expect(p.slug).toBe('test-project');
-    expect(p.title).toBe('Test Project');
-    expect(p.description).toBe('A test project');
-    expect(p.category).toBe('Web');
+
+    expect(p.id).toBe('personal-data-center');
+    expect(p.slug).toBe('personal-data-center');
+    expect(p.title).toBe('Personal Data Center');
+    expect(p.description).toBe('A curated local-first AI control plane');
+    expect(p.category).toBe('AI & MCP');
     expect(p.githubUrl).toBe('https://github.com/test');
     expect(p.repoUrl).toBeUndefined(); // internalAppRoute was omitted
     expect(p.featured).toBe(true);
     expect(p.techStack).toEqual(['React', 'Bun']);
   });
 
-  test('should fallback to defaults when fields are missing', async () => {
+  test('should fallback to defaults when curated project fields are missing', async () => {
     mockProjectsAll.mockResolvedValueOnce([
       {
-        slug: 'minimal-project',
+        slug: 'pr-gatekeeper-saas',
         entry: {} // Everything missing
       }
     ] as never[]);
 
     const data = await fetchAllKeystaticData();
+    expect(data.projectsList.length).toBe(1);
     const p = data.projectsList[0];
-    
+
     expect(p.title).toBe('');
-    expect(p.category).toBe('Web');
+    expect(p.category).toBe('AI & MCP');
     expect(p.featured).toBe(false);
     expect(p.techStack).toEqual([]);
   });

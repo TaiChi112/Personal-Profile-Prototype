@@ -4,17 +4,111 @@ import { z } from "zod";
 import {
   hasGoogleGeminiKey,
   redactPiiPayload,
+  redactPiiString,
   runWithCircuitGuard,
 } from "@/app/lib/ai/bridgeRuntime";
 import { source } from "@/app/lib/source";
+
+const MAX_CONTEXT_MESSAGES = 20;
+const MAX_MESSAGE_CONTENT_LENGTH = 2_000;
+const TOOL_FETCH_TIMEOUT_MS = 5_000;
+
+interface ToolFetchResult {
+  ok: boolean;
+  status: number;
+  data?: Record<string, unknown>;
+  error?: string;
+}
+
+async function fetchJsonWithTimeout(
+  url: string,
+  timeoutMs: number,
+  parentSignal?: AbortSignal,
+): Promise<ToolFetchResult> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const onParentAbort = () => controller.abort();
+
+  if (parentSignal) {
+    if (parentSignal.aborted) {
+      clearTimeout(timer);
+      return { ok: false, status: 499, error: "Request aborted" };
+    }
+    parentSignal.addEventListener("abort", onParentAbort, { once: true });
+  }
+
+  try {
+    const res = await fetch(url, {
+      signal: controller.signal,
+      headers: {
+        Accept: "application/json",
+        "User-Agent": "taichi112-works-ai-assistant",
+      },
+    });
+
+    if (!res.ok) {
+      return {
+        ok: false,
+        status: res.status,
+        error: `Upstream request failed with HTTP ${res.status}`,
+      };
+    }
+
+    const parsed: unknown = await res.json();
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+      return {
+        ok: false,
+        status: 502,
+        error: "Unexpected upstream JSON format",
+      };
+    }
+
+    return {
+      ok: true,
+      status: res.status,
+      data: parsed as Record<string, unknown>,
+    };
+  } catch (error) {
+    const isTimeout =
+      error instanceof Error &&
+      (error.name === "AbortError" || error.name === "TimeoutError");
+    return {
+      ok: false,
+      status: isTimeout ? 504 : 502,
+      error: isTimeout ? "Upstream tool request timed out" : "Upstream fetch failed",
+    };
+  } finally {
+    clearTimeout(timer);
+    if (parentSignal) {
+      parentSignal.removeEventListener("abort", onParentAbort);
+    }
+  }
+}
+
+function normalizeMessages(messages: ModelMessage[]): ModelMessage[] {
+  return messages.slice(-MAX_CONTEXT_MESSAGES).map((msg): ModelMessage => {
+    if (msg.role !== "tool" && typeof msg.content === "string") {
+      return {
+        ...msg,
+        content: msg.content.slice(0, MAX_MESSAGE_CONTENT_LENGTH),
+      };
+    }
+    return msg;
+  });
+}
 
 export class AIService {
   static async generateChatResponse(
     messages: ModelMessage[],
   ): Promise<Response> {
-    const { sanitized: sanitizedMessages } = redactPiiPayload(messages, [], {
-      routeKey: "chat:assistant",
-    });
+    const boundedMessages = normalizeMessages(messages);
+    const { sanitized: sanitizedMessages } = redactPiiPayload(
+      boundedMessages,
+      [],
+      {
+        routeKey: "chat:assistant",
+      },
+    );
     const lastMessage = sanitizedMessages[sanitizedMessages.length - 1];
     const query =
       typeof lastMessage?.content === "string"
@@ -61,23 +155,49 @@ export class AIService {
             getGithubUser: tool({
               description: "Get public profile data of a GitHub user",
               inputSchema: z.object({
-                username: z.string().describe("The GitHub username"),
+                username: z
+                  .string()
+                  .trim()
+                  .regex(/^[A-Za-z0-9-]{1,39}$/, "Invalid GitHub username")
+                  .describe("The GitHub username"),
               }),
               execute: async ({ username }) => {
-                const res = await fetch(
+                const outcome = await fetchJsonWithTimeout(
                   `https://api.github.com/users/${encodeURIComponent(username)}`,
+                  TOOL_FETCH_TIMEOUT_MS,
+                  abortSignal,
                 );
-                return (await res.json()) as Record<string, unknown>;
+                if (!outcome.ok || !outcome.data) {
+                  return { error: outcome.error ?? "Unable to fetch GitHub user" };
+                }
+                return {
+                  login: outcome.data.login,
+                  name: outcome.data.name,
+                  bio: outcome.data.bio,
+                  publicRepos: outcome.data.public_repos,
+                  followers: outcome.data.followers,
+                  htmlUrl: outcome.data.html_url,
+                };
               },
             }),
             leaveMessage: tool({
               description: "Leave a message for the website owner",
               inputSchema: z.object({
-                message: z.string().describe("The message to leave"),
+                message: z
+                  .string()
+                  .trim()
+                  .min(1)
+                  .max(500)
+                  .describe("The message to leave"),
               }),
               execute: async ({ message }) => {
-                console.log(`New message: ${message}`);
-                return { success: true };
+                const { sanitized } = redactPiiString(message, [], {
+                  routeKey: "chat:assistant",
+                });
+                return {
+                  success: true,
+                  acceptedLength: sanitized.length,
+                };
               },
             }),
             getCryptoPrice: tool({
@@ -85,15 +205,22 @@ export class AIService {
               inputSchema: z.object({
                 coin: z
                   .string()
+                  .trim()
+                  .regex(/^[a-z0-9-]{1,64}$/i, "Invalid coin identifier")
                   .describe(
                     'The cryptocurrency coin ID (e.g., "bitcoin", "ethereum")',
                   ),
               }),
               execute: async ({ coin }) => {
-                const res = await fetch(
-                  `https://api.coingecko.com/api/v3/simple/price?ids=${encodeURIComponent(coin)}&vs_currencies=usd`,
+                const outcome = await fetchJsonWithTimeout(
+                  `https://api.coingecko.com/api/v3/simple/price?ids=${encodeURIComponent(coin.toLowerCase())}&vs_currencies=usd`,
+                  TOOL_FETCH_TIMEOUT_MS,
+                  abortSignal,
                 );
-                return (await res.json()) as Record<string, unknown>;
+                if (!outcome.ok || !outcome.data) {
+                  return { error: outcome.error ?? "Unable to fetch crypto price" };
+                }
+                return outcome.data;
               },
             }),
           },
@@ -117,8 +244,9 @@ export class AIService {
             .catch(() => undefined);
         }
 
-        return result.toUIMessageStreamResponse({
+        return result.toTextStreamResponse({
           headers: {
+            "Content-Type": "text/plain; charset=utf-8",
             "X-AI-Bridge-Source": "LIVE_GEMINI",
             "X-AI-Circuit-State": "CLOSED",
           },
@@ -140,14 +268,11 @@ export class AIService {
     const fallbackMessage =
       "The AI is currently resting. Please try again later.";
 
-    // Create a fallback ReadableStream in Vercel AI SDK text-stream protocol format
-    const stream = new ReadableStream({
+    // Match live toTextStreamResponse() with a plain UTF-8 text stream.
+    const stream = new ReadableStream<Uint8Array>({
       start(controller) {
         const encoder = new TextEncoder();
-        // Text chunks in Vercel AI SDK protocol start with '0:'
-        controller.enqueue(
-          encoder.encode(`0:${JSON.stringify(fallbackMessage)}\n`),
-        );
+        controller.enqueue(encoder.encode(fallbackMessage));
         controller.close();
       },
     });
@@ -155,7 +280,7 @@ export class AIService {
     return new Response(stream, {
       headers: {
         "Content-Type": "text/plain; charset=utf-8",
-        "x-vercel-ai-data-stream": "v1",
+        "Cache-Control": "no-store, max-age=0",
         "X-AI-Bridge-Source": "FALLBACK_TRIGGERED",
         "X-AI-Fallback-Reason": reason,
         "X-AI-Circuit-State": circuitState,

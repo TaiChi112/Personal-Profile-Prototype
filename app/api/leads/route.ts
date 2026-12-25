@@ -1,31 +1,43 @@
-import { NextResponse } from 'next/server';
+import { NextResponse } from "next/server";
+import { z } from "zod";
+
+const NO_STORE_HEADERS = {
+  "Cache-Control": "no-store, max-age=0",
+} as const;
+
+const LeadPayloadSchema = z.object({
+  name: z.string().trim().min(1, "Name is required").max(120),
+  company: z.string().trim().min(1, "Company is required").max(160),
+  email: z.string().trim().email("Valid email is required").max(254).optional(),
+});
 
 export async function POST(req: Request) {
+  let rawBody: unknown;
   try {
-    const body = (await req.json()) as {
-      name?: unknown;
-      company?: unknown;
-      email?: unknown;
-    };
-    const { name, company, email } = body;
-
-    if (!name || typeof name !== 'string' || name.trim() === '') {
-      return NextResponse.json({ error: 'Name is required' }, { status: 400 });
-    }
-    if (!company || typeof company !== 'string' || company.trim() === '') {
-      return NextResponse.json({ error: 'Company is required' }, { status: 400 });
-    }
-
-    const sanitizedEmail =
-      email && typeof email === 'string' ? email.trim() : null;
-    void sanitizedEmail;
-
+    rawBody = await req.json();
+  } catch {
     return NextResponse.json(
-      { success: true, leadId: `lead-${Date.now()}` },
-      { status: 201 },
+      { error: "Malformed JSON request body" },
+      { status: 400, headers: NO_STORE_HEADERS },
     );
-  } catch (error) {
-    console.error('Failed to save lead:', error);
-    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }
+
+  const parsed = LeadPayloadSchema.safeParse(rawBody);
+  if (!parsed.success) {
+    const firstMessage =
+      parsed.error.issues[0]?.message ?? "Invalid lead payload";
+    return NextResponse.json(
+      { error: firstMessage },
+      { status: 400, headers: NO_STORE_HEADERS },
+    );
+  }
+
+  // Return explicit 501 instead of silently discarding lead submissions.
+  return NextResponse.json(
+    {
+      error: "Lead capture persistence is currently disabled.",
+      code: "LEADS_DISABLED",
+    },
+    { status: 501, headers: NO_STORE_HEADERS },
+  );
 }

@@ -25,7 +25,34 @@ const NO_STORE_HEADERS = {
   "X-AI-Bridge-Telemetry-Version": "1.0",
 } as const;
 
+async function resolveSessionRole(): Promise<string | null> {
+  try {
+    const session = await getServerSession();
+    return session?.user?.role ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export async function GET(request: NextRequest) {
+  const sessionRole = await resolveSessionRole();
+  const access = evaluateAiBridgeAdminAccess({
+    headers: request.headers,
+    sessionRole,
+  });
+
+  if (!access.allowed) {
+    return buildRfc7807Response({
+      type: "https://ai-bridge.local/errors/forbidden-admin-access",
+      title: "Admin Role or Token Required",
+      status: 403,
+      detail:
+        access.reason ??
+        "Admin privileges required to inspect AI Bridge telemetry and audit logs.",
+      instance: "/api/health/ai-bridge",
+    });
+  }
+
   const { searchParams } = new URL(request.url);
   const rawRouteKey = searchParams.get("routeKey");
   const rawStatus = searchParams.get("status");
@@ -83,13 +110,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  let sessionRole: string | null = null;
-  try {
-    const session = await getServerSession();
-    sessionRole = session?.user?.role ?? null;
-  } catch {
-    sessionRole = null;
-  }
+  const sessionRole = await resolveSessionRole();
 
   const access = evaluateAiBridgeAdminAccess({
     headers: request.headers,

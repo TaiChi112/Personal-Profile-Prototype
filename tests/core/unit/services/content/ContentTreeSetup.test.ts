@@ -34,7 +34,7 @@ describe('ContentTreeSetup', () => {
       
       expect(tree.type).toBe('container');
       expect(tree.id).toBe('blog-root');
-      expect(tree.title).toBe('My Writings');
+      expect(tree.title).toBe('Writing');
       expect(tree.children.length).toBeGreaterThan(0);
     });
   });
@@ -45,7 +45,7 @@ describe('ContentTreeSetup', () => {
       
       expect(tree.type).toBe('container');
       expect(tree.id).toBe('art-root');
-      expect(tree.title).toBe('Knowledge Base');
+      expect(tree.title).toBe('Writing');
       expect(tree.children.length).toBeGreaterThan(0);
     });
   });

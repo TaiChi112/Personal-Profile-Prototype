@@ -47,8 +47,8 @@ jobs:
       - name: Run Build (Type Check & Compile)
         run: bun run build
 
-      - name: Run Better Auth HTTP Smoke Test
-        run: bun test tests/core/unit/api/auth-route-smoke.test.ts
+      - name: Run Unit Tests (tests/unit & tests/core/unit)
+        run: bun run test:unit
 
   # Job 3: Integration tests (Postgres service)
   integration-tests:

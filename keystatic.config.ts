@@ -1,8 +1,22 @@
 import { config, fields, collection } from '@keystatic/core';
 
+/**
+ * Production MUST never fall back to local filesystem CMS storage.
+ * Keystatic interactive API/UI handlers are enabled in production only when
+ * GitHub OAuth credentials are explicitly configured.
+ */
+export function isKeystaticRuntimeAvailable(
+  env: NodeJS.ProcessEnv = process.env,
+): boolean {
+  if (env.NODE_ENV !== 'production') {
+    return true;
+  }
+  return Boolean(env.KEYSTATIC_GITHUB_CLIENT_ID?.trim());
+}
+
 export default config({
   storage: {
-    kind: process.env.NODE_ENV === 'production' && process.env.KEYSTATIC_GITHUB_CLIENT_ID ? 'github' : 'local',
+    kind: process.env.NODE_ENV === 'production' ? 'github' : 'local',
     repo: {
       owner: 'taichi112',
       name: 'personal-profile-prototype',
