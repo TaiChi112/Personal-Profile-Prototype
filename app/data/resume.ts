@@ -221,6 +221,19 @@ export const INTERNSHIP_RESUME_EN: InternshipResumeData = {
   ],
   keyProjects: [
     {
+      id: "stateflow-ai",
+      title: "StateFlow AI",
+      repoUrl: "https://stateflow.taichi112.works/playground?utm_source=taichi112_works&utm_medium=resume&utm_campaign=epic118_activation_w1&utm_content=flagship1",
+      description: [
+        "Built a deterministic SOW-to-State-Machine platform with Dual-Lens Business/Dev workflows, baseline snapshot hash diffing, and Live Change-Order impact calculation.",
+        "Shipped a stateless OAuth 2.1 PKCE Remote MCP server and zero-leakage public /share/[token] sign-off portals on Next.js 16, Bun, Neon PostgreSQL, Cloudflare, and GCP Cloud Run.",
+      ],
+      timeline: {
+        start: "2026-12",
+        status: "present",
+      },
+    },
+    {
       id: "personal-data-center",
       title: "Personal Data Center",
       description: [
@@ -392,6 +405,19 @@ export const INTERNSHIP_RESUME_TH: InternshipResumeData = {
     },
   ],
   keyProjects: [
+    {
+      id: "stateflow-ai",
+      title: "StateFlow AI",
+      repoUrl: "https://stateflow.taichi112.works/playground?utm_source=taichi112_works&utm_medium=resume&utm_campaign=epic118_activation_w1&utm_content=flagship1",
+      description: [
+        "พัฒนาแพลตฟอร์มแปลง SOW เป็น Deterministic State Machine แบบ Dual-Lens (มุม Business และ Dev) พร้อมระบบ Baseline Hash และคำนวณผลกระทบ Change Order อัตโนมัติ",
+        "เชื่อมต่อ Remote MCP Server (OAuth 2.1 + PKCE) และระบบลิงก์ Public Share สำหรับลูกค้า Sign-Off แบบไม่หลุดข้อมูลต้นทุนภายในบน Next.js 16, Bun, Neon PostgreSQL, Cloudflare และ GCP Cloud Run",
+      ],
+      timeline: {
+        start: "2026-12",
+        status: "present",
+      },
+    },
     {
       id: "personal-data-center",
       title: "Personal Data Center",

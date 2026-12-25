@@ -42,20 +42,29 @@ export const profileData = {
   },
 
   currentProject: {
-    title: 'PR Gatekeeper SaaS',
+    title: 'StateFlow AI',
     description:
-      'Automated pull request quality gate platform built with TypeScript, Bun, Neon Postgres, Stripe, GCP, and Playwright.',
-    link: 'https://gatekeeper.taichi112.works',
-    status: 'Production SaaS',
+      'Deterministic SOW-to-State-Machine platform with Dual-Lens Business/Dev workflows, Live Change-Order Firewall, zero-leakage client portals, and OAuth 2.1 Remote MCP.',
+    link: 'https://stateflow.taichi112.works/playground?utm_source=taichi112_works&utm_medium=portfolio&utm_campaign=epic118_activation_w1&utm_content=flagship1',
+    status: 'Flagship Live',
   },
 
   selectedSystems: [
+    {
+      id: 'stateflow-ai',
+      title: 'StateFlow AI',
+      tag: 'Flagship SaaS',
+      description:
+        'Deterministic SOW-to-State-Machine platform with Dual-Lens workflows, Live Change-Order Firewall, zero-leakage /share/ portals, and OAuth 2.1 Remote MCP.',
+      stack: 'TypeScript / Bun / Next.js 16 / Remote MCP',
+      href: 'https://stateflow.taichi112.works/share/grsSItsmvWmVYRVb5mFb01okB-OQJXsu',
+    },
     {
       id: 'pr-gatekeeper',
       title: 'PR Gatekeeper SaaS',
       tag: 'Production SaaS',
       description:
-        'Automated PR quality gate platform with Stripe billing, Neon Postgres, Playwright E2E testing, and GCP deployment.',
+        'Automated PR quality gate platform with Blast-Radius Engine v2, Neon Postgres, GitHub App webhooks, and GCP deployment.',
       stack: 'TypeScript / Bun / PostgreSQL / Docker',
       href: 'https://gatekeeper.taichi112.works',
     },
@@ -67,15 +76,6 @@ export const profileData = {
         'Internal production systems: Agentic HRM, PMS, Helpdesk/Ticket System, Slack AI Agent with Odoo ERP, and PingToMe.',
       stack: 'TypeScript / Elysia / MCP / Python',
       href: null,
-    },
-    {
-      id: 'uaps',
-      title: 'Universal Academic Portfolio System',
-      tag: 'Open Source',
-      description:
-        'Structured profile platform for generating role-specific resumes and portfolios from one master dataset.',
-      stack: 'TypeScript / Next.js / PostgreSQL',
-      href: 'https://github.com/TaiChi112/UAPs',
     },
   ],
 

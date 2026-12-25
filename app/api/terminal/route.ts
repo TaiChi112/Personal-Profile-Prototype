@@ -39,12 +39,13 @@ Core stack:
 - AI & Infrastructure: Model Context Protocol (MCP), Better Auth, OAuth 2.1, GitHub Actions, Cloudflare, Vercel, GCP
 
 Flagship case studies (2026):
-1. Personal Data Center (Case Study Only) - local-first AI control plane, SQLite WAL + FTS5, multi-transport MCP.
-2. PR Gatekeeper SaaS (https://gatekeeper.taichi112.works) - deterministic PR policy engine on Neon Postgres, GitHub App webhooks, Cloudflare, GCP.
-3. RawinLab Enterprise Suite (Case Study Only) - Agentic HRM, PMS, Helpdesk/Ticket System, Slack AI Agent + Odoo ERP.
-4. SME Ops MCP (Case Study Only) - dual-surface B2B SME platform, OAuth 2.1 PKCE Streamable HTTP MCP, 2-phase HMAC confirm-gates.
-5. PingToMe (Case Study Only) - short-link, QR, bio-page, campaign platform with MCP server & OAuth 2.0.
-6. Google Drive SSOT MCP (Case Study Only) - Google Drive & Docs MCP server on Cloud Run with OAuth 2.1.
+1. StateFlow AI (https://stateflow.taichi112.works/playground?utm_source=taichi112_works&utm_medium=terminal&utm_campaign=epic118_activation_w1&utm_content=flagship1 | Showcase: https://stateflow.taichi112.works/share/grsSItsmvWmVYRVb5mFb01okB-OQJXsu) - deterministic SOW-to-State-Machine platform, Dual-Lens Business/Dev workflows, Live Change-Order Firewall, and OAuth 2.1 PKCE Remote MCP.
+2. PR Gatekeeper SaaS (https://gatekeeper.taichi112.works | Showcase: https://stateflow.taichi112.works/share/VOm5L6fR1Mubc4BAQk05i0qTMbbPTSQ4) - deterministic PR policy engine on Neon Postgres, GitHub App webhooks, Cloudflare, GCP.
+3. Personal Data Center (Case Study Only) - local-first AI control plane, SQLite WAL + FTS5, multi-transport MCP.
+4. RawinLab Enterprise Suite (Case Study Only) - Agentic HRM, PMS, Helpdesk/Ticket System, Slack AI Agent + Odoo ERP.
+5. SME Ops MCP (Case Study Only) - dual-surface B2B SME platform, OAuth 2.1 PKCE Streamable HTTP MCP, 2-phase HMAC confirm-gates.
+6. PingToMe (Case Study Only) - short-link, QR, bio-page, campaign platform with MCP server & OAuth 2.0.
+7. Google Drive SSOT MCP (Case Study Only) - Google Drive & Docs MCP server on Cloud Run with OAuth 2.1.
 
 BEHAVIOR DIRECTIVES:
 1. NEVER output emojis.
@@ -106,10 +107,11 @@ function generateDeterministicSysAdminResponse(prompt: string): string[] {
   ) {
     return [
       "Selected MCP & agentic systems:",
-      "1. Personal Data Center - multi-transport MCP (stdio + HTTP/SSE), SQLite WAL",
-      "2. SME Ops MCP - OAuth 2.1 PKCE, 2-phase HMAC confirm-gates",
-      "3. Google Drive SSOT MCP - Cloud Run, OAuth 2.1",
-      "4. PingToMe - link/campaign platform with MCP & OAuth 2.0",
+      "1. StateFlow AI - SOW-to-State-Machine + OAuth 2.1 PKCE Remote MCP (stateflow.taichi112.works)",
+      "2. Personal Data Center - multi-transport MCP (stdio + HTTP/SSE), SQLite WAL",
+      "3. SME Ops MCP - OAuth 2.1 PKCE, 2-phase HMAC confirm-gates",
+      "4. Google Drive SSOT MCP - Cloud Run, OAuth 2.1",
+      "5. PingToMe - link/campaign platform with MCP & OAuth 2.0",
       "Run 'projects' for full case study list.",
     ];
   }

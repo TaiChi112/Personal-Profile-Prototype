@@ -135,6 +135,8 @@ describe("CommandParser - Static Commands", () => {
 
     const cmd = parseCommandLine("projects");
     const result = await parser.execute(cmd, context);
+    expect(result?.output).toContain("StateFlow AI");
+    expect(result?.output).toContain("stateflow.taichi112.works/share/");
     expect(result?.output).toContain("Personal Data Center");
     expect(result?.output).toContain("PR Gatekeeper SaaS");
     expect(result?.output).toContain("SME Ops MCP");

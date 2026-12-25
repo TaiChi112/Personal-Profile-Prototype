@@ -49,8 +49,9 @@ export interface Project {
 }
 
 export const CURATED_CASE_STUDY_SLUGS = [
-  'personal-data-center',
+  'stateflow-ai',
   'pr-gatekeeper-saas',
+  'personal-data-center',
   'rawinlab-enterprise-suite',
   'sme-ops-mcp',
   'ping-to-me',
@@ -132,6 +133,18 @@ export const MOCK_ARTICLES_FLAT: Article[] = [
 export const MOCK_BLOGS: Blog[] = [];
 
 export const MOCK_PROJECTS: Project[] = [
+  {
+    id: 'stateflow-ai',
+    slug: 'stateflow-ai',
+    title: 'StateFlow AI',
+    category: 'AI & MCP',
+    description: 'Deterministic SOW-to-State-Machine platform with Dual-Lens Business/Dev workflows, Live Change-Order Firewall, zero-leakage client sign-off portals, and OAuth 2.1 Remote MCP.',
+    techStack: ['TypeScript', 'Bun', 'Next.js 16', 'PostgreSQL', 'Remote MCP (OAuth 2.1)', 'Cloudflare', 'GCP Cloud Run'],
+    liveUrl: 'https://stateflow.taichi112.works/playground?utm_source=taichi112_works&utm_medium=portfolio&utm_campaign=epic118_activation_w1&utm_content=flagship1',
+    featured: true,
+    date: '2026-12-24',
+    thumbnail: '',
+  },
   {
     id: 'personal-data-center',
     slug: 'personal-data-center',

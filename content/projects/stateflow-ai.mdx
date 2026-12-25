@@ -1,0 +1,43 @@
+---
+title: StateFlow AI
+summary: Deterministic SOW-to-State-Machine platform with Dual-Lens Business/Dev workflows, Live Change-Order Firewall, zero-leakage client sign-off portals, and OAuth 2.1 Remote MCP.
+date: '2026-12-24'
+category: AI & MCP
+liveUrl: 'https://stateflow.taichi112.works/playground?utm_source=taichi112_works&utm_medium=portfolio&utm_campaign=epic118_activation_w1&utm_content=flagship1'
+featured: true
+techStack:
+  - TypeScript
+  - Bun
+  - Next.js 16
+  - PostgreSQL
+  - Remote MCP (OAuth 2.1 + PKCE)
+  - Cloudflare
+  - GCP Cloud Run
+---
+
+## Problem
+Software houses and engineering teams rarely lose margin during initial coding. Margin erodes mid-sprint when informal scope requests arrive in chat without deterministic impact analysis against the signed Statement of Work (SOW), causing unbilled work, QA drift, and stale specs for developers and AI coding agents.
+
+## Architecture
+StateFlow AI models product specifications as validated deterministic state machines exposed through two synchronized lenses: a **Business Lens** for non-technical stakeholder sign-off and a **Dev/Data Flow Lens** for guards, cyclomatic complexity, and edge-case coverage.
+
+A **Baseline Snapshot Hash** locks approved scopes so any subsequent graph mutation triggers a deterministic Change-Order delta (+QA cases, +man-days, +addendum estimate) while keeping internal hourly rates and margins strictly isolated from public read-only `/share/[token]` portals. AI agents interact directly with the workflow graph over a stateless **Remote MCP server** protected by **OAuth 2.1 + PKCE (`S256`)** and Dynamic Client Registration (DCR).
+
+## Verified Production Metrics
+- **Interactive Architecture Showcase:** 7 live workflows (3 Foundation + 3 Core + 1 Supporting) scoring `90-100` workflow health (avg `95`, zero missing guards, zero unreachable nodes).
+- **Zero-Leakage Share Portal:** Unauthenticated `/share/[token]` UI and API verified HTTP `200` with zero internal pricing keys (`hourlyRate`, `rateCard`, `internalCost`) or PII exposure.
+- **Executable Handoff:** Deterministic export of `AGENT_HANDOFF.md`, QA test skeletons, and baseline diff reports so human engineers and AI agents work from the exact signed revision.
+- **Zero-PII Funnel Telemetry:** Built-in UTM ingestion (`POST /api/telemetry/gtm`) correlating Playground and Demo engagement without storing raw personal data.
+
+## Key Engineering Trade-offs
+- **Deterministic Graph Validation vs. Freeform AI Diagrams:** Enforcing structured JSON graph patches with optimistic concurrency control (OCC) prevents silent spec drift and guarantees every state transition is auditable.
+- **Strict Public/Internal Boundary:** Read-only client portals strip all internal cost tables at the API serialization layer rather than hiding fields on the client.
+- **Stateless Remote MCP on Cloud Run:** Running OAuth 2.1 PKCE verification and Neon Postgres persistence statelessly allows horizontal scaling while remaining compatible with browser AI clients and CLI agents.
+
+## Tech Stack
+TypeScript, Bun, Next.js 16, Neon PostgreSQL, Remote MCP (OAuth 2.1 + PKCE), Cloudflare, GCP Cloud Run.
+
+## Availability & Interactive Proof
+- **Free Dual-Lens Playground (Zero Login):** [stateflow.taichi112.works/playground](https://stateflow.taichi112.works/playground?utm_source=taichi112_works&utm_medium=portfolio&utm_campaign=epic118_activation_w1&utm_content=flagship1)
+- **Live Interactive Architecture Showcase (Read-Only):** [StateFlow AI System Blueprint](https://stateflow.taichi112.works/share/grsSItsmvWmVYRVb5mFb01okB-OQJXsu)
+- **Change-Order Sign-Off Demo (THB/USD):** [stateflow.taichi112.works/demo](https://stateflow.taichi112.works/demo?utm_source=taichi112_works&utm_medium=portfolio&utm_campaign=epic118_activation_w1&utm_content=flagship1)
