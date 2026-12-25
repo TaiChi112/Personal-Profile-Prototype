@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 
 export const AiBridgeProviderSchema = z.enum(["gemini", "openai-glm"]);
@@ -292,10 +293,16 @@ export interface BridgeAdminAccessEvaluation {
   reason?: string;
 }
 
+function timingSafeTokenEquals(provided: string, expected: string): boolean {
+  const providedDigest = createHash("sha256").update(provided, "utf8").digest();
+  const expectedDigest = createHash("sha256").update(expected, "utf8").digest();
+  return timingSafeEqual(providedDigest, expectedDigest);
+}
+
 export function isAiBridgeAdminGuardEnforced(): boolean {
   const configuredToken = process.env.AI_BRIDGE_ADMIN_TOKEN?.trim() ?? "";
   return (
-    process.env.NODE_ENV === "production" ||
+    process.env.NODE_ENV !== "development" ||
     process.env.AI_BRIDGE_ENFORCE_ADMIN_GUARD === "true" ||
     configuredToken.length > 0
   );
@@ -312,7 +319,7 @@ export function evaluateAiBridgeAdminAccess(params: {
   const mode = enforced ? "ENFORCED" : "LOCAL_DEV_OPEN";
 
   if (configuredToken.length > 0 && providedHeaderToken.length > 0) {
-    if (providedHeaderToken === configuredToken) {
+    if (timingSafeTokenEquals(providedHeaderToken, configuredToken)) {
       return {
         allowed: true,
         mode,

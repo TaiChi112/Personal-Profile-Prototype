@@ -7,11 +7,20 @@ const SALT_LEN = 16;
 export const VAULT_COOKIE_PREFIX = "vault_unlock_";
 
 function getSigningSecret(): string {
-  return (
-    process.env.BETTER_AUTH_SECRET ||
-    process.env.AUTH_SECRET ||
-    "dev-only-vault-signing-secret-change-in-production"
-  );
+  const secret =
+    process.env.BETTER_AUTH_SECRET?.trim() ||
+    process.env.AUTH_SECRET?.trim();
+  if (secret && secret.length > 0) {
+    return secret;
+  }
+
+  if (process.env.NODE_ENV === "production") {
+    throw new Error(
+      "Missing vault signing secret: BETTER_AUTH_SECRET or AUTH_SECRET must be set in production.",
+    );
+  }
+
+  return "dev-only-vault-signing-secret-change-in-production";
 }
 
 /**

@@ -1,17 +1,68 @@
-import { NextResponse } from 'next/server';
+import { NextResponse } from "next/server";
+import { getServerSession } from "@/lib/auth-session";
+import {
+  LINE_USER_ID_SCHEMA,
+  createLineLinkState,
+} from "@/lib/line-link-state";
 
+export const dynamic = "force-dynamic";
+
+const NO_STORE_HEADERS = {
+  "Cache-Control": "no-store, max-age=0",
+} as const;
+
+/**
+ * Issues a short-lived HMAC-signed state token for linking a LINE account to
+ * the currently signed-in admin session. Unauthenticated callers are redirected
+ * to the Better Auth owner sign-in page at `/admin`.
+ */
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
-  const lineUserId = searchParams.get('lineUserId');
+  const parsedLineUserId = LINE_USER_ID_SCHEMA.safeParse(
+    searchParams.get("lineUserId"),
+  );
 
-  if (!lineUserId) {
-    return NextResponse.json({ error: 'Missing lineUserId' }, { status: 400 });
+  if (!parsedLineUserId.success) {
+    return NextResponse.json(
+      { error: "Missing or invalid lineUserId" },
+      { status: 400, headers: NO_STORE_HEADERS },
+    );
   }
 
-  // Pass lineUserId directly in the callbackUrl as a query parameter
-  // This avoids issues with in-app browsers (like LINE) losing cookies during the Google OAuth redirect chain.
-  const callbackUrl = encodeURIComponent(`/api/auth/line-link/callback?lineUserId=${lineUserId}`);
+  const session = await getServerSession();
+  if (!session?.user?.id) {
+    return NextResponse.redirect(new URL("/admin", request.url));
+  }
 
-  // Redirect to sign in and then to our callback with the ID
-  return NextResponse.redirect(new URL(`/api/auth/signin?callbackUrl=${callbackUrl}`, request.url));
+  if (session.user.role !== "admin") {
+    return NextResponse.json(
+      { error: "Admin privileges required to link a LINE account." },
+      { status: 403, headers: NO_STORE_HEADERS },
+    );
+  }
+
+  try {
+    const { state, expiresAt } = createLineLinkState({
+      userId: session.user.id,
+      lineUserId: parsedLineUserId.data,
+    });
+
+    return NextResponse.json(
+      {
+        ok: true,
+        lineUserId: parsedLineUserId.data,
+        state,
+        expiresAt,
+        callbackPath: "/api/auth/line-link/callback",
+        method: "POST",
+      },
+      { status: 200, headers: NO_STORE_HEADERS },
+    );
+  } catch (error) {
+    console.error("[line-link] Failed to sign state token:", error);
+    return NextResponse.json(
+      { error: "LINE account linking is unavailable due to missing auth secret." },
+      { status: 503, headers: NO_STORE_HEADERS },
+    );
+  }
 }

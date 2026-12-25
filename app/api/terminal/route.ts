@@ -5,8 +5,16 @@ import {
   redactPiiString,
   runWithCircuitGuard,
 } from "@/app/lib/ai/bridgeRuntime";
+import {
+  buildRateLimitHeaders,
+  consumeRateLimit,
+  extractClientIp,
+} from "@/lib/rate-limit";
 
 export const maxDuration = 30;
+
+const TERMINAL_RATE_LIMIT = 30;
+const TERMINAL_RATE_WINDOW_MS = 60_000;
 
 interface TerminalRequestBody {
   prompt?: string;
@@ -135,6 +143,27 @@ function createChunkedStream(lines: string[]): ReadableStream<Uint8Array> {
 }
 
 export async function POST(req: NextRequest) {
+  const clientIp = extractClientIp(req.headers);
+  const rate = consumeRateLimit({
+    key: `terminal:${clientIp}`,
+    limit: TERMINAL_RATE_LIMIT,
+    windowMs: TERMINAL_RATE_WINDOW_MS,
+  });
+  const rateHeaders = buildRateLimitHeaders(rate);
+
+  if (!rate.allowed) {
+    return new Response(
+      "[SYS-RATE-LIMIT] Too many terminal requests. Please retry shortly.",
+      {
+        status: 429,
+        headers: {
+          "Content-Type": "text/plain; charset=utf-8",
+          ...rateHeaders,
+        },
+      },
+    );
+  }
+
   let body: TerminalRequestBody;
 
   try {
@@ -142,7 +171,13 @@ export async function POST(req: NextRequest) {
   } catch {
     return new Response(
       "[SYS-ERROR] Malformed JSON payload received by terminal API.",
-      { status: 400, headers: { "Content-Type": "text/plain; charset=utf-8" } },
+      {
+        status: 400,
+        headers: {
+          "Content-Type": "text/plain; charset=utf-8",
+          ...rateHeaders,
+        },
+      },
     );
   }
 
@@ -151,14 +186,23 @@ export async function POST(req: NextRequest) {
   if (!prompt) {
     return new Response("[SYS-WARN] Empty prompt received.", {
       status: 400,
-      headers: { "Content-Type": "text/plain; charset=utf-8" },
+      headers: {
+        "Content-Type": "text/plain; charset=utf-8",
+        ...rateHeaders,
+      },
     });
   }
 
   if (prompt.length > 1000) {
     return new Response(
       "[SYS-WARN] Payload exceeds maximum terminal buffer limit of 1000 bytes.",
-      { status: 413, headers: { "Content-Type": "text/plain; charset=utf-8" } },
+      {
+        status: 413,
+        headers: {
+          "Content-Type": "text/plain; charset=utf-8",
+          ...rateHeaders,
+        },
+      },
     );
   }
 
@@ -238,6 +282,7 @@ export async function POST(req: NextRequest) {
           "Content-Type": "text/plain; charset=utf-8",
           "X-AI-Bridge-Source": "LIVE_GEMINI",
           "X-AI-Circuit-State": "CLOSED",
+          ...rateHeaders,
         },
       });
     },
@@ -259,6 +304,7 @@ export async function POST(req: NextRequest) {
       "X-AI-Bridge-Source": bridge.source,
       "X-AI-Fallback-Reason": bridge.reason,
       "X-AI-Circuit-State": bridge.circuitState,
+      ...rateHeaders,
     },
   });
 }

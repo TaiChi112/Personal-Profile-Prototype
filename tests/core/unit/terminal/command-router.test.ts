@@ -273,7 +273,7 @@ describe("HybridCommandRouter - Offline Fallback Resiliency", () => {
     globalThis.fetch = originalFetch;
   });
 
-  test("falls back to offline Cyberpunk SysAdmin response when network throws", async () => {
+  test("falls back to offline deterministic response when network throws", async () => {
     originalFetch = globalThis.fetch;
     globalThis.fetch = (async () => {
       throw new Error("ECONNREFUSED: Uplink unavailable");
@@ -286,8 +286,8 @@ describe("HybridCommandRouter - Offline Fallback Resiliency", () => {
 
     expect(result).toBeDefined();
     expect(result.isError).toBe(false);
-    expect(result.output).toContain("[SYS-ADMIN // LOCAL CORE]");
-    expect(result.output).toContain("Anothai Vichapaiboon");
+    expect(result.output).toContain('Query received: "tell me a story"');
+    expect(result.output).toContain("Offline mode active for taichi112.works.");
   });
 
   test("falls back to offline response when remote API returns HTTP 500 error", async () => {
@@ -301,7 +301,7 @@ describe("HybridCommandRouter - Offline Fallback Resiliency", () => {
 
     const result = await router.route("system status check", context);
     expect(result.isError).toBe(false);
-    expect(result.output).toContain("Autonomous mode active");
+    expect(result.output).toContain("Offline mode active for taichi112.works.");
   });
 
   test("offline fallback handles security and privilege escalation queries safely", async () => {
@@ -322,8 +322,8 @@ describe("HybridCommandRouter - Offline Fallback Resiliency", () => {
     for (const query of exploitQueries) {
       const result = await router.route(query, context);
       expect(result.isError).toBe(false);
-      expect(result.output).toContain("[SECURITY ALERT]");
-      expect(result.output).toContain("Clearance Level: GUEST");
+      expect(result.output).toContain("[DENIED]");
+      expect(result.output).toContain("Elevated privileges are disabled.");
     }
   });
 
@@ -341,7 +341,7 @@ describe("HybridCommandRouter - Offline Fallback Resiliency", () => {
       context,
     );
     expect(hireResult.output).toContain(
-      "[SYS-ADMIN] Operational Status: Ready for engineering deployment.",
+      "Candidate: Anothai Vichapaiboon (Software Engineer)",
     );
     expect(hireResult.output).toContain("contact.anothai.v@gmail.com");
   });
@@ -359,8 +359,9 @@ describe("HybridCommandRouter - Offline Fallback Resiliency", () => {
       "explain your mcp agent implementation",
       context,
     );
-    expect(aiResult.output).toContain("[SYS-INTEL]");
-    expect(aiResult.output).toContain("Model Context Protocol (MCP)");
+    expect(aiResult.output).toContain("Selected MCP & agentic systems:");
+    expect(aiResult.output).toContain("Personal Data Center");
+    expect(aiResult.output).toContain("SME Ops MCP");
   });
 
   test("offline fallback handles conversational greetings", async () => {
@@ -374,7 +375,7 @@ describe("HybridCommandRouter - Offline Fallback Resiliency", () => {
 
     const greetingResult = await router.route("hello there", context);
     expect(greetingResult.output).toContain(
-      "[SYS-OPERATOR] Uplink established. Greetings, visitor.",
+      "taichi112.works engineering CLI ready.",
     );
   });
 });
