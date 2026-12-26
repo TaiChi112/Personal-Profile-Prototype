@@ -1,7 +1,8 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
+import { Check, Copy } from "lucide-react";
 
 const MermaidBlock = dynamic(
   () => import("./MermaidBlock").then((mod) => mod.MermaidBlock),
@@ -27,16 +28,208 @@ const ChartBlock = dynamic(
   },
 );
 
+export type MarkdownHeading = {
+  readonly id: string;
+  readonly text: string;
+};
+
+export type SafeMarkdownHref = {
+  readonly href: string;
+  readonly external: boolean;
+};
+
 type MarkdownProseProps = {
   readonly content: string;
 };
 
+/**
+ * Produces a deterministic URL-safe anchor id for a Markdown heading.
+ */
+export function slugifyHeading(text: string): string {
+  const slug = text
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9\s-]/g, "")
+    .replace(/\s+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "");
+  return slug || "section";
+}
+
+function nextUniqueHeadingId(text: string, seen: Map<string, number>): string {
+  const base = slugifyHeading(text);
+  const count = (seen.get(base) ?? 0) + 1;
+  seen.set(base, count);
+  return count === 1 ? base : `${base}-${count}`;
+}
+
+/**
+ * Extracts all level-2 Markdown headings (`## `) outside fenced code blocks
+ * with deterministic deduplicated anchor IDs matching rendered output.
+ */
+export function extractMarkdownHeadings(content: string): MarkdownHeading[] {
+  const headings: MarkdownHeading[] = [];
+  const seen = new Map<string, number>();
+  const segments = content.split(/(```[\s\S]*?```)/g);
+
+  for (const segment of segments) {
+    if (segment.startsWith("```") && segment.endsWith("```")) {
+      continue;
+    }
+    const blocks = segment
+      .split(/\n{2,}/)
+      .map((block) => block.trim())
+      .filter(Boolean);
+
+    for (const block of blocks) {
+      if (block.startsWith("## ") && !block.startsWith("### ")) {
+        const text = block.slice(3).trim();
+        if (text) {
+          headings.push({
+            id: nextUniqueHeadingId(text, seen),
+            text,
+          });
+        }
+      }
+    }
+  }
+
+  return headings;
+}
+
+/**
+ * Validates Markdown link targets, blocking dangerous schemes (e.g. `javascript:`).
+ */
+export function sanitizeMarkdownHref(rawUrl: string): SafeMarkdownHref | null {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) {
+    return null;
+  }
+
+  if (
+    trimmed.startsWith("/") &&
+    !trimmed.startsWith("//")
+  ) {
+    return { href: trimmed, external: false };
+  }
+
+  if (
+    trimmed.startsWith("#") ||
+    trimmed.startsWith("./") ||
+    trimmed.startsWith("../")
+  ) {
+    return { href: trimmed, external: false };
+  }
+
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+      return { href: parsed.toString(), external: true };
+    }
+    if (parsed.protocol === "mailto:") {
+      return { href: parsed.toString(), external: false };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function CodeBlock({
+  code,
+  language,
+}: {
+  readonly code: string;
+  readonly language: string;
+}) {
+  const [copied, setCopied] = useState(false);
+
+  const handleCopy = async () => {
+    try {
+      if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(code);
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+      }
+    } catch {
+      setCopied(false);
+    }
+  };
+
+  return (
+    <div className="my-5 overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-900 dark:bg-slate-950">
+      <div className="flex items-center justify-between gap-2 px-4 py-2 border-b border-slate-800 bg-slate-950/70 text-xs font-mono text-slate-400">
+        <span className="uppercase tracking-wider">{language || "text"}</span>
+        <button
+          type="button"
+          onClick={handleCopy}
+          aria-label="Copy code"
+          className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md text-slate-300 hover:text-white hover:bg-slate-800/80 transition-colors cursor-pointer"
+        >
+          {copied ? (
+            <>
+              <Check size={13} className="text-emerald-400" />
+              <span className="text-emerald-400">Copied</span>
+            </>
+          ) : (
+            <>
+              <Copy size={13} />
+              <span>Copy</span>
+            </>
+          )}
+        </button>
+      </div>
+      <pre className="overflow-x-auto p-4 text-xs leading-6 font-mono text-slate-100">
+        <code>{code}</code>
+      </pre>
+    </div>
+  );
+}
+
 function renderInlineFormatting(text: string): ReactNode[] {
-  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+  const parts = text.split(/(\[[^\]]+\]\([^)\s]+\)|\*\*[^*]+\*\*|`[^`]+`)/g);
   return parts.map((part, index) => {
+    const linkMatch = part.match(/^\[([^\]]+)\]\(([^)\s]+)\)$/);
+    if (linkMatch) {
+      const label = linkMatch[1] ?? "";
+      const rawUrl = linkMatch[2] ?? "";
+      const safeHref = sanitizeMarkdownHref(rawUrl);
+
+      if (!safeHref) {
+        return <span key={`l-plain-${index}`}>{label}</span>;
+      }
+
+      if (safeHref.external) {
+        return (
+          <a
+            key={`l-ext-${index}`}
+            href={safeHref.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-indigo-600 dark:text-indigo-400 underline underline-offset-2 hover:text-indigo-700 dark:hover:text-indigo-300 font-medium transition-colors"
+          >
+            {label}
+          </a>
+        );
+      }
+
+      return (
+        <a
+          key={`l-int-${index}`}
+          href={safeHref.href}
+          className="text-indigo-600 dark:text-indigo-400 underline underline-offset-2 hover:text-indigo-700 dark:hover:text-indigo-300 font-medium transition-colors"
+        >
+          {label}
+        </a>
+      );
+    }
+
     if (part.startsWith("**") && part.endsWith("**")) {
       return (
-        <strong key={`b-${index}`} className="font-semibold text-slate-900 dark:text-slate-100">
+        <strong
+          key={`b-${index}`}
+          className="font-semibold text-slate-900 dark:text-slate-100"
+        >
           {part.slice(2, -2)}
         </strong>
       );
@@ -57,6 +250,7 @@ function renderInlineFormatting(text: string): ReactNode[] {
 
 export function MarkdownProse({ content }: MarkdownProseProps) {
   const segments = content.split(/(```[\s\S]*?```)/g);
+  const seenHeadingIds = new Map<string, number>();
 
   return (
     <div className="space-y-4 text-[15px] leading-7 text-slate-700 dark:text-slate-300">
@@ -76,12 +270,11 @@ export function MarkdownProse({ content }: MarkdownProseProps) {
           }
 
           return (
-            <pre
+            <CodeBlock
               key={`code-${segIndex}`}
-              className="overflow-x-auto rounded-xl bg-slate-900 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 p-4 text-xs leading-6 font-mono text-slate-100 my-5"
-            >
-              <code>{inner.trimEnd()}</code>
-            </pre>
+              code={inner.trimEnd()}
+              language={language}
+            />
           );
         }
 
@@ -105,12 +298,15 @@ export function MarkdownProse({ content }: MarkdownProseProps) {
           }
 
           if (block.startsWith("## ")) {
+            const headingText = block.slice(3).trim();
+            const headingId = nextUniqueHeadingId(headingText, seenHeadingIds);
             return (
               <h2
                 key={key}
-                className="text-xl font-semibold text-slate-900 dark:text-white pt-6 pb-2 border-b border-slate-200 dark:border-slate-800/80"
+                id={headingId}
+                className="scroll-mt-24 text-xl font-semibold text-slate-900 dark:text-white pt-6 pb-2 border-b border-slate-200 dark:border-slate-800/80"
               >
-                {block.slice(3).trim()}
+                {headingText}
               </h2>
             );
           }
@@ -172,7 +368,10 @@ export function MarkdownProse({ content }: MarkdownProseProps) {
 
           if (lines.every((line) => line.startsWith("- ") || /^\d+\.\s/.test(line))) {
             return (
-              <ul key={key} className="list-disc list-outside ml-5 space-y-2 text-slate-700 dark:text-slate-300">
+              <ul
+                key={key}
+                className="list-disc list-outside ml-5 space-y-2 text-slate-700 dark:text-slate-300"
+              >
                 {lines.map((line, lineIndex) => (
                   <li key={`${key}-l-${lineIndex}`} className="leading-7">
                     {renderInlineFormatting(line.replace(/^(-|\d+\.)\s+/, ""))}

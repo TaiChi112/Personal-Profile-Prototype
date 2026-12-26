@@ -32,7 +32,8 @@ export default async function TabPage({ params }: { params: Promise<{ tab: strin
   const resolvedParams = await params;
   const tab = Array.isArray(resolvedParams.tab) ? resolvedParams.tab[0] : resolvedParams.tab;
 
-  const { projectsList, blogsTree, articlesTree, blogsList, articlesList } = await fetchAllKeystaticData();
+  const { projectsList, blogsTree, articlesTree, blogsList, articlesList } =
+    await fetchAllKeystaticData({ includeBody: false });
 
   return (
     <PersonalWebsiteApp 

@@ -4,7 +4,8 @@ import { fetchAllKeystaticData } from '../lib/content-fetcher';
 export const dynamic = 'force-static';
 
 export default async function ProjectsPage() {
-  const { projectsList, blogsTree, articlesTree, blogsList, articlesList } = await fetchAllKeystaticData();
+  const { projectsList, blogsTree, articlesTree, blogsList, articlesList } =
+    await fetchAllKeystaticData({ includeBody: false });
 
   return (
     <PersonalWebsiteApp 
