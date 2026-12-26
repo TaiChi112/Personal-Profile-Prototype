@@ -379,6 +379,47 @@ export function HeroSection({
           </div>
         </section>
       )}
+
+      <section
+        aria-label="Direct Collaboration"
+        className="bg-white/70 dark:bg-slate-900/80 backdrop-blur-md border border-slate-200 dark:border-slate-800 rounded-3xl p-7 md:p-9 flex flex-col lg:flex-row lg:items-center justify-between gap-6"
+      >
+        <div className="max-w-2xl">
+          <h2 className="text-xl md:text-2xl font-bold text-slate-900 dark:text-white mb-2">
+            Let&apos;s Build Together
+          </h2>
+          <p className="text-sm md:text-base text-slate-600 dark:text-slate-300 leading-relaxed">
+            Available for software engineering roles, MCP and agentic systems architecture, or a 48-hour StateFlow SOW pilot.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-3 shrink-0">
+          <a
+            href="mailto:contact.anothai.v@gmail.com?subject=Engineering%20or%20Architecture%20Inquiry"
+            className="px-4 py-2.5 rounded-xl text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 transition-colors inline-flex items-center gap-2"
+          >
+            <Mail size={16} />
+            Email Directly
+          </a>
+          <a
+            href="https://www.linkedin.com/in/anothai-vichapaiboon-a88790260/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="px-4 py-2.5 rounded-xl text-sm font-semibold bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 transition-colors inline-flex items-center gap-2"
+          >
+            <LinkedInIcon size={15} />
+            LinkedIn
+          </a>
+          <a
+            href="https://stateflow.taichi112.works/playground?utm_source=taichi112_works&utm_medium=portfolio&utm_campaign=epic118_activation_w1&utm_content=flagship1"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="px-4 py-2.5 rounded-xl text-sm font-semibold bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 transition-colors inline-flex items-center gap-2"
+          >
+            <ExternalLink size={15} />
+            Try StateFlow Playground
+          </a>
+        </div>
+      </section>
     </div>
   );
 }
