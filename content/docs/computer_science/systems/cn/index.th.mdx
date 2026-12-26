@@ -4,48 +4,47 @@ description: "ทบทวนพื้นฐานระบบเครือข
 ---
 
 import { Callout } from 'fumadocs-ui/components/callout';
-
-
-
-
-import { TerminalSquare } from 'lucide-react';
-
-
-import { Globe, ShieldAlert, ArrowRightLeft, Layers } from 'lucide-react';
+import { ArrowRightLeft, Globe, Layers, Network, TerminalSquare } from 'lucide-react';
 
 <Callout title="Quick Review" type="info">
   สรุปหลักการเชื่อมต่อและส่งข้อมูลข้ามเครือข่ายที่เป็นรากฐานของ Internet และ Web Architecture
 </Callout>
 
-# Computer Networks
+## หัวข้อหลัก
 
-Computer Networks คือศาสตร์ที่ว่าด้วยการเชื่อมโยงระบบ Computer เข้าด้วยกันเพื่อสื่อสารและแลกเปลี่ยนข้อมูล
+Computer Networks คือศาสตร์ที่ว่าด้วยการเชื่อมโยงระบบคอมพิวเตอร์เข้าด้วยกันเพื่อสื่อสารและแลกเปลี่ยนข้อมูลอย่างถูกต้องและเชื่อถือได้
 
-เลือกหัวข้อที่ต้องการทบทวน (Bento Grid):
+เลือกหัวข้อที่ต้องการทบทวน:
 
 <Cards>
-  <Card 
-    href="/en/docs/computer_science/systems/cn/osi-model" 
-    title="OSI Model" 
+  <Card
+    href="/th/docs/computer_science/systems/cn/osi-model"
+    title="OSI Model"
     icon={<Layers />}
-    description="โมเดล 7 เลเยอร์มาตรฐานที่ใช้แบ่งหน้าที่การทำงานของระบบ Network" 
+    description="โมเดล 7 เลเยอร์มาตรฐานที่ใช้แบ่งหน้าที่การทำงานของระบบ Network"
   />
-  <Card 
-    href="/en/docs/computer_science/systems/cn/tcp-udp" 
-    title="TCP & UDP" 
+  <Card
+    href="/th/docs/computer_science/systems/cn/tcp-udp"
+    title="TCP & UDP"
     icon={<ArrowRightLeft />}
-    description="ความแตกต่างของ Transport Layer, Three-way Handshake และ Reliability" 
+    description="ความแตกต่างของ Transport Layer, Three-way Handshake และ Reliability"
   />
-  <Card 
-    href="/en/docs/computer_science/systems/cn/http-dns" 
-    title="HTTP & DNS" 
+  <Card
+    href="/th/docs/computer_science/systems/cn/http-dns"
+    title="HTTP & DNS"
     icon={<Globe />}
-    description="กลไกของ Web Application, Domain Name System และ HTTP Status Codes" 
+    description="กลไกของ Web Application, Domain Name System และ HTTP Status Codes"
   />
-  <Card 
+  <Card
     href="/th/docs/computer_science/systems/cn/labs/tcp-handshake"
     title="ห้องทดลอง (Interactive Labs)"
     icon={<TerminalSquare />}
     description="ฝึกแก้ปัญหาจากสถานการณ์จำลอง (Problem-Based) ด้วย Socratic AI Prompts"
+  />
+  <Card
+    href="/th/docs/computer_science/systems/os-network-bridge"
+    title="OS x Network in Production"
+    icon={<Network />}
+    description="เชื่อมทฤษฎีโปรโตคอลเครือข่ายเข้ากับ OS Sockets, Event Loop, Request Anatomy และ Failure Modes ใน Production"
   />
 </Cards>

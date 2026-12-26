@@ -1,0 +1,77 @@
+---
+title: "OS x Network in Production"
+description: "How Operating System kernels and Computer Networks collide in production backend and AI-systems engineering."
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { ArrowRightLeft, Cpu, Globe, ShieldAlert, TerminalSquare } from 'lucide-react';
+
+<Callout title="Theory-to-Production Track" type="info">
+  Universities teach Operating Systems and Computer Networks in separate semesters. Production incidents happen at the boundary where the two collide: socket file descriptors, kernel buffers, event loops, container network namespaces, and TCP state tables.
+</Callout>
+
+## Why This Bridge Exists
+
+In textbook theory, an HTTP request is a clean arrow from Client to Server, and a process is an isolated box running instructions on a CPU. In production systems, every network call is an Operating System syscall mediated by kernel memory, per-process file descriptor limits, interrupt scheduling, and TCP state machines.
+
+When a backend service throws `502 Bad Gateway` at 15% CPU utilization, or an AI control plane stalls while streaming responses, neither pure OS theory nor pure protocol diagrams alone will pinpoint the bottleneck. You need a unified mental model that spans user-space runtimes, Linux/macOS kernels, edge proxies, and cloud databases.
+
+## Production System Anchors
+
+Every module in this track maps CS fundamentals directly to real production architectures:
+
+| System Anchor | Runtime & Infrastructure | OS x Network Boundary Studied |
+| :--- | :--- | :--- |
+| **Personal Data Center** | Multi-transport MCP control planes (`stdio` + Streamable HTTP/SSE) | OS pipes vs TCP sockets, child-process environment isolation (`buildSafeChildEnv`), and event-loop multiplexing |
+| **taichi112.works** | Cloudflare Edge -> Next.js / Bun runtime -> Neon PostgreSQL | Full HTTPS request lifecycle, TLS 1.3 termination, serverless cold starts, and pooled Postgres connections |
+| **StateFlow AI** | Vercel / GCP Cloud Run containers + Neon Postgres + LLM APIs | Container namespaces/cgroups, outbound HTTP Keep-Alive pooling, `TIME_WAIT` recycling, and backpressure |
+
+## Curriculum Roadmap
+
+Work through the three deep modules in order, then apply the mental model inside the 3-Act Problem-Based Learning (PBL) crisis lab.
+
+<Cards>
+  <Card
+    href="/en/docs/computer_science/systems/os-network-bridge/sockets-epoll-event-loop"
+    title="1. Sockets, epoll & the Event Loop"
+    icon={<Cpu />}
+    description="File descriptors, kernel socket buffers, C10K multiplexing (epoll/kqueue), and stdio vs HTTP/SSE MCP transports"
+  />
+  <Card
+    href="/en/docs/computer_science/systems/os-network-bridge/anatomy-of-a-request"
+    title="2. Anatomy of a Production Request"
+    icon={<Globe />}
+    description="End-to-end latency budget from fetch() and OS DNS cache to Cloudflare Edge, Linux containers, and Neon Postgres"
+  />
+  <Card
+    href="/en/docs/computer_science/systems/os-network-bridge/production-failure-modes"
+    title="3. Production Failure Modes"
+    icon={<ShieldAlert />}
+    description="TIME_WAIT port exhaustion, EMFILE descriptor leaks, HTTP/TCP Head-of-Line blocking, OOM pressure, and pipe isolation"
+  />
+  <Card
+    href="/en/docs/computer_science/systems/os-network-bridge/labs/emfile-port-exhaustion"
+    title="Lab: The Silent 502 Storm (PBL)"
+    icon={<TerminalSquare />}
+    description="3-Act crisis investigation: diagnose EMFILE and ephemeral port exhaustion at 15% CPU using real Linux CLI tools"
+  />
+</Cards>
+
+## Prerequisite Refresher Tracks
+
+If you need a fast refresher on standalone fundamentals before starting the bridge modules:
+
+<Cards>
+  <Card
+    href="/en/docs/computer_science/systems/os"
+    title="Operating Systems (OS)"
+    icon={<ArrowRightLeft />}
+    description="Processes, threads, concurrency, memory management, and the Deadlock PBL lab"
+  />
+  <Card
+    href="/en/docs/computer_science/systems/cn"
+    title="Computer Networks (CN)"
+    icon={<ArrowRightLeft />}
+    description="OSI Model, TCP/UDP transport mechanics, HTTP/DNS, and the TCP Handshake PBL lab"
+  />
+</Cards>

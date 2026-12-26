@@ -1,0 +1,116 @@
+---
+title: "พายุ 502 เงียบงัน (EMFILE & Port Exhaustion)"
+description: "ห้องทดลอง Problem-Based Learning: สืบสวนเหตุการณ์ 502 Bad Gateway จาก EMFILE และ Ephemeral Port หมดทั้งที่ CPU ทำงานแค่ 15%"
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+
+<Callout title="Problem-Based Learning Module" type="info">
+  ห้องทดลองนี้ออกแบบเป็นโครงสร้างวิกฤต 3 องก์ (3-Act PBL) กรุณาอ่านข้อมูลเหตุการณ์ใน Act 1 และลองใช้ Socratic Prompt ถาม AI เพื่อตั้งสมมติฐานด้วยตัวเองก่อนอ่านเฉลยและคู่มือวินิจฉัยใน Act 2 และ Act 3
+</Callout>
+
+## Act 1: The Hook (วิกฤตบนระบบ Production)
+
+เวลา 09:15 น. ทีมการตลาดปล่อยลิงก์เปิดตัวฟีเจอร์ใหม่ ทราฟฟิกที่วิ่งเข้า API Gateway (`api.stateflow.local`) พุ่งจาก 40 req/s เป็น 650 req/s ภายใน 90 วินาที Cloudflare เริ่มตอบกลับ **`502 Bad Gateway`** ให้ผู้ใช้ถึง 70%
+
+คุณรีบเปิดแดชบอร์ดมอนิเตอร์โดยคาดว่าจะเห็นเซิร์ฟเวอร์ทำงานหนักจนล่ม แต่ตัวเลขฮาร์ดแวร์กลับนิ่งผิดปกติ:
+
+- **CPU Usage:** 15% (เหลือ Core ว่างอีกมาก)
+- **RAM Usage:** 42% (ไม่มี OOM Kill และไม่มี Container Restart)
+- **Database Latency:** 4 ms (Postgres แทบไม่ได้ทำงานหนัก)
+- **Container Logs (stderr):**
+  ```text
+  Error: accept EMFILE: too many open files
+  Error: connect EADDRNOTAVAIL 10.0.4.18:8080 - Local (0.0.0.0:0)
+  ```
+
+เซิร์ฟเวอร์มีทั้ง CPU และ RAM เหลือเฟือ แต่กลับปฏิเสธลูกค้าใหม่**และ**ไม่สามารถเปิดการเชื่อมต่อขาออกไปยัง Internal Scoring Microservice ได้ ระบบกำลังชนกำแพงที่มองไม่เห็นข้อใดอยู่?
+
+<Callout title="Interactive Research Prompt" type="info">
+  คัดลอก Prompt นี้ไปวางใน Generative AI เพื่อสืบสวนอาการก่อนอ่าน Act 2:
+
+  ```text
+  Act as a Principal SRE mentoring me during a live production incident. My Node/Bun API container is returning 502 Bad Gateway under 650 req/s traffic, while CPU is 15% and RAM is 42%. The logs show two errors: "accept EMFILE: too many open files" and "connect EADDRNOTAVAIL 10.0.4.18:8080". Do not give me the complete fix immediately. Ask me 3 targeted diagnostic questions to help me deduce which two Operating System kernel tables are exhausted and why they correlate with short-lived HTTP connections.
+  ```
+</Callout>
+
+---
+
+## Act 2: The Mental Model
+
+Container ของคุณไม่ได้หมด CPU หรือ RAM แต่มันกำลังชนเพดานของ **ตารางทรัพยากรใน OS Kernel สองตารางพร้อมกัน** ตรงรอยต่อระหว่าง Process State และ TCP Networking:
+
+### 1. ตาราง File Descriptor ประจำ Process (`EMFILE`)
+TCP Socket ของลูกค้าที่รับเข้ามา, Socket ขาออกที่ยิงไปบริการอื่น รวมถึงไฟล์ Log และ TLS Stream ทุกตัวจะกินช่องตัวเลขในตาราง FD ของโปรเซส โดยใน Container Base Image จำนวนมาก ค่า Soft Limit (`ulimit -n`) ตั้งเริ่มต้นไว้เพียง **1,024**
+
+```text
+Process FD Table (ulimit -n = 1024)
+[0: stdin] [1: stdout] [2: stderr] [3: listen :3000] [4..1023: active + leaked sockets]
+                                                                    |
+                                         Next accept() -> KERNEL REJECTS WITH EMFILE!
+```
+
+เมื่อมีเส้นทาง Error ที่ไม่ปิด `fetch()` Response Body หรือเมื่อจำนวน Socket ที่เปิดพร้อมกันเกิน 1,020 ตัว ตัว Kernel จะปฏิเสธการสร้าง `fd 1024` และโยน **`EMFILE`** ทันที
+
+### 2. บ่อ Ephemeral Port และหน้าต่างรีไซเคิล `TIME_WAIT` 60 วินาที (`EADDRNOTAVAIL`)
+ในเวลาเดียวกัน โค้ด API Handler ได้สร้าง HTTP Client ใหม่ทุก Request (ปิด HTTP Keep-Alive Pooling) เพื่อยิงไปหา Scoring Service ที่ `10.0.4.18:8080`
+
+- การเชื่อมต่อ TCP ขาออกแต่ละครั้งต้องยืมพอร์ตชั่วคราวจากช่วง Ephemeral Port ของ Linux (`32768-60999` = ประมาณ 28,232 พอร์ต)
+- เนื่องจากฝั่ง API เป็นคนปิด Socket หลังได้รับคำตอบ Linux จะเก็บ 4-tuple นั้นไว้ในสถานะ **`TIME_WAIT`** นาน **60 วินาที** (`2 * MSL`) เพื่อกันแพ็กเก็ตตกค้างจากสายเก่ามาปะปนกับสายใหม่
+- ที่ความเร็ว **650 req/s** ระบบต้องใช้พอร์ต `650 * 60 = 39,000` พอร์ตในรอบ 60 วินาที ซึ่งเกินขนาดบ่อ 28,232 พอร์ตภายใน ~43 วินาที คำสั่ง `connect()` ถัดไปจึงล้มเหลวด้วย **`EADDRNOTAVAIL`**
+
+<Callout title="Interactive Simulation Prompt" type="info">
+  ใช้ Prompt นี้เพื่อทดสอบความเข้าใจด้วยตัวเลขจำลอง:
+
+  ```text
+  Act as a Linux Kernel Systems Instructor. Walk me through a step-by-step math simulation of an API server making 650 outbound requests/sec to a single internal IP:port with HTTP Keep-Alive disabled vs enabled (pool size 32). Show how many sockets accumulate in TIME_WAIT after 10s, 30s, and 60s, and quiz me on what happens if we only raise ulimit -n without fixing Keep-Alive.
+  ```
+</Callout>
+
+---
+
+## Act 3: Production Diagnostic Playbook
+
+เมื่อเกิดเหตุลักษณะนี้บน Production ให้รันชุดคำสั่ง Linux Diagnostic เหล่านี้ตามลำดับเพื่อยืนยันต้นเหตุภายใน 60 วินาที:
+
+### ขั้นที่ 1: ยืนยันการเต็มของ File Descriptor
+```bash
+# 1. ตรวจสอบเพดาน Soft/Hard FD Limit ของโปรเซสที่กำลังรัน
+ulimit -n
+cat /proc/<pid>/limits | grep "Max open files"
+
+# 2. นับจำนวน FD ที่ API Process เปิดค้างอยู่ทั้งหมด
+lsof -p <pid> | wc -l
+
+# 3. ตรวจสอบว่า Socket ประเภทใดหรือปลายทางใดกิน FD มากที่สุด
+lsof -nP -p <pid> | awk '{print $5, $8, $9}' | sort | uniq -c | sort -rn | head -n 15
+```
+
+### ขั้นที่ 2: ยืนยันการเต็มของ Ephemeral Port และ `TIME_WAIT`
+```bash
+# 1. นับจำนวน Socket ที่ค้างอยู่ในสถานะ TIME_WAIT
+ss -tan state time-wait | wc -l
+
+# 2. ดูภาพรวมสถานะ TCP Socket ทั้งหมดของเครื่อง
+ss -s
+
+# 3. ตรวจสอบช่วง Ephemeral Port ที่ Kernel ตั้งค่าไว้
+cat /proc/sys/net/ipv4/ip_local_port_range
+```
+
+### ขั้นที่ 3: การแก้ไขเชิงสถาปัตยกรรมอย่างถาวร
+
+| เลเยอร์ | การบรรเทาเฉพาะหน้า | การแก้ปัญหาระยะยาวบน Production |
+| :--- | :--- | :--- |
+| **OS / Container Limit** | เพิ่ม `nofile` (`LimitNOFILE=65536` ใน systemd หรือ Container Runtime) | ตั้ง Alert เตือนเมื่อ `open_fds / max_fds` เกิน 70% |
+| **Outbound HTTP Client** | สั่ง Restart Pod ที่มีอาการเพื่อล้าง FD ที่รั่ว | เปิด **HTTP Keep-Alive** และใช้ Pooled Client ตัวเดียวร่วมกัน (กำหนด `maxSockets` ให้สมดุลกับปลายทาง) |
+| **Stream & Socket Cleanup** | เปิด Rate Limit ชั่วคราวที่ Edge | อ่านจบหรือสั่งยกเลิก Stream (`await res.body?.cancel()`) ในบล็อก `finally` เสมอ และกำหนด `AbortSignal.timeout()` |
+| **Reverse Proxy / Upstream** | Scale Replica แนวนอนเพื่อเพิ่มจำนวนบ่อ Ephemeral Port | ตั้งค่า Upstream Keep-Alive Pool ใน Nginx/Envoy และทำ Graceful `SIGTERM` Connection Draining |
+
+<Callout title="Deep-Dive Research Prompt" type="info">
+  ทดสอบความแม่นยำทั้งฝั่ง OS และ TCP ด้วยแบบฝึกหัด Postmortem:
+
+  ```text
+  I just resolved a production outage caused by EMFILE and TIME_WAIT ephemeral port exhaustion. Act as a Staff Infrastructure Engineer conducting a postmortem review. Challenge me with 3 scenario questions covering: (1) why raising ulimit -n alone does NOT fix EADDRNOTAVAIL, (2) why HTTP/2 multiplexing over a single upstream socket changes the port math, and (3) how to pick safe connection pool sizes for a downstream service.
+  ```
+</Callout>

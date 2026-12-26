@@ -4,48 +4,47 @@ description: "Review of Networking Basics, OSI Model, and Protocols"
 ---
 
 import { Callout } from 'fumadocs-ui/components/callout';
-
-
-
-
-import { TerminalSquare } from 'lucide-react';
-
-
-import { Globe, ShieldAlert, ArrowRightLeft, Layers } from 'lucide-react';
+import { ArrowRightLeft, Globe, Layers, Network, TerminalSquare } from 'lucide-react';
 
 <Callout title="Quick Review" type="info">
-  Summary of network connection and data transmission principles that form the foundation of the Internet and Web Architecture
+  Summary of network connection and data transmission principles that form the foundation of the Internet and Web Architecture.
 </Callout>
 
-# Computer Networks
+## Core Topics
 
-Computer Networks is the discipline of connecting computer systems together to communicate and exchange data.
+Computer Networks is the discipline of connecting computer systems together to communicate and exchange data reliably across physical and logical links.
 
-Select a topic to review (Bento Grid):
+Select a topic to review:
 
 <Cards>
-  <Card 
-    href="/en/docs/computer_science/systems/cn/osi-model" 
-    title="OSI Model" 
+  <Card
+    href="/en/docs/computer_science/systems/cn/osi-model"
+    title="OSI Model"
     icon={<Layers />}
-    description="The standard 7-layer model used to divide the functions of a network system" 
+    description="The standard 7-layer model used to divide the functions of a network system"
   />
-  <Card 
-    href="/en/docs/computer_science/systems/cn/tcp-udp" 
-    title="TCP & UDP" 
+  <Card
+    href="/en/docs/computer_science/systems/cn/tcp-udp"
+    title="TCP & UDP"
     icon={<ArrowRightLeft />}
-    description="Differences in Transport Layer, Three-way Handshake, and Reliability" 
+    description="Differences in Transport Layer, Three-way Handshake, and Reliability"
   />
-  <Card 
-    href="/en/docs/computer_science/systems/cn/http-dns" 
-    title="HTTP & DNS" 
+  <Card
+    href="/en/docs/computer_science/systems/cn/http-dns"
+    title="HTTP & DNS"
     icon={<Globe />}
-    description="Mechanisms of Web Applications, Domain Name System, and HTTP Status Codes" 
+    description="Mechanisms of Web Applications, Domain Name System, and HTTP Status Codes"
   />
-  <Card 
+  <Card
     href="/en/docs/computer_science/systems/cn/labs/tcp-handshake"
     title="Interactive Labs (PBL)"
     icon={<TerminalSquare />}
     description="Problem-Based Learning scenarios with Socratic AI Prompts"
+  />
+  <Card
+    href="/en/docs/computer_science/systems/os-network-bridge"
+    title="OS x Network in Production"
+    icon={<Network />}
+    description="Bridge protocol theory with OS sockets, epoll/kqueue, request anatomy, and production failures"
   />
 </Cards>

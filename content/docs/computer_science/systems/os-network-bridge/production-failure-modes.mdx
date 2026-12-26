@@ -1,0 +1,79 @@
+---
+title: "Production Failure Modes"
+description: "Five high-impact outages at the OS x Network boundary: TIME_WAIT port exhaustion, EMFILE descriptor leaks, Head-of-Line blocking, OOM buffer pressure, and child-process pipe isolation."
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+
+<Callout title="Systems Engineering Reality" type="warn">
+  Most severe production outages are not syntax bugs or 100% CPU spikes. They are **resource-table exhaustion** failures where a bounded OS kernel table (file descriptors, ephemeral ports, memory pages, or pipe buffers) silently fills up while application dashboards still look calm.
+</Callout>
+
+## 1. `TIME_WAIT` Accumulation & Ephemeral Port Exhaustion
+
+### What Happens in the Kernel
+Every outbound TCP connection is uniquely identified by a 4-tuple: `(src_ip, src_port, dst_ip, dst_port)`. When your API service makes outbound HTTP calls to a fixed destination (e.g., an internal microservice, Redis, or LLM gateway), the OS allocates a local `src_port` from the **ephemeral port range** (Linux default `ip_local_port_range`: `32768-60999`, roughly **28,232 ports**).
+
+Whichever side initiates `close()` first enters the TCP **`TIME_WAIT`** state for **`2 * MSL` (60 seconds on Linux)** to ensure delayed packets from the old connection do not corrupt a new socket reusing the same 4-tuple.
+
+- **Failure Math:** If your service opens a brand-new TCP connection per request (Keep-Alive disabled or misconfigured HTTP client) at **500 requests/sec** to the same upstream host: `500 req/s * 60s = 30,000 sockets in TIME_WAIT`. Within 56 seconds, all ~28,232 ephemeral ports are consumed.
+- **Production Symptom:** Outbound requests abruptly fail with `EADDRNOTAVAIL: Cannot assign requested address` or reverse proxies return `502 Bad Gateway` despite low CPU usage.
+- **Mitigation:**
+  - Enable **HTTP Keep-Alive / persistent connection pooling** on every outbound client (`undici` / Bun `fetch` / `http.Agent({ keepAlive: true })`) so one TCP socket serves thousands of requests.
+  - Reuse upstream reverse-proxy connections (`proxy_http_version 1.1; proxy_set_header Connection "";` in Nginx).
+  - Never blindly set `net.ipv4.tcp_tw_recycle` (removed in Linux 4.12 because it breaks NAT clients); prefer pooling first and tune `ip_local_port_range` only as secondary headroom.
+
+## 2. `EMFILE` / File Descriptor Exhaustion
+
+### What Happens in the Kernel
+Every open file, TCP socket, TLS stream, Unix domain socket, and pipe consumes one slot in the process's **File Descriptor table**, capped by the OS soft/hard limit (`ulimit -n`, often **1,024** by default in containers or older shells).
+
+- **Root Causes:**
+  - Opening SSE/WebSocket streams or upstream `fetch()` response bodies without consuming or cancelling (`response.body?.cancel()`) on early return or error paths.
+  - Unbounded inbound concurrency with no reverse-proxy connection cap.
+- **Production Symptom:** `accept()` fails with `EMFILE: too many open files`, causing health checks to fail and cascading restarts while memory and CPU remain modest.
+- **Mitigation:**
+  - Raise container `nofile` limits (`LimitNOFILE=65536`) as baseline capacity, **not** as a bandage for leaks.
+  - Always close or drain streams inside `try { ... } finally { ... }` blocks and enforce strict idle timeouts.
+  - Monitor active FDs (`lsof -p <pid> | wc -l` or `/proc/<pid>/fd`) as a first-class SRE metric.
+
+## 3. Head-of-Line (HoL) Blocking Across HTTP/1.1, HTTP/2, and HTTP/3
+
+Packets cross unreliable physical networks. Where packet loss stalls other requests depends on which layer enforces strict ordering:
+
+| Protocol | Transport Layer | Where Head-of-Line Blocking Occurs | Production Impact |
+| :--- | :--- | :--- | :--- |
+| **HTTP/1.1** | TCP (1 request at a time per socket) | **Application Layer:** One slow API response blocks every queued request on that TCP connection | Browsers open 6 parallel TCP sockets per origin, increasing handshake/memory overhead |
+| **HTTP/2** | Single Multiplexed TCP Connection | **OS Kernel TCP Layer:** All streams share one TCP sequence space; losing **1 single TCP packet** stalls every stream in the kernel receive buffer until retransmitted | Under 2-5% mobile packet loss, HTTP/2 can underperform HTTP/1.1 |
+| **HTTP/3 (QUIC)** | UDP + User-Space Per-Stream Reliability | **Per-Stream Only:** Independent streams over UDP; losing a packet in Stream A does **not** stall Stream B | Eliminates cross-stream TCP HoL blocking and supports connection migration (Wi-Fi to 5G) |
+
+## 4. Linux OOM Killer, Memory Leaks & Socket Buffer Pressure
+
+When a container's RSS memory plus kernel page/socket buffers exceeds its `cgroup` limit, the Linux kernel invokes the **OOM Killer**, terminating the highest `oom_score` process abruptly with **`SIGKILL` (exit code 137)** — no `finally` blocks, no graceful shutdown logs, and severed in-flight TCP sockets.
+
+- **Bufferbloat & Backpressure Collapse:** Suppose a fast database or LLM upstream generates data at 50 MB/s while a slow mobile client reads at 500 KB/s. If the server reads from upstream without respecting downstream socket writability (`write()` returning `false` / `EAGAIN`), unread chunks accumulate in user-space heap until the container dies with `Exit 137`.
+- **Mitigation:**
+  - Pipe streams using backpressure-aware primitives (`ReadableStream.pipeTo()` or `stream.pipeline()`) instead of buffering full responses into RAM.
+  - Bound maximum request payload sizes and per-route memory budgets explicitly.
+  - Separate heap snapshots from kernel slab/socket memory when diagnosing `Exit 137`.
+
+## 5. Child-Process Pipe Deadlocks & Secret Isolation (`stdio` MCP Boundary)
+
+In AI agent platforms and **Personal Data Center** MCP gateways, the host runtime spawns local tool servers as child processes communicating over OS pipes (`stdin`/`stdout`/`stderr`). Two subtle OS-level failure modes appear here:
+
+1. **OS Pipe Buffer Deadlock (64 KB Wall):** On Linux, an anonymous pipe holds roughly **64 KB** in kernel memory. If a child process writes verbose debug logs to `stderr` (or `stdout`) and the parent process never drains that pipe before waiting for exit, the child's `write()` syscall blocks forever — creating a silent hang.
+2. **Environment Secret Inheritance (`process.env` Bleed):** By default, POSIX `fork()`/`exec()` copies the **entire** parent `process.env` (database URLs, cloud tokens, signing keys) into every spawned child process. A compromised or buggy third-party MCP server can read secrets it was never meant to touch.
+
+- **Production Mitigation:**
+  - Always construct child environments through an explicit **allowlist sanitizer** (`buildSafeChildEnv`), passing only `PATH`, locale, and the single scoped credential required by that specific tool.
+  - Continuously drain both `stdout` and `stderr` pipes (or route child logs to `stderr` with bounded ring buffers) and enforce hard child timeouts with `SIGTERM` -> `SIGKILL` escalation.
+
+## 6. Quick Failure-Mode Reference Matrix
+
+| Failure Mode | Primary Signal / Error | First Command to Confirm | Root Engineering Fix |
+| :--- | :--- | :--- | :--- |
+| **Ephemeral Port Exhaustion** | `EADDRNOTAVAIL` / spike in `502` | `ss -tan state time-wait \| wc -l` | Enable HTTP Keep-Alive & connection pooling |
+| **FD Exhaustion** | `EMFILE: too many open files` | `lsof -p <pid> \| wc -l` & `ulimit -n` | Fix unclosed sockets/streams + set `LimitNOFILE` |
+| **TCP HoL Blocking** | High `p99` on lossy mobile links | Packet loss / `ss -ti` (retransmits) | Enable HTTP/3 (QUIC) at Cloudflare Edge |
+| **OOM / Backpressure** | `Exit Code 137` (`SIGKILL`) | `dmesg \| grep -i oom` / container metrics | Stream with backpressure; cap payload & heap |
+| **Pipe Hang / Env Leak** | Hung subprocess / leaked API keys | `lsof -p <child_pid>` / `/proc/<pid>/environ` | Drain pipes continuously + `buildSafeChildEnv` allowlist |

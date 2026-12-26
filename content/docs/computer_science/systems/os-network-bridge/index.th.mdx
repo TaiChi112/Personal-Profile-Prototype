@@ -1,0 +1,77 @@
+---
+title: "OS x Network ในระบบ Production"
+description: "จุดตัดที่ Kernel ของระบบปฏิบัติการและโปรโตคอลเครือข่ายทำงานร่วมกันในงานวิศวกรรม Backend และระบบ AI บน Production"
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { ArrowRightLeft, Cpu, Globe, ShieldAlert, TerminalSquare } from 'lucide-react';
+
+<Callout title="เส้นทาง Theory-to-Production" type="info">
+  ในห้องเรียนมหาวิทยาลัย เรามักเรียน Operating Systems และ Computer Networks แยกกันคนละวิชา แต่เหตุการณ์ระบบล่มใน Production จริงเกือบทั้งหมดเกิดขึ้นตรงรอยต่อของทั้งสองศาสตร์ ไม่ว่าจะเป็น Socket File Descriptor, Kernel Buffer, Event Loop, Container Network Namespace และตารางสถานะ TCP
+</Callout>
+
+## ทำไมต้องเข้าใจรอยต่อระหว่าง OS และ Network
+
+ในตำราเรียน HTTP Request ดูเหมือนลูกศรเส้นเดียวที่พุ่งจาก Client ไปหา Server และ Process ดูเหมือนกล่องแยกอิสระที่รันคำสั่งบน CPU แต่ในระบบ Production จริง การสื่อสารผ่านเครือข่ายทุกครั้งคือ System Call ที่ต้องผ่าน Kernel Memory, ข้อจำกัด File Descriptor ต่อ Process, การจัดตาราง Interrupt และกลไก TCP State Machine
+
+เมื่อระบบ API เริ่มพ่น `502 Bad Gateway` ทั้งที่ CPU ใช้งานอยู่เพียง 15% หรือระบบ AI Control Plane ค้างระหว่างสตรีมข้อมูล ความรู้ด้าน OS เพียงอย่างเดียวหรือแผนภาพโปรโตคอล Network เพียงอย่างเดียวไม่สามารถหาคอขวดได้ วิศวกรระบบจำเป็นต้องมี Mental Model ที่เชื่อมตั้งแต่ User-Space Runtime, Linux/macOS Kernel, Edge Proxy ไปจนถึงฐานข้อมูลบน Cloud
+
+## ระบบ Production จริงที่ใช้เป็นกรณีศึกษา
+
+ทุกบทเรียนในหมวดนี้เชื่อมทฤษฎีวิทยาการคอมพิวเตอร์เข้ากับสถาปัตยกรรม Production จริง:
+
+| ระบบกรณีศึกษา | Runtime และโครงสร้างพื้นฐาน | รอยต่อ OS x Network ที่ศึกษา |
+| :--- | :--- | :--- |
+| **Personal Data Center** | Multi-transport MCP control planes (`stdio` + Streamable HTTP/SSE) | OS Pipes เทียบกับ TCP Sockets, การแยกสภาพแวดล้อม Child Process (`buildSafeChildEnv`) และ Event Loop Multiplexing |
+| **taichi112.works** | Cloudflare Edge -> Next.js / Bun runtime -> Neon PostgreSQL | วงจรชีวิต HTTPS Request เต็มรูปแบบ, การจบ TLS 1.3, Serverless Cold Start และ Connection Pool ของ Postgres |
+| **StateFlow AI** | Vercel / GCP Cloud Run containers + Neon Postgres + LLM APIs | Container Namespaces/Cgroups, การทำ Outbound HTTP Keep-Alive Pooling, การรีไซเคิล `TIME_WAIT` และ Backpressure |
+
+## แผนผังบทเรียน
+
+ศึกษาบทเรียนเชิงลึกทั้ง 3 บทตามลำดับ จากนั้นฝึกวินิจฉัยปัญหาจริงในห้องทดลอง Problem-Based Learning (PBL) แบบ 3 องก์
+
+<Cards>
+  <Card
+    href="/th/docs/computer_science/systems/os-network-bridge/sockets-epoll-event-loop"
+    title="1. Sockets, epoll และ Event Loop"
+    icon={<Cpu />}
+    description="File Descriptors, Kernel Socket Buffers, การแก้ปัญหา C10K ด้วย epoll/kqueue และเปรียบเทียบ stdio กับ HTTP/SSE"
+  />
+  <Card
+    href="/th/docs/computer_science/systems/os-network-bridge/anatomy-of-a-request"
+    title="2. กายวิภาคของ Production Request"
+    icon={<Globe />}
+    description="ไล่เรียง Latency Budget ทุกมิลลิวินาทีตั้งแต่ fetch() และ OS DNS Cache ถึง Cloudflare Edge, Container และ Neon Postgres"
+  />
+  <Card
+    href="/th/docs/computer_science/systems/os-network-bridge/production-failure-modes"
+    title="3. Failure Modes ในระบบ Production"
+    icon={<ShieldAlert />}
+    description="TIME_WAIT Port Exhaustion, การรั่วไหลของ File Descriptor (EMFILE), Head-of-Line Blocking, OOM และ Pipe Isolation"
+  />
+  <Card
+    href="/th/docs/computer_science/systems/os-network-bridge/labs/emfile-port-exhaustion"
+    title="Lab: พายุ 502 เงียบงัน (PBL)"
+    icon={<TerminalSquare />}
+    description="ห้องทดลองวิกฤต 3 องก์: สืบสวนปัญหา EMFILE และ Ephemeral Port หมดทั้งที่ CPU แค่ 15% ด้วยเครื่องมือ Linux CLI จริง"
+  />
+</Cards>
+
+## บททบทวนพื้นฐานที่เกี่ยวข้อง
+
+หากต้องการทบทวนทฤษฎีแยกส่วนก่อนเข้าสู่บทเรียนเชื่อมต่อ Production:
+
+<Cards>
+  <Card
+    href="/th/docs/computer_science/systems/os"
+    title="Operating Systems (OS)"
+    icon={<ArrowRightLeft />}
+    description="Process, Thread, Concurrency, Memory Management และห้องทดลอง Deadlock"
+  />
+  <Card
+    href="/th/docs/computer_science/systems/cn"
+    title="Computer Networks (CN)"
+    icon={<ArrowRightLeft />}
+    description="OSI Model, กลไก TCP/UDP, HTTP/DNS และห้องทดลอง TCP Handshake"
+  />
+</Cards>

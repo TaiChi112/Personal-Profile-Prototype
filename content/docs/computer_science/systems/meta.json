@@ -1,9 +1,10 @@
 {
-    "pages": [
-        "coa",
-        "os",
-        "cn",
-        "db",
-        "cysec"
-    ]
+  "pages": [
+    "coa",
+    "os",
+    "cn",
+    "os-network-bridge",
+    "db",
+    "cysec"
+  ]
 }

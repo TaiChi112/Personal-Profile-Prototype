@@ -1,11 +1,13 @@
 ---
 title: "Systems"
-description: "Learn about computer science concepts, their applications, and fundamental principles."
+description: "รากฐานด้านระบบคอมพิวเตอร์และสะพานเชื่อมสู่ระบบ Production ตั้งแต่ Operating Systems, Computer Networks, Architecture, Databases และ Cybersecurity"
 ---
 
-import { Monitor, Network, Microchip, Database, ShieldAlert } from 'lucide-react';
+import { ArrowRightLeft, Database, Microchip, Monitor, Network, ShieldAlert } from 'lucide-react';
 
-# Systems
+## หมวดหมู่ด้านระบบคอมพิวเตอร์
+
+สำรวจองค์ความรู้แกนกลางของระบบคอมพิวเตอร์และจุดตัดที่ Operating Systems และ Computer Networks ทำงานร่วมกันในระบบ Production จริง
 
 <Cards>
   <Card
@@ -19,6 +21,12 @@ import { Monitor, Network, Microchip, Database, ShieldAlert } from 'lucide-react
     title="Computer Networks"
     icon={<Network />}
     description="OSI Model, TCP/UDP Protocols และกลไกของ Web"
+  />
+  <Card
+    href="/th/docs/computer_science/systems/os-network-bridge"
+    title="OS x Network in Production"
+    icon={<ArrowRightLeft />}
+    description="Sockets, epoll/kqueue event loop, วงจรชีวิต Request เต็มรูปแบบ และ Failure Modes ใน Production"
   />
   <Card
     href="/th/docs/computer_science/systems/coa"

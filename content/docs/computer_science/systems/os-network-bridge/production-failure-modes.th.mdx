@@ -1,0 +1,79 @@
+---
+title: "Failure Modes ในระบบ Production"
+description: "ห้าเหตุการณ์ระบบล่มระดับวิกฤตตรงรอยต่อ OS x Network: TIME_WAIT Port Exhaustion, EMFILE, Head-of-Line Blocking, Linux OOM Killer และ Child-Process Pipe Isolation"
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+
+<Callout title="ความจริงของวิศวกรรมระบบ" type="warn">
+  เหตุการณ์ Production ล่มที่รุนแรงที่สุดมักไม่ใช่ Syntax Bug หรือ CPU พุ่ง 100% แต่มักเกิดจาก **ตารางทรัพยากรที่มีขนาดจำกัดใน OS Kernel เต็ม** (File Descriptor, Ephemeral Port, หน่วยความจำ หรือ Pipe Buffer) ขณะที่กราฟมอนิเตอร์ระดับแอปยังดูปกติ
+</Callout>
+
+## 1. การสะสมของ `TIME_WAIT` และ Ephemeral Port Exhaustion
+
+### สิ่งที่เกิดขึ้นภายใน Kernel
+การเชื่อมต่อ TCP ขาออกทุกเส้นถูกระบุตัวตนด้วย 4-tuple: `(src_ip, src_port, dst_ip, dst_port)` เมื่อ API ของเรายิงคำขอ HTTP ออกไปยังปลายทางเดิมซ้ำๆ (เช่น Microservice ภายใน, Redis หรือ LLM Gateway) ตัว OS จะหยิบพอร์ตต้นทางจากช่วง **Ephemeral Port** (ค่าเริ่มต้น Linux `ip_local_port_range`: `32768-60999` หรือประมาณ **28,232 พอร์ต**)
+
+ฝั่งที่เป็นคนสั่ง `close()` ก่อนจะเข้าสู่สถานะ TCP **`TIME_WAIT`** เป็นเวลา **`2 * MSL` (60 วินาทีบน Linux)** เพื่อป้องกันไม่ให้แพ็กเก็ตที่หลงทางจากการเชื่อมต่อเก่ามาปนเปื้อน Socket ใหม่ที่ใช้ 4-tuple เดิม
+
+- **คณิตศาสตร์ของหายนะ:** หากบริการของเราเปิด TCP Connection ใหม่ทุก Request (ปิด Keep-Alive หรือตั้งค่า HTTP Client ผิด) ที่อัตรา **500 req/s** ไปยังโฮสต์เดิม: `500 req/s * 60s = 30,000 sockets ในสถานะ TIME_WAIT` ภายในเวลาเพียง 56 วินาที พอร์ตชั่วคราวทั้ง ~28,232 พอร์ตจะถูกใช้จนเกลี้ยง
+- **อาการบน Production:** คำขอขาออกล้มเหลวกะทันหันด้วย `EADDRNOTAVAIL: Cannot assign requested address` หรือ Reverse Proxy ส่ง `502 Bad Gateway` ทั้งที่ CPU ใช้งานต่ำมาก
+- **แนวทางแก้ไข:**
+  - เปิดใช้ **HTTP Keep-Alive และ Persistent Connection Pooling** บน Outbound Client ทุกตัว (`undici` / Bun `fetch` / `http.Agent({ keepAlive: true })`) เพื่อให้ 1 TCP Socket รองรับได้หลายพันคำขอ
+  - ตั้งค่า Reverse Proxy ให้เชื่อมต่อ Upstream แบบ Keep-Alive (`proxy_http_version 1.1; proxy_set_header Connection "";` ใน Nginx)
+  - ห้ามเปิด `net.ipv4.tcp_tw_recycle` (ถูกถอดออกจาก Linux 4.12 เพราะทำให้ลูกค้าหลัง NAT พัง) ให้แก้ที่ Pooling เป็นหลักก่อนเสมอ
+
+## 2. `EMFILE` และการหมดของ File Descriptor
+
+### สิ่งที่เกิดขึ้นภายใน Kernel
+ไฟล์ที่เปิดอยู่, TCP Socket, TLS Stream, Unix Domain Socket และ Pipe ทุกชิ้นต้องจองช่องใน **File Descriptor Table** ของโปรเซส ซึ่งถูกจำกัดด้วย Soft/Hard Limit (`ulimit -n` มักตั้งเริ่มต้นเพียง **1,024** ในหลาย Container หรือ Shell เก่า)
+
+- **สาเหตุหลัก:**
+  - เปิด SSE/WebSocket Stream หรืออ่าน `fetch()` Response Body ค้างไว้โดยไม่ปิดหรือไม่สั่ง `response.body?.cancel()` เมื่อเกิด Error หรือ Return ก่อนกำหนด
+  - ปล่อยให้มี Inbound Concurrency เข้ามาแบบไม่จำกัดโดยไม่มีเพดาน Connection ที่ Reverse Proxy
+- **อาการบน Production:** คำสั่ง `accept()` ล้มเหลวด้วย `EMFILE: too many open files` ทำให้ Health Check พังและ Container วน Restart ทั้งที่ CPU และ RAM ยังเหลือเฟือ
+- **แนวทางแก้ไข:**
+  - เพิ่มขีดจำกัด `nofile` ของ Container (`LimitNOFILE=65536`) เพื่อรองรับทราฟฟิกจริง แต่**ห้ามใช้แทนการแก้การรั่วไหลของ Socket**
+  - ปิดหรือระบาย Stream ในบล็อก `try { ... } finally { ... }` เสมอ และกำหนด Idle Timeout ที่ชัดเจน
+  - เฝ้าระวังจำนวน FD (`lsof -p <pid> | wc -l` หรือ `/proc/<pid>/fd`) เป็น SRE Metric ระดับหลัก
+
+## 3. Head-of-Line (HoL) Blocking ใน HTTP/1.1, HTTP/2 และ HTTP/3
+
+เมื่อเครือข่ายจริงเกิด Packet Loss ตำแหน่งที่เกิดการติดขัด (Blocking) จะขึ้นอยู่กับว่าเลเยอร์ใดเป็นคนบังคับลำดับข้อมูล:
+
+| โปรโตคอล | Transport Layer | จุดที่เกิด Head-of-Line Blocking | ผลกระทบต่อระบบ Production |
+| :--- | :--- | :--- | :--- |
+| **HTTP/1.1** | TCP (ส่งได้ทีละ 1 Request ต่อ 1 Socket) | **Application Layer:** API ที่ตอบช้า 1 ตัวจะขวาง Request อื่นที่ต่อคิวใน Connection เดียวกันทั้งหมด | เบราว์เซอร์ต้องเปิด TCP พร้อมกัน 6 เส้นต่อโดเมน เพิ่มต้นทุน Handshake และ RAM |
+| **HTTP/2** | Single Multiplexed TCP Connection | **OS Kernel TCP Layer:** ทุก Stream ใช้ลำดับ TCP Sequence ร่วมกัน แค่ **1 TCP Packet หาย** ทุก Stream จะค้างใน Receive Buffer จนกว่าจะ Retransmit สำเร็จ | บนเครือข่ายมือถือที่มี Packet Loss 2-5% ประสิทธิภาพ HTTP/2 อาจแย่กว่า HTTP/1.1 |
+| **HTTP/3 (QUIC)** | UDP + การคุมความถูกต้องแยกตาม Stream ใน User Space | **จำกัดเฉพาะ Stream ที่แพ็กเก็ตหาย:** Stream A หายจะ**ไม่ขวาง** Stream B | กำจัด TCP HoL Blocking ข้าม Stream และรองรับ Connection Migration (สลับ Wi-Fi ไป 5G ไม่หลุด) |
+
+## 4. Linux OOM Killer, Memory Leaks และแรงดัน Socket Buffer
+
+เมื่อหน่วยความจำ RSS ของ Container รวมกับ Kernel Page/Socket Buffer ทะลุเพดาน `cgroup` ตัว Linux Kernel จะปลุก **OOM Killer** ขึ้นมาสั่งฆ่าโปรเซสที่มี `oom_score` สูงสุดทันทีด้วย **`SIGKILL` (Exit Code 137)** โดยไม่มีโอกาสเข้าบล็อก `finally` ไม่ทันเขียน Shutdown Log และตัด TCP Socket ที่กำลังทำงานอยู่กลางอากาศ
+
+- **ปัญหา Bufferbloat และ Backpressure พัง:** หากฐานข้อมูลหรือ LLM ส่งข้อมูลออกมาเร็ว 50 MB/s แต่ผู้ใช้บนมือถือรับได้เพียง 500 KB/s ถ้าเซิร์ฟเวอร์อ่านข้อมูลต้นทางมาเก็บเรื่อยๆ โดยไม่เช็กว่า Socket ปลายทางพร้อมเขียนหรือไม่ (`write()` คืนค่า `false` / `EAGAIN`) ข้อมูลที่รอส่งจะพอกพูนใน Heap จน Container โดนฆ่าด้วย `Exit 137`
+- **แนวทางแก้ไข:**
+  - ส่งต่อ Stream ด้วยเครื่องมือที่รองรับ Backpressure (`ReadableStream.pipeTo()` หรือ `stream.pipeline()`) แทนการอ่านข้อมูลทั้งก้อนเข้า RAM
+  - จำกัดขนาด Request Payload สูงสุดและงบหน่วยความจำต่อ Route อย่างชัดเจน
+  - แยกตรวจสอบทั้ง Heap Snapshot และหน่วยความจำ Kernel Socket Buffer เมื่อไล่หาต้นเหตุ `Exit 137`
+
+## 5. Child-Process Pipe Deadlock และ Secret Isolation (รอยต่อ `stdio` MCP)
+
+ในแพลตฟอร์ม AI Agent และ MCP Gateway ของ **Personal Data Center** ตัว Host Runtime จะแตก Child Process เพื่อรันเครื่องมือผ่าน OS Pipes (`stdin`/`stdout`/`stderr`) ซึ่งมักเกิดจุดบกพร่องระดับ OS สองรูปแบบ:
+
+1. **OS Pipe Buffer Deadlock (กำแพง 64 KB):** บน Linux ท่อ Anonymous Pipe เก็บข้อมูลใน Kernel Memory ได้ราว **64 KB** หาก Child Process พิมพ์ Debug Log ลง `stderr` (หรือ `stdout`) โดยที่ Parent ไม่เคยอ่านระบายข้อมูลออกก่อนรอ Process จบ การเรียก `write()` ของ Child จะค้างตลอดกาล ทำให้ระบบหยุดนิ่งเงียบๆ
+2. **การรั่วไหลของ Environment Secrets (`process.env` Bleed):** โดยค่าเริ่มต้น POSIX `fork()`/`exec()` จะคัดลอก **`process.env` ทั้งหมด** ของ Parent (รวมถึง Database URL, Cloud Token และ Signing Key) ส่งต่อไปยัง Child Process ทุกตัว หาก MCP Server ภายนอกมีบั๊กหรือถูกโจมตี มันจะอ่านความลับทั้งหมดได้ทันที
+
+- **แนวทางป้องกันบน Production:**
+  - สร้างสภาพแวดล้อมของ Child Process ผ่าน **Allowlist Sanitizer (`buildSafeChildEnv`)** เท่านั้น โดยส่งผ่านเฉพาะ `PATH`, Locale และ Credential เฉพาะเจาะจงที่เครื่องมือนั้นต้องใช้จริง
+  - อ่านระบายท่อ `stdout` และ `stderr` อย่างต่อเนื่อง (หรือจำกัด Log ด้วย Bounded Ring Buffer) พร้อมตั้ง Hard Timeout และไล่ระดับการปิดด้วย `SIGTERM` -> `SIGKILL`
+
+## 6. ตารางสรุปการวินิจฉัย Failure Modes
+
+| Failure Mode | สัญญาณแจ้งเตือน / Error | คำสั่งแรกที่ใช้ยืนยัน | การแก้ไขที่ต้นเหตุ |
+| :--- | :--- | :--- | :--- |
+| **Ephemeral Port Exhaustion** | `EADDRNOTAVAIL` / `502` พุ่งสูง | `ss -tan state time-wait \| wc -l` | เปิด HTTP Keep-Alive และใช้ Connection Pooling |
+| **FD Exhaustion** | `EMFILE: too many open files` | `lsof -p <pid> \| wc -l` และ `ulimit -n` | แก้ Socket/Stream ที่ไม่ปิด + ปรับ `LimitNOFILE` |
+| **TCP HoL Blocking** | ค่า `p99` สูงบนเครือข่ายมือถือ | ตรวจ Packet Loss / `ss -ti` (retransmits) | เปิดใช้งาน HTTP/3 (QUIC) ที่ Cloudflare Edge |
+| **OOM / Backpressure** | `Exit Code 137` (`SIGKILL`) | `dmesg \| grep -i oom` / กราฟ Container | ทำ Streaming พร้อม Backpressure และจำกัด Payload |
+| **Pipe Hang / Env Leak** | Subprocess ค้าง / API Key รั่ว | `lsof -p <child_pid>` / `/proc/<pid>/environ` | ระบาย Pipe ต่อเนื่อง + กรองด้วย `buildSafeChildEnv` |

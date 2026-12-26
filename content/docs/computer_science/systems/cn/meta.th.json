@@ -1,4 +1,4 @@
 {
   "title": "เครือข่ายคอมพิวเตอร์ (CN)",
-  "pages": ["index", "labs"]
+  "pages": ["index", "osi-model", "tcp-udp", "http-dns", "labs"]
 }

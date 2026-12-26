@@ -1,4 +1,10 @@
 {
   "title": "Computer Networks (CN)",
-  "pages": ["index", "labs"]
+  "pages": [
+    "index",
+    "osi-model",
+    "tcp-udp",
+    "http-dns",
+    "labs"
+  ]
 }

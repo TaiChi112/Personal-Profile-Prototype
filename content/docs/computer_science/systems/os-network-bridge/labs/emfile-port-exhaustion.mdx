@@ -1,0 +1,116 @@
+---
+title: "The Silent 502 Storm (EMFILE & Port Exhaustion)"
+description: "Problem-Based Learning crisis lab: diagnose a production 502 outage with EMFILE and ephemeral port exhaustion while CPU sits at 15%."
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+
+<Callout title="Problem-Based Learning Module" type="info">
+  This lab uses a 3-Act crisis format. Read the incident telemetry in Act 1 and use the Socratic research prompt to form your own hypothesis before jumping to the mental model and production diagnostic playbook.
+</Callout>
+
+## Act 1: The Hook (The System Crisis)
+
+At 09:15 AM, your marketing team publishes a product launch link. Traffic to your API gateway (`api.stateflow.local`) surges from 40 req/s to 650 req/s. Within 90 seconds, Cloudflare starts returning **`502 Bad Gateway`** to 70% of incoming users.
+
+You open your observability dashboard expecting a saturated server, yet the hardware telemetry looks eerily calm:
+
+- **CPU Usage:** 15% (plenty of idle cores)
+- **RAM Usage:** 42% (no OOM kills, no container restarts)
+- **Database Latency:** 4 ms (Postgres is barely working)
+- **Container Logs (stderr):**
+  ```text
+  Error: accept EMFILE: too many open files
+  Error: connect EADDRNOTAVAIL 10.0.4.18:8080 - Local (0.0.0.0:0)
+  ```
+
+The server has abundant CPU and memory, yet it refuses to accept new clients **and** fails to open outbound connections to an internal scoring microservice. What invisible walls did the service just hit?
+
+<Callout title="Interactive Research Prompt" type="info">
+  Copy this prompt and paste it into a Generative AI assistant to investigate the incident before reading Act 2:
+
+  ```text
+  Act as a Principal SRE mentoring me during a live production incident. My Node/Bun API container is returning 502 Bad Gateway under 650 req/s traffic, while CPU is 15% and RAM is 42%. The logs show two errors: "accept EMFILE: too many open files" and "connect EADDRNOTAVAIL 10.0.4.18:8080". Do not give me the complete fix immediately. Ask me 3 targeted diagnostic questions to help me deduce which two Operating System kernel tables are exhausted and why they correlate with short-lived HTTP connections.
+  ```
+</Callout>
+
+---
+
+## Act 2: The Mental Model
+
+Your container did not run out of CPU cycles or RAM. It hit **two finite Operating System kernel tables** at the exact boundary between OS process state and TCP networking:
+
+### 1. The Per-Process File Descriptor Table (`EMFILE`)
+Every accepted client socket, every outbound upstream socket, and every open log or TLS stream occupies one integer slot in the process's FD table. By default in many container base images, the soft limit (`ulimit -n`) is **1,024**.
+
+```text
+Process FD Table (ulimit -n = 1024)
+[0: stdin] [1: stdout] [2: stderr] [3: listen :3000] [4..1023: active + leaked sockets]
+                                                                    |
+                                         Next accept() -> KERNEL REJECTS WITH EMFILE!
+```
+
+When an unawaited error path leaves upstream `fetch()` response bodies open, or when traffic spikes past 1,020 concurrent sockets, the kernel refuses to allocate `fd 1024` and immediately throws **`EMFILE`**.
+
+### 2. The Ephemeral Port Pool + `TIME_WAIT` 60-Second Recycle Window (`EADDRNOTAVAIL`)
+At the same time, your API handler was creating a brand-new HTTP client per request (no HTTP Keep-Alive pooling) to call the internal scoring service at `10.0.4.18:8080`.
+
+- Each outbound TCP connection borrows one local ephemeral port from Linux's pool (`32768-60999` = ~28,232 ports).
+- Because your API closes the socket after each response, Linux places that 4-tuple into **`TIME_WAIT`** for **60 seconds** (`2 * MSL`) so stray network packets cannot corrupt future connections.
+- At **650 req/s**, `650 * 60 = 39,000` ports are needed within one 60-second window — exceeding the entire 28,232-port pool in ~43 seconds. The next `connect()` fails with **`EADDRNOTAVAIL`**.
+
+<Callout title="Interactive Simulation Prompt" type="info">
+  Use this prompt to test your mental model against edge cases:
+
+  ```text
+  Act as a Linux Kernel Systems Instructor. Walk me through a step-by-step math simulation of an API server making 650 outbound requests/sec to a single internal IP:port with HTTP Keep-Alive disabled vs enabled (pool size 32). Show how many sockets accumulate in TIME_WAIT after 10s, 30s, and 60s, and quiz me on what happens if we only raise ulimit -n without fixing Keep-Alive.
+  ```
+</Callout>
+
+---
+
+## Act 3: Production Diagnostic Playbook
+
+When this incident strikes in production, run these exact Linux diagnostic commands in order to prove root cause within 60 seconds:
+
+### Step 1: Confirm File Descriptor Saturation
+```bash
+# 1. Check the process's active soft and hard FD limits
+ulimit -n
+cat /proc/<pid>/limits | grep "Max open files"
+
+# 2. Count currently open FDs held by the API process
+lsof -p <pid> | wc -l
+
+# 3. Inspect which socket types or remote IPs dominate the FD table
+lsof -nP -p <pid> | awk '{print $5, $8, $9}' | sort | uniq -c | sort -rn | head -n 15
+```
+
+### Step 2: Confirm Ephemeral Port & `TIME_WAIT` Saturation
+```bash
+# 1. Count sockets stuck in TIME_WAIT
+ss -tan state time-wait | wc -l
+
+# 2. Break down all TCP socket states at a glance
+ss -s
+
+# 3. Check the kernel's configured ephemeral port range
+cat /proc/sys/net/ipv4/ip_local_port_range
+```
+
+### Step 3: Apply Permanent Architectural Fixes
+
+| Layer | Short-Term Relief | Permanent Production Fix |
+| :--- | :--- | :--- |
+| **OS / Container Limit** | Increase `nofile` (`LimitNOFILE=65536` in systemd / container runtime) | Monitor `open_fds / max_fds` alert at 70% utilization |
+| **Outbound HTTP Client** | Restart degraded pods to flush leaked FDs | Enable **HTTP Keep-Alive** with a single shared pooled client (`maxSockets` sized to upstream capacity) |
+| **Stream & Socket Cleanup** | Add emergency edge rate limiting | Always consume or cancel response streams (`await res.body?.cancel()`) in `finally` blocks; enforce `AbortSignal.timeout()` |
+| **Reverse Proxy / Upstream** | Scale replicas horizontally to multiply ephemeral port pools | Configure upstream Keep-Alive pools in Nginx/Envoy and enforce graceful `SIGTERM` connection draining |
+
+<Callout title="Deep-Dive Research Prompt" type="info">
+  Verify your mastery of both OS and TCP layers with this follow-up drill:
+
+  ```text
+  I just resolved a production outage caused by EMFILE and TIME_WAIT ephemeral port exhaustion. Act as a Staff Infrastructure Engineer conducting a postmortem review. Challenge me with 3 scenario questions covering: (1) why raising ulimit -n alone does NOT fix EADDRNOTAVAIL, (2) why HTTP/2 multiplexing over a single upstream socket changes the port math, and (3) how to pick safe connection pool sizes for a downstream service.
+  ```
+</Callout>

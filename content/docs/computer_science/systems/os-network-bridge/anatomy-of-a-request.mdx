@@ -1,0 +1,79 @@
+---
+title: "Anatomy of a Production Request"
+description: "End-to-end OS and Network lifecycle of a production HTTPS API call from fetch() and DNS caching through Cloudflare Edge, Linux containers, and Neon PostgreSQL."
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+
+<Callout title="Production Visibility" type="info">
+  Most engineers benchmark SQL queries while ignoring the 80-300 ms spent before a single line of application code even runs. Tracing a request across both OS boundaries and network hops exposes where latency actually lives.
+</Callout>
+
+## 1. The Full Journey of One `fetch()` Call
+
+Consider a browser or client invoking `fetch("https://taichi112.works/api/projects")` or a StateFlow AI workflow hitting an execution API backed by Neon PostgreSQL:
+
+```text
+[Browser / Client]
+   | 1. fetch() -> DNS Lookup (OS cache / /etc/hosts / recursive resolver)
+   | 2. Kernel TCP 3-Way Handshake (SYN -> SYN-ACK -> ACK) [1 RTT]
+   | 3. TLS 1.3 Handshake (Key Share + ALPN h2/h3)         [1 RTT]
+   v
+[Cloudflare Anycast Edge POP (Nearest City)]
+   | 4. Edge TLS Termination, WAF/Rate Limit, Persistent Upstream Pool
+   v
+[Origin Compute: Vercel / GCP Cloud Run Linux Container]
+   | 5. Host NIC -> Bridge -> veth pair -> Container netns -> epoll_wait()
+   | 6. Bun / Next.js Route Handler (Zod parse + Auth + Business Logic)
+   v
+[Neon PostgreSQL Connection Pooler (PgBouncer)]
+   | 7. Reused TCP/TLS Backend Connection -> Postgres Query Execution
+   v
+[HTTP 200 JSON Response Streams Back Through Kernel Send Buffers]
+```
+
+## 2. Step-by-Step OS x Network Breakdown
+
+### Stage A: Client-Side OS Resolution & Connection Setup
+1. **Application to OS Resolver (`getaddrinfo`):** Before opening a socket, the runtime checks its in-process DNS cache, then asks the OS stub resolver (e.g., `systemd-resolved` on Linux or `mDNSResponder` on macOS). On a cache miss, the OS sends a UDP port 53 (or DoH/DoT) query to the recursive resolver.
+2. **Kernel TCP 3-Way Handshake:** The client calls `socket()` + `connect()`. The OS allocates a local **ephemeral port** (e.g., `54122`) and exchanges `SYN` -> `SYN-ACK` -> `ACK` with the nearest Cloudflare Anycast IP. This costs **1 full Network RTT**.
+3. **TLS 1.3 Negotiation:** Immediately after `ACK`, the client sends `ClientHello` with cryptographic key shares and ALPN (`h2` or `http/1.1`). TLS 1.3 completes in **1 RTT** (or 0-RTT on resumed sessions), cutting latency in half compared to TLS 1.2 (2 RTT).
+
+### Stage B: Cloudflare Anycast Edge Proxy
+4. **Edge Termination:** Cloudflare terminates TCP and TLS physically close to the user (e.g., Bangkok POP ~8-15 ms RTT instead of ~180 ms to US-East).
+5. **Upstream Connection Reuse:** Rather than paying a fresh TCP/TLS handshake to the origin on every user request, Cloudflare maintains warm HTTP/2 / Keep-Alive connection pools to origin servers.
+
+### Stage C: Linux Container Boundary (`namespaces`, `cgroups`, `veth`)
+6. **Virtual Network Hop:** When packets arrive at a GCP Cloud Run or container host, the Linux kernel routes them from the physical NIC (`eth0`) across a virtual Ethernet pair (`veth`) into the container's isolated **Network Namespace (`netns`)**.
+7. **CPU & Memory Enforcement (`cgroups`):** Linux Control Groups (`cgroups v2`) enforce strict CPU quota and memory limits on the container. If the container hits its CPU quota mid-request, the kernel CFS scheduler throttles the process even when the host machine has spare cores — causing sudden tail latency spikes (`p99`).
+8. **Event Loop Dispatch:** Inside the container, `epoll_wait()` wakes the Next.js or Bun HTTP server, reads decrypted HTTP bytes from the socket FD, validates the payload (e.g., Zod schema), and runs route logic.
+
+### Stage D: Pooled Database Execution (Neon PostgreSQL)
+9. **Why Serverless Needs a Pooler:** Opening a raw PostgreSQL connection requires a full TCP handshake, TLS handshake, SCRAM-SHA-256 auth, and a heavyweight Postgres backend OS process (~5-10 MB RAM per connection).
+10. **Transaction Pooling:** `taichi112.works` and **StateFlow AI** connect through Neon's pooled endpoint (PgBouncer in transaction mode). The app server multiplexes short transactions over pre-warmed backend connections, avoiding connection storms during traffic bursts.
+
+## 3. Production Latency Budget Table
+
+Where do the milliseconds actually go on a typical API call from Southeast Asia to a regional origin?
+
+| Stage | Cold Connection (First Hit) | Warm Keep-Alive Connection | Primary Lever to Optimize |
+| :--- | :--- | :--- | :--- |
+| **DNS Resolution** | 15 - 60 ms | 0 ms (OS / Browser cache) | Proper DNS TTL, `preconnect` hints |
+| **TCP 3-Way Handshake** | 10 - 40 ms (Edge) / 180 ms (Cross-region) | 0 ms (Connection reused) | Anycast Edge termination, HTTP Keep-Alive |
+| **TLS 1.3 Handshake** | 10 - 40 ms | 0 ms (Session reused) | TLS 1.3 + OCSP stapling + HTTP/3 QUIC |
+| **Container Cold Start** | 150 - 900 ms | 0 ms (Warm instance) | Smaller bundles, Bun runtime, min-instances=1 |
+| **Route Handler & Auth** | 5 - 25 ms | 5 - 25 ms | Stateless JWT/HMAC checks, avoid sync crypto |
+| **DB Pool Wait + Query** | 20 - 80 ms (Neon compute wake if scaled to zero) | 3 - 15 ms (Indexed query) | Pooled Neon URL, composite indexes, co-located region |
+| **Total End-to-End** | **~210 - 1,145 ms** | **~18 - 55 ms** | **Co-locate compute + DB; reuse connections** |
+
+## 4. Production Anchor: `taichi112.works` & StateFlow AI
+
+In both **taichi112.works** (Next.js App Router on Vercel + Cloudflare DNS/Edge + Neon Postgres) and **StateFlow AI** (GCP Cloud Run + Neon Postgres):
+
+- **Region Co-Location Beats Micro-Optimizations:** Placing the Cloud Run container and the Neon Postgres primary in the same cloud region reduces per-query network RTT from ~120 ms to ~2 ms. If an endpoint runs 5 sequential SQL queries, co-location saves **590 ms** immediately without changing a single line of code.
+- **Connection Pooling vs Direct URLs:** Runtime HTTP handlers strictly use `DATABASE_URL` (pooled PgBouncer endpoint), while schema migrations (`prisma migrate`) use `DIRECT_URL` because DDL locks require session-level state.
+- **Timeout Budgets Must Shrink Downstream:** If the Edge proxy times out at 30 seconds, the Next.js handler must enforce a tighter outbound timeout (e.g., 10s for LLM APIs, 3s for Postgres via `withTimeoutGuard`) so stuck upstream sockets never exhaust container concurrency.
+
+<Callout title="Diagnostic Habit" type="tip">
+  Use `curl -w "dns=%{time_namelookup} tcp=%{time_connect} tls=%{time_appconnect} ttfb=%{time_starttransfer} total=%{time_total}\n" -o /dev/null -s https://taichi112.works/api/health` to separate network setup cost from server execution time in under one second.
+</Callout>

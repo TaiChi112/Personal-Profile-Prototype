@@ -1,11 +1,13 @@
 ---
 title: "Systems"
-description: "Learn about computer science concepts, their applications, and fundamental principles."
+description: "Core Computer Systems foundations and production bridges across Operating Systems, Networks, Architecture, Databases, and Cybersecurity."
 ---
 
-import { Monitor, Network, Microchip, Database, ShieldAlert } from 'lucide-react';
+import { ArrowRightLeft, Database, Microchip, Monitor, Network, ShieldAlert } from 'lucide-react';
 
-# Systems
+## Systems Tracks
+
+Explore the foundational systems disciplines and how they intersect in real-world production infrastructure.
 
 <Cards>
   <Card
@@ -19,6 +21,12 @@ import { Monitor, Network, Microchip, Database, ShieldAlert } from 'lucide-react
     title="Computer Networks"
     icon={<Network />}
     description="OSI Model, TCP/UDP Protocols, and Web Mechanisms"
+  />
+  <Card
+    href="/en/docs/computer_science/systems/os-network-bridge"
+    title="OS x Network in Production"
+    icon={<ArrowRightLeft />}
+    description="Sockets, epoll/kqueue event loops, full request anatomy, and production failure modes"
   />
   <Card
     href="/en/docs/computer_science/systems/coa"

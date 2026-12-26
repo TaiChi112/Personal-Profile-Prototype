@@ -1,0 +1,101 @@
+---
+title: "Sockets, epoll และ Event Loop"
+description: "เบื้องหลังการทำงานของ OS File Descriptors, Kernel Socket Buffers และ Non-Blocking I/O Multiplexing ที่ขับเคลื่อน Bun, Node.js, Nginx และ MCP Server"
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+
+<Callout title="Core Mental Model" type="info">
+  ในมุมมองของ Operating System Kernel การเชื่อมต่อเครือข่ายไม่ใช่แนวคิดนามธรรมของเว็บ แต่มันคือตัวเลขจำนวนเต็ม **File Descriptor (`fd`)** ที่ชี้ไปยังโครงสร้าง Socket ในหน่วยความจำ Kernel ซึ่งมี Receive Buffer และ Send Buffer ขนาดจำกัด
+</Callout>
+
+## 1. Socket คือ OS File Descriptor ตัวหนึ่ง
+
+ระบบปฏิบัติการตระกูล Unix ยึดหลัก **"ทุกสิ่งคือไฟล์ (Everything is a file)"** เมื่อเซิร์ฟเวอร์รับการเชื่อมต่อ TCP ผ่าน System Call ชื่อ `accept()` ตัว Kernel จะจองโครงสร้าง Socket ในหน่วยความจำ Kernel แล้วคืนค่าจำนวนเต็มไม่ติดลบที่เรียกว่า **File Descriptor (`fd`)** กลับมาเก็บไว้ในตาราง FD ประจำ Process นั้น:
+
+- `fd 0` -> `stdin` (ท่อรับข้อมูลมาตรฐานหรือเทอร์มินัล)
+- `fd 1` -> `stdout` (ท่อส่งออกข้อมูลมาตรฐาน)
+- `fd 2` -> `stderr` (ท่อแสดงผล Error มาตรฐาน)
+- `fd 3` -> Listening TCP Socket ที่ผูกไว้กับพอร์ต `:3000`
+- `fd 4..N` -> TCP Socket ของลูกค้าแต่ละราย, ไฟล์ Log ที่เปิดอยู่, TLS Stream หรือการเชื่อมต่อฐานข้อมูล
+
+### Kernel Buffers และเส้นแบ่ง User Space กับ Kernel Space
+
+โค้ดแอปพลิเคชันของเราไม่เคยอ่านข้อมูลโดยตรงจากการ์ดเครือข่าย (NIC) ทุกไบต์ต้องข้ามเส้นแบ่งสิทธิ์การเข้าถึง (Privilege Boundary) ดังนี้:
+
+```text
+[NIC Hardware] --DMA/IRQ--> [Kernel TCP/IP Stack] --> [Socket Recv Buffer (sk_buff)]
+                                                              |
+                                                 read() / recv() syscall
+                                                 (context switch + copy)
+                                                              v
+                                                     [User-Space Memory]
+```
+
+ทุก Socket จะมีคิวหน่วยความจำที่ Kernel ดูแลอยู่ 2 ฝั่งเสมอ:
+
+1. **Receive Buffer (`SO_RCVBUF`):** เก็บข้อมูล TCP Payload ขาเข้าหลังจาก Kernel ตรวจสอบ Checksum และเรียงลำดับแพ็กเก็ตเรียบร้อยแล้ว เพื่อรอให้ User Space เรียก `read()` หากแอปอ่านข้อมูลช้าเกินไปจน Buffer เต็ม โปรโตคอล TCP จะประกาศ **Zero Window** (`rwnd = 0`) เพื่อสั่งให้ผู้ส่งหยุดส่งชั่วคราว (กลไก Backpressure)
+2. **Send Buffer (`SO_SNDBUF`):** เก็บข้อมูลขาออกที่คัดลอกมาจาก User Space ผ่าน `write()` ทันทีที่คัดลอกลง Kernel เสร็จ `write()` จะคืนค่ากลับทันทีแม้แพ็กเก็ตจะยังไม่ทันออกจาก NIC แต่ถ้าเครือข่ายติดขัดจน Send Buffer เต็ม การเรียก `write()` จะค้างรอ (Blocking I/O) หรือคืนค่า `EAGAIN` / `EWOULDBLOCK` (Non-Blocking I/O)
+
+## 2. การขยายสเกล I/O: จาก Blocking Threads สู่การแก้ปัญหา C10K
+
+ลองจินตนาการว่า Backend Server ต้องเปิดการเชื่อมต่อค้างไว้พร้อมกัน 10,000 เส้น (ปัญหาคลาสสิก **C10K Problem**) เช่น การสตรีม Server-Sent Events (SSE) หรือการรอผลลัพธ์จาก LLM API พร้อมกันจำนวนมาก
+
+### เปรียบเทียบโมเดล Concurrency
+
+| โมเดล | กลไกการทำงาน | ต้นทุน Memory และ CPU ที่ 10K Connections | คอขวดที่ทำให้ระบบล่ม |
+| :--- | :--- | :--- | :--- |
+| **Blocking I/O (Thread-per-Connection)** | ใช้ 1 OS Thread นอนรอใน `read()` ต่อ 1 Socket | ใช้ Stack ของ Thread ~10,000 ก้อน (1-8 MB ต่อ Thread) และเกิด Context Switch มหาศาล | CPU เสียเวลาไปกับการสลับ Thread และการล้าง L1/L2 Cache |
+| **Legacy Multiplexing (`select` / `poll`)** | ใช้ Thread เดียวส่งอาร์เรย์ของ FD ทั้งหมดให้ Kernel สแกนทุกรอบ | สแกนแบบ `O(N)` ทุก Syscall และ `select()` ถูกจำกัดที่ `FD_SETSIZE = 1024` | CPU ถูกเผาไปกับการไล่เช็ก Socket ที่ว่างอยู่เป็นพันตัว |
+| **Event-Driven Multiplexing (`epoll` / `kqueue`)** | Kernel เก็บชุด FD ที่สนใจไว้ข้างในและแจ้งเตือนเฉพาะตัวที่ **พร้อมใช้งาน** | ค้นหาความพร้อมแบบ `O(1)` ต่อเหตุการณ์ (`O(K)` ตามจำนวนที่แอ็กทีฟจริง ไม่ใช่ทั้งหมด `N`) | โค้ดแบบ Synchronous ที่กิน CPU หนักใน User Space จะบล็อกทั้ง Event Loop |
+
+### กลไกของ `epoll` (Linux) และ `kqueue` (macOS/BSD)
+
+แทนที่จะถาม Kernel ทุกรอบว่า *"ช่วยตรวจดูทั้ง 10,000 Socket ให้หน่อย"* Runtime ยุคใหม่จะลงทะเบียน Socket ไว้เพียงครั้งเดียวแล้วรอรับการแจ้งเตือน:
+
+1. เรียก `epoll_create1()` เพื่อสร้าง Instance ของ epoll ภายใน Kernel
+2. เรียก `epoll_ctl(epfd, EPOLL_CTL_ADD, client_fd, ...)` เพื่อลงทะเบียน Non-Blocking Socket เข้าไปในโครงสร้าง Red-Black Tree ของ Kernel
+3. เมื่อแพ็กเก็ตมาถึง NIC ตัว Interrupt Handler ของ Kernel จะนำ `client_fd` ไปต่อท้าย **Ready List**
+4. `epoll_wait()` จะปลุก Thread ของ Runtime ขึ้นมาพร้อมส่งคืน **เฉพาะรายการ FD ที่มีข้อมูลพร้อมอ่านหรือมีพื้นที่พร้อมเขียนเท่านั้น**
+
+```text
+               [ Event Loop Thread (Bun / Node.js / Nginx) ]
+                                    |
+                          1. epoll_wait() sleeps
+                                    |
+   NIC packet arrives -> Kernel adds fd 42 & fd 89 to Ready List
+                                    |
+                          2. epoll_wait() returns [42, 89]
+                                    |
+             3. Non-blocking read() + run JS/TS handler callbacks
+                                    |
+                          4. Loop back to step 1
+```
+
+## 3. Runtime ยุคใหม่นำกลไกนี้ไปใช้อย่างไร
+
+- **Bun:** ใช้ `uSockets` ร่วมกับ `epoll` (Linux) และ `kqueue` (macOS) โดยตรงผ่าน Zig/C++ Binding ใน `Bun.serve()` ทำให้ลด Overhead ของ Syscall และประหยัดหน่วยความจำต่อ Connection ได้สูงมาก
+- **Node.js:** ใช้ไลบรารี `libuv` เพื่อครอบ `epoll` (Linux), `kqueue` (macOS) และ `IOCP` (Windows) ให้อยู่ภายใต้ Event Loop เดียว พร้อมส่งงานที่บล็อกอย่าง Filesystem หรือ DNS Lookup แยกไปรันใน Worker Thread Pool ที่มีขนาดจำกัด (`UV_THREADPOOL_SIZE`)
+- **Nginx:** แตก Worker Process แบบ Single-Thread จำนวนเท่ากับ CPU Core โดยแต่ละ Worker รัน `epoll`/`kqueue` Loop เพื่อรับ Connection แบบ Keep-Alive และส่งต่อ Reverse Proxy นับหมื่นเส้นพร้อมกันโดยไม่สร้าง Thread ตามจำนวน Request
+
+<Callout title="กฎเหล็กของ Event-Loop Server" type="warn">
+  Event Loop ช่วยขยายสเกลเฉพาะงานที่เป็น **I/O Concurrency** ไม่ใช่งานที่ใช้ CPU หนัก หากมีโค้ด Synchronous ที่ใช้เวลา 500ms เช่น การ Parse JSON ขนาดมหึมา หรือ Regex ที่ซับซ้อนเกินไป มันจะหยุด `epoll_wait()` และทำให้ผู้ใช้งานรายอื่นบน Worker นั้นค้างตามทั้งหมด
+</Callout>
+
+## 4. กรณีศึกษา Production: `stdio` Pipes เทียบกับ HTTP/SSE Sockets ใน Personal Data Center
+
+ในสถาปัตยกรรม **Personal Data Center** และระบบควบคุม MCP (Model Context Protocol) แบบ Multi-Transport วิศวกรต้องเลือกระหว่าง OS I/O Transport สองรูปแบบหลักคือ **`stdio`** และ **Streamable HTTP/SSE** แม้ทั้งคู่จะเป็น File Descriptor เหมือนกันในระดับ Kernel แต่พฤติกรรมบน Production ต่างกันอย่างชัดเจน:
+
+| มิติการเปรียบเทียบ | `stdio` MCP Transport | Streamable HTTP / SSE MCP Transport |
+| :--- | :--- | :--- |
+| **OS Primitive เบื้องหลัง** | Anonymous Kernel Pipes (`pipe()`) ผูกกับ `fd 0` (`stdin`) และ `fd 1` (`stdout`) ของ Child Process | TCP Sockets (`socket()` / `accept()`) ที่ทำ Multiplexing ผ่าน `epoll` / `kqueue` |
+| **โครงสร้าง Process** | แบบ 1:1 ระหว่าง Parent กับ Child Process และปิดตัวเองอัตโนมัติเมื่อ Parent ปิด Pipe (`SIGPIPE` / `EOF`) | Daemon Server แบบ Many-to-One ที่รองรับ Agent Client หลายตัวพร้อมกันผ่าน `localhost` หรือ TLS |
+| **ลักษณะการพัง (Failure Mode)** | การเผลอพิมพ์ `console.log()` ลง `stdout` ทำให้โครงสร้าง JSON-RPC พังทันที | การไม่ปิด SSE Stream ทำให้ FD รั่วไหลจนเกิด `EMFILE` หรือ Proxy ตัดสายหากไม่มี Keep-Alive Heartbeat |
+| **ขอบเขตความปลอดภัย** | ไม่มี Port ที่เปิดรับจากภายนอก แต่ Child Process จะสืบทอด `process.env` ทั้งหมดหากไม่กรองด้วย Allowlist | ต้องตรวจสอบ Origin/Auth Token, ผูก Bind Address (`127.0.0.1`) และจำกัดจำนวน Connection |
+| **เหมาะกับงานแบบใด** | เครื่องมือ CLI ภายในเครื่อง, ส่วนเสริม IDE และ Subprocess ของ Agent ที่แยก Sandbox | Multi-Agent Control Plane ส่วนกลาง, Cloud MCP Gateway และระบบที่ต้องขยายสเกลแนวนอน |
+
+## 5. ข้อสรุปสำคัญสำหรับวิศวกรระบบ
+
+1. **ทุก Connection ที่เปิดอยู่มีต้นทุนใน Kernel เสมอ:** แม้แต่ WebSocket หรือ SSE ที่นิ่งสนิทก็ยังจอง FD Entry และ Kernel Buffer Metadata ต้องกำหนด Idle Timeout และเพดาน Connection สูงสุดเสมอ
+2. **Non-Blocking I/O ต้องจัดการ Backpressure ให้ครบ:** อย่าเก็บข้อมูลลงหน่วยความจำ User Space แบบไร้ขีดจำกัดเมื่อ `write()` แจ้งว่า Kernel Send Buffer เต็ม ให้หยุดอ่านฝั่งต้นทางชั่วคราวจนกว่า Socket จะพร้อมเขียนอีกครั้ง
+3. **เลือก Transport ให้ตรงกับขอบเขตความเชื่อใจและ Concurrency:** ใช้ `stdio` Pipe สำหรับ Subprocess ท้องถิ่น (และส่ง Log ไปที่ `stderr` เท่านั้น) และใช้ HTTP/SSE ที่มี `epoll` รองรับเมื่อต้องแชร์สถานะข้ามหลาย Client

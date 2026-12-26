@@ -1,0 +1,79 @@
+---
+title: "กายวิภาคของ Production Request"
+description: "ไล่เรียงวงจรชีวิตของ HTTPS API Call ระดับ OS และ Network ตั้งแต่ fetch() และ DNS Cache ผ่าน Cloudflare Edge, Linux Container จนถึง Neon PostgreSQL"
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+
+<Callout title="Production Visibility" type="info">
+  วิศวกรจำนวนมากเสียเวลาปรับจูน SQL Query ให้เร็วขึ้น 2 ms แต่ละเลยเวลา 80-300 ms ที่หายไปก่อนโค้ดแอปพลิเคชันจะเริ่มทำงานด้วยซ้ำ การไล่ดู Request ข้ามทั้ง OS Boundary และ Network Hop จะทำให้เห็นทันทีว่า Latency อยู่ที่ใดจริง
+</Callout>
+
+## 1. เส้นทางเต็มรูปแบบของ `fetch()` หนึ่งครั้ง
+
+ลองติดตามการทำงานเมื่อเบราว์เซอร์เรียก `fetch("https://taichi112.works/api/projects")` หรือเมื่อเวิร์กโฟลว์ของ **StateFlow AI** ยิงคำขอไปยัง API ที่เชื่อมต่อกับ Neon PostgreSQL:
+
+```text
+[Browser / Client]
+   | 1. fetch() -> DNS Lookup (OS cache / /etc/hosts / recursive resolver)
+   | 2. Kernel TCP 3-Way Handshake (SYN -> SYN-ACK -> ACK) [1 RTT]
+   | 3. TLS 1.3 Handshake (Key Share + ALPN h2/h3)         [1 RTT]
+   v
+[Cloudflare Anycast Edge POP (Nearest City)]
+   | 4. Edge TLS Termination, WAF/Rate Limit, Persistent Upstream Pool
+   v
+[Origin Compute: Vercel / GCP Cloud Run Linux Container]
+   | 5. Host NIC -> Bridge -> veth pair -> Container netns -> epoll_wait()
+   | 6. Bun / Next.js Route Handler (Zod parse + Auth + Business Logic)
+   v
+[Neon PostgreSQL Connection Pooler (PgBouncer)]
+   | 7. Reused TCP/TLS Backend Connection -> Postgres Query Execution
+   v
+[HTTP 200 JSON Response Streams Back Through Kernel Send Buffers]
+```
+
+## 2. เจาะลึกทีละขั้นตอนระหว่าง OS และ Network
+
+### ระยะ A: การแปลงชื่อ DNS และการเปิด Connection ฝั่ง Client
+1. **จากแอปสู่ OS Resolver (`getaddrinfo`):** ก่อนสร้าง Socket ตัว Runtime จะเช็ก DNS Cache ภายในโปรเซส จากนั้นถาม OS Stub Resolver (เช่น `systemd-resolved` บน Linux หรือ `mDNSResponder` บน macOS) หากไม่พบใน Cache ตัว OS จะส่งคำถามผ่าน UDP พอร์ต 53 (หรือ DoH/DoT) ไปยัง Recursive Resolver
+2. **Kernel TCP 3-Way Handshake:** ฝั่ง Client เรียก `socket()` และ `connect()` ตัว OS จะจัดสรร **Ephemeral Port** (เช่น `54122`) แล้วแลกเปลี่ยน `SYN` -> `SYN-ACK` -> `ACK` กับ Cloudflare Anycast IP ที่ใกล้ที่สุด ขั้นตอนนี้กินเวลา **1 Network RTT**
+3. **การเจรจา TLS 1.3:** ทันทีที่จบ `ACK` ฝั่ง Client จะส่ง `ClientHello` พร้อม Key Share และ ALPN (`h2` หรือ `http/1.1`) โปรโตคอล TLS 1.3 จบการจับมือได้ใน **1 RTT** (หรือ 0-RTT เมื่อ Resume Session) ลดเวลาลงครึ่งหนึ่งเทียบกับ TLS 1.2 (2 RTT)
+
+### ระยะ B: Cloudflare Anycast Edge Proxy
+4. **การจบ TLS ที่ Edge:** Cloudflare จบการเชื่อมต่อ TCP และ TLS ที่จุด POP ใกล้ผู้ใช้ที่สุด (เช่น กรุงเทพฯ RTT ~8-15 ms แทนที่จะต้องยิงข้ามโลกไป US-East ~180 ms)
+5. **การนำ Upstream Connection กลับมาใช้ซ้ำ:** แทนที่จะเริ่ม TCP/TLS Handshake ใหม่กับ Origin Server ทุกครั้ง Cloudflare จะคง HTTP/2 / Keep-Alive Connection Pool อุ่นไว้เสมอ
+
+### ระยะ C: ขอบเขต Linux Container (`namespaces`, `cgroups`, `veth`)
+6. **การข้ามเครือข่ายเสมือน:** เมื่อแพ็กเก็ตมาถึงโฮสต์ของ GCP Cloud Run หรือคลัสเตอร์ Container ตัว Linux Kernel จะส่งต่อแพ็กเก็ตจาก NIC จริง (`eth0`) ผ่านคู่สายเสมือน (`veth pair`) เข้าไปใน **Network Namespace (`netns`)** ที่แยกอิสระของ Container นั้น
+7. **การคุมโควตา CPU และ Memory (`cgroups`):** กลไก Linux Control Groups (`cgroups v2`) บังคับใช้เพดาน CPU และ RAM ของ Container อย่างเคร่งครัด หาก Container ใช้ CPU เกินโควตากลางทาง ตัว CFS Scheduler ของ Kernel จะสั่ง Throttle โปรเซสทันทีแม้เครื่องโฮสต์จะมี Core เหลืออยู่ ซึ่งเป็นต้นเหตุสำคัญของค่า Tail Latency (`p99`) ที่พุ่งสูง
+8. **การปลุก Event Loop:** ภายใน Container คำสั่ง `epoll_wait()` จะปลุก Next.js หรือ Bun HTTP Server ขึ้นมาอ่านข้อมูลจาก Socket FD ตรวจสอบอินพุตด้วย Zod และรัน Business Logic
+
+### ระยะ D: การรัน Query ผ่าน Connection Pool (Neon PostgreSQL)
+9. **เหตุใด Serverless ต้องมี Pooler:** การเปิด Connection ตรงไปยัง PostgreSQL ต้องจ่ายต้นทุน TCP Handshake, TLS Handshake, SCRAM-SHA-256 Auth และต้องสร้าง OS Process ฝั่ง Postgres ใหม่ (~5-10 MB RAM ต่อ 1 Connection)
+10. **Transaction Pooling:** ทั้ง `taichi112.works` และ **StateFlow AI** เชื่อมต่อผ่าน Pooled Endpoint ของ Neon (PgBouncer โหมด Transaction) ทำให้เซิร์ฟเวอร์สามารถแชร์ Backend Connection ที่เปิดรอไว้แล้วข้ามหลายร้อย Request พร้อมกันโดยไม่เกิด Connection Storm
+
+## 3. ตาราง Latency Budget ในระบบ Production
+
+เวลาแต่ละมิลลิวินาทีของการเรียก API จากเอเชียตะวันออกเฉียงใต้ไปยัง Origin ในภูมิภาคเดียวกันหายไปตรงไหนบ้าง:
+
+| ขั้นตอน | Cold Connection (ครั้งแรก) | Warm Keep-Alive Connection | วิธีปรับจูนที่เห็นผลที่สุด |
+| :--- | :--- | :--- | :--- |
+| **DNS Resolution** | 15 - 60 ms | 0 ms (OS / Browser cache) | ตั้งค่า DNS TTL เหมาะสม และใช้ `preconnect` |
+| **TCP 3-Way Handshake** | 10 - 40 ms (Edge) / 180 ms (ข้ามทวีป) | 0 ms (ใช้ Connection เดิม) | จบการเชื่อมต่อที่ Anycast Edge และเปิด Keep-Alive |
+| **TLS 1.3 Handshake** | 10 - 40 ms | 0 ms (Session reused) | เปิด TLS 1.3 + OCSP Stapling + HTTP/3 QUIC |
+| **Container Cold Start** | 150 - 900 ms | 0 ms (Warm instance) | ลดขนาด Bundle, ใช้ Bun, ตั้ง `min-instances=1` |
+| **Route Handler & Auth** | 5 - 25 ms | 5 - 25 ms | ตรวจ JWT/HMAC แบบ Stateless, เลี่ยง Sync Crypto |
+| **DB Pool Wait + Query** | 20 - 80 ms (ปลุก Neon compute หากหยุดพัก) | 3 - 15 ms (Indexed query) | ใช้ Pooled Neon URL, สร้าง Index และวาง Region เดียวกัน |
+| **รวมเวลา End-to-End** | **~210 - 1,145 ms** | **~18 - 55 ms** | **วาง Compute กับ DB ที่ Region เดียวกันและใช้ Connection Pool** |
+
+## 4. กรณีศึกษา Production: `taichi112.works` และ StateFlow AI
+
+จากประสบการณ์จริงใน **taichi112.works** (Next.js App Router บน Vercel + Cloudflare Edge + Neon Postgres) และ **StateFlow AI** (GCP Cloud Run + Neon Postgres):
+
+- **การวาง Region เดียวกันชนะการปรับจูนโค้ดย่อย:** การวาง Cloud Run Container และฐานข้อมูล Neon Postgres Primary ไว้ในภูมิภาคเดียวกันช่วยลด Network RTT ต่อ Query จาก ~120 ms เหลือ ~2 ms หาก Endpoint หนึ่งรัน SQL ต่อเนื่อง 5 คำสั่ง การวาง Region เดียวกันช่วยประหยัดเวลาได้ทันที **590 ms** โดยไม่ต้องแก้โค้ดแม้แต่บรรทัดเดียว
+- **แยก Pooled URL กับ Direct URL ชัดเจน:** Runtime HTTP Handler ต้องใช้ `DATABASE_URL` (ผ่าน PgBouncer) เสมอ ส่วนการรัน Schema Migration (`prisma migrate`) ต้องใช้ `DIRECT_URL` เพราะ DDL Lock ต้องการ Session State ตรงกับ Postgres
+- **งบ Timeout ต้องสั้นลงตามลำดับชั้น:** หาก Edge Proxy ตัดการเชื่อมต่อที่ 30 วินาที ฝั่ง Route Handler ต้องตั้ง Timeout ขาออกให้สั้นกว่านั้นเสมอ (เช่น 10 วินาทีสำหรับ LLM API และ 3 วินาทีสำหรับฐานข้อมูลผ่าน `withTimeoutGuard`) เพื่อไม่ให้ Socket ที่ค้างมากิน Concurrency ของ Container จนหมด
+
+<Callout title="นิสัยการตรวจสอบที่ควรฝึกใช้" type="tip">
+  ใช้คำสั่ง `curl -w "dns=%{time_namelookup} tcp=%{time_connect} tls=%{time_appconnect} ttfb=%{time_starttransfer} total=%{time_total}\n" -o /dev/null -s https://taichi112.works/api/health` เพื่อแยกเวลาเชื่อมต่อเครือข่ายออกจากเวลาประมวลผลของเซิร์ฟเวอร์ได้ภายในหนึ่งวินาที
+</Callout>
