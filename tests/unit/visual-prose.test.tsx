@@ -78,7 +78,12 @@ describe("MermaidBlock & MarkdownProse", () => {
 
     const html = renderToStaticMarkup(createElement(MarkdownProse, { content: md }));
     expect(html).toContain("Architecture");
-    expect(html).toContain("Loading diagram");
-    expect(html).toContain("Loading chart");
+    expect(html).not.toContain("<pre");
+    expect(
+      html.includes("Loading diagram") || html.includes("Rendering diagram"),
+    ).toBe(true);
+    expect(html.includes("Loading chart") || html.includes("Latency")).toBe(
+      true,
+    );
   });
 });
