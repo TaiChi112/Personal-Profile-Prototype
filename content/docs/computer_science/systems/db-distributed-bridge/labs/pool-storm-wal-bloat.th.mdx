@@ -4,6 +4,7 @@ description: "ภารกิจสืบสวนเหตุการณ์ Pr
 ---
 
 import { Callout } from 'fumadocs-ui/components/callout';
+import { PostgresPoolStormSimulator } from '@/app/components/mdx/SystemsSimulatorLazy';
 
 <Callout title="3-Act PBL Crisis Lab" type="error">
   <strong>ระดับความรุนแรง:</strong> SEV-1 Production Outage | <strong>บริการ:</strong> Checkout & Webhook Ledger API (Next.js Serverless + PostgreSQL 16) | <strong>เวลา:</strong> 19:42 UTC (ช่วง Flash Sale สูงสุด)
@@ -99,6 +100,8 @@ flowchart TD
     Bloat --> Outage
     WalFill --> Outage
 ```
+
+<PostgresPoolStormSimulator locale="th" />
 
 ---
 
