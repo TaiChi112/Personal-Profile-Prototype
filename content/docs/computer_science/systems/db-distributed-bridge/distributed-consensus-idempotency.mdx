@@ -1,0 +1,92 @@
+---
+title: "Distributed Consensus & Idempotency"
+description: "Partial failures, dual-write anomalies, Transactional Outbox, idempotency keys with fencing tokens, and Raft split-brain trade-offs."
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+
+<Callout title="Core Mental Model" type="info">
+  In a distributed network, a timeout does not mean the operation failed; it means you do not know whether it succeeded. Reliability requires designing mutations to be safely repeatable (Idempotent) and eliminating uncoordinated dual writes.
+</Callout>
+
+## 1. Partial Failures and the Dual-Write Trap
+
+A classic backend bug occurs when a handler writes to PostgreSQL and then publishes an event to Kafka, Redis, or an external webhook in two separate network calls:
+
+1. `INSERT INTO orders ... COMMIT` succeeds in Postgres.
+2. The process crashes (or the network drops) right before `publishEvent("order.created")`.
+3. **Result:** The database and downstream consumers permanently diverge.
+
+Reversing the order (publish first, then DB commit) fails in the opposite direction: downstream services process an order that was rolled back in Postgres.
+
+## 2. The Transactional Outbox Pattern
+
+To achieve atomic state change + event emission without brittle Two-Phase Commit (2PC) across heterogeneous systems, write the domain row and the outgoing event into the **same PostgreSQL transaction**:
+
+```mermaid
+sequenceDiagram
+    participant API as API Worker
+    participant PG as PostgreSQL (Single TX)
+    participant Relay as Outbox Relay
+    participant Bus as Event Bus / Webhook
+
+    API->>PG: BEGIN; INSERT orders; INSERT outbox_events; COMMIT
+    PG-->>API: Atomic OK
+    Relay->>PG: Poll unpublished outbox_events (SKIP LOCKED)
+    Relay->>Bus: Deliver Event (At-Least-Once)
+    Bus-->>Relay: 200 OK
+    Relay->>PG: UPDATE outbox_events SET published_at = NOW()
+```
+
+Because the relay delivers **at-least-once** (it might crash after `200 OK` before marking `published_at`), every downstream consumer must be **idempotent**.
+
+## 3. Idempotency Keys and Fencing Tokens
+
+When a client retries a `POST /v1/charges` request after a `504 Gateway Timeout`, the server must recognize the duplicate intent and replay the original result rather than charging the card twice.
+
+### Database-Backed Idempotency Contract
+
+Store an `idempotency_key` with a **UNIQUE constraint** scoped to `(workspace_id, idempotency_key)`:
+
+```sql
+CREATE TABLE idempotency_records (
+  workspace_id TEXT NOT NULL,
+  idempotency_key TEXT NOT NULL,
+  request_hash TEXT NOT NULL,
+  response_status INT NOT NULL,
+  response_body JSONB NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (workspace_id, idempotency_key)
+);
+```
+
+- **Replay:** Same key + same `request_hash` -> return cached `response_status` and `response_body`.
+- **Conflict (`409` / `422`):** Same key + different `request_hash` -> reject immediately to prevent accidental payload mutation under a reused key.
+
+### Fencing Tokens Against Zombie Leaders
+
+Even with distributed locks or leases (e.g., Redis `SET NX EX` or Raft leases), a process can suffer a long GC pause or network partition, lose its lease, and wake up thinking it is still the leader.
+
+To stop a "zombie" worker from overwriting newer state, every lease acquisition issues a **monotonically increasing fencing token** (e.g., `term = 42`). The storage layer enforces:
+
+```sql
+UPDATE jobs
+SET status = 'completed', fencing_token = 42
+WHERE id = 'job_99' AND fencing_token < 42;
+```
+
+If a stale worker arrives late with `fencing_token = 41`, the database rejects the write atomically.
+
+## 4. Raft Consensus and Split-Brain Trade-Offs
+
+Consensus algorithms like **Raft** (used in etcd, CockroachDB, and managed Postgres HA controllers like Patroni) elect a leader via a **quorum** (`floor(N/2) + 1` nodes).
+
+| Scenario | Quorum Behavior (3-Node Cluster) | Production Trade-Off |
+| :--- | :--- | :--- |
+| **1 Node Down** | 2/3 nodes form quorum -> writes continue | Tolerates single AZ failure without split-brain |
+| **Network Partition (1 vs 2)** | Minority (1) steps down; Majority (2) elects new leader | Minority refuses writes (CP over AP) to protect linearizability |
+| **Async Read Replica Lag** | Replica serves stale reads after primary commit | Fast reads, but breaks Read-Your-Own-Writes unless pinned to primary or LSN wait |
+
+<Callout title="Production Rule for Read-Your-Own-Writes" type="warn">
+  Never route a user's immediate post-write <code>GET</code> request to an asynchronous read replica without checking the WAL LSN (Log Sequence Number). Otherwise, users see phantom "missing data" right after saving a form.
+</Callout>

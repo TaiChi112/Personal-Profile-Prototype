@@ -1,0 +1,77 @@
+---
+title: "Database x Distributed Systems in Production"
+description: "จุดตัดระหว่าง Storage Engine ภายใน, Connection Pooling และ Distributed Consensus ในระบบ Backend Production จริง"
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { ArrowRightLeft, Database, Layers, ShieldAlert, TerminalSquare } from 'lucide-react';
+
+<Callout title="Theory-to-Production Track" type="info">
+  วิชา Databases มักสอน B-Tree และ ACID แยกส่วน ขณะที่วิชา Distributed Systems สอน Raft และ CAP แยกส่วน แต่เหตุการณ์ระบบล่มใน Production มักเกิดตรงรอยต่อของทั้งสองศาสตร์: WAL fsync ช้าลง, MVCC dead-tuple bloat, serverless connection storm และ retry ที่ทำให้ตัดเงินซ้ำ
+</Callout>
+
+## ทำไมต้องมีสะพานเชื่อมนี้
+
+ในแผนภาพตำราเรียน ฐานข้อมูลเป็นเพียงทรงกระบอกเดียวที่รับ SQL แล้วคืนผลลัพธ์ และการ retry ของ microservice เป็นเพียงลูกศรที่ดูไม่มีพิษภัย แต่ในระบบ Production จริง ทุกคำสั่ง `COMMIT` ต้องแย่งกัน flush ข้อมูลลง WAL บนดิสก์ ทุกคำสั่ง `UPDATE` สร้าง dead tuple ที่ autovacuum ต้องตามเก็บกวาด และทุก serverless cold start ที่ไม่ผ่าน pooler จะจอง backend process ที่มีต้นทุนหน่วยความจำสูง
+
+เมื่อค่า P99 latency พุ่งจาก `18ms` เป็น `14s` ทั้งที่ CPU ยังดูไม่เต็ม หรือเมื่อ payment retry ตัดเงินลูกค้าซ้ำหลัง gateway timeout ความรู้ SQL เพียงอย่างเดียวหรือทฤษฎี consensus เพียงอย่างเดียวไม่สามารถปิดเคสได้ คุณจำเป็นต้องมีกรอบความคิดที่เชื่อมตั้งแต่ storage engine, connection pooler ไปจนถึง idempotent distributed protocol
+
+## ระบบ Production ที่ใช้อ้างอิง
+
+ทุกบทเรียนในเส้นทางนี้เชื่อมทฤษฎี CS เข้ากับสถาปัตยกรรม Production จริงโดยตรง:
+
+| ระบบอ้างอิง | Runtime และ Infrastructure | รอยต่อ Database x Distributed ที่ศึกษา |
+| :--- | :--- | :--- |
+| **taichi112.works** | Next.js / Bun serverless handlers -> Neon PostgreSQL | PgBouncer transaction pooling, statement timeouts และ fail-open fallback seams |
+| **StateFlow AI** | Stateless API workers -> Postgres + external webhooks | Idempotency keys, unique constraint guards และ Transactional Outbox delivery |
+| **High-Write Ledger** | Multi-region API fleet -> Primary + Read Replicas | WAL fsync latency, MVCC tuple bloat (`xmin`/`xmax`), replication lag และ fencing tokens |
+
+## แผนผังการเรียนรู้
+
+ศึกษาทั้ง 3 บทเรียนเชิงลึกตามลำดับ แล้วนำกรอบความคิดไปลงมือแก้เหตุการณ์จริงใน 3-Act Problem-Based Learning (PBL) crisis lab
+
+<Cards>
+  <Card
+    href="/th/docs/computer_science/systems/db-distributed-bridge/wal-mvcc-storage-engine"
+    title="1. WAL, MVCC และกลไก Storage Engine"
+    icon={<Database />}
+    description="ความทนทานของ Write-Ahead Logging กับ fsync, การมองเห็นข้อมูลด้วย MVCC (xmin/xmax), autovacuum bloat และ Postgres telemetry"
+  />
+  <Card
+    href="/th/docs/computer_science/systems/db-distributed-bridge/connection-pooling-backpressure"
+    title="2. Connection Pooling และ Backpressure"
+    icon={<Layers />}
+    description="ทำไม serverless 1000 ตัวถึงทำให้ Postgres ล่ม, PgBouncer session vs transaction pooling, การคำนวณด้วย Little's Law และ fail-fast timeouts"
+  />
+  <Card
+    href="/th/docs/computer_science/systems/db-distributed-bridge/distributed-consensus-idempotency"
+    title="3. Distributed Consensus และ Idempotency"
+    icon={<ShieldAlert />}
+    description="Partial failures, ปัญหา dual-write, Transactional Outbox, idempotency keys กับ fencing tokens และ trade-off ของ Raft split-brain"
+  />
+  <Card
+    href="/th/docs/computer_science/systems/db-distributed-bridge/labs/pool-storm-wal-bloat"
+    title="Lab: Pool Storm & WAL Bloat (PBL)"
+    icon={<TerminalSquare />}
+    description="ภารกิจสืบสวน 3-Act: วิเคราะห์ P99 พุ่ง 14 วินาที, connection เต็ม และดิสก์เต็มฉับพลันด้วย Postgres telemetry จริง"
+  />
+</Cards>
+
+## บทเรียนพื้นฐานที่ควรทบทวนก่อน
+
+หากต้องการทบทวนพื้นฐานแบบรวบรัดก่อนเริ่มบทเรียนเชิงลึก:
+
+<Cards>
+  <Card
+    href="/th/docs/computer_science/systems/db"
+    title="Databases (DB)"
+    icon={<ArrowRightLeft />}
+    description="Relational model, indexing, normalization, ACID transactions และ Ghost Read PBL lab"
+  />
+  <Card
+    href="/th/docs/computer_science/systems/os-network-bridge"
+    title="OS x Network in Production"
+    icon={<ArrowRightLeft />}
+    description="Sockets, epoll/kqueue event loop, วงจรชีวิต Request เต็มรูปแบบ และ Failure Modes ระดับ Kernel"
+  />
+</Cards>
