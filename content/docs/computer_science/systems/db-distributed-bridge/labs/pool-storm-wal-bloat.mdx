@@ -4,6 +4,7 @@ description: "3-Act PBL production incident: diagnose 14s P99 latency, connectio
 ---
 
 import { Callout } from 'fumadocs-ui/components/callout';
+import { PostgresPoolStormSimulator } from '@/app/components/mdx/SystemsSimulatorLazy';
 
 <Callout title="3-Act PBL Crisis Lab" type="error">
   <strong>Severity:</strong> SEV-1 Production Outage | <strong>Service:</strong> Checkout & Webhook Ledger API (Next.js Serverless + PostgreSQL 16) | <strong>Time:</strong> 19:42 UTC (Flash Sale Peak)
@@ -99,6 +100,8 @@ flowchart TD
     Bloat --> Outage
     WalFill --> Outage
 ```
+
+<PostgresPoolStormSimulator locale="en" />
 
 ---
 

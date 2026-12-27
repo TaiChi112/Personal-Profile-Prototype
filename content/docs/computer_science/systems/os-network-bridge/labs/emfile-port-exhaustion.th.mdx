@@ -4,6 +4,7 @@ description: "ห้องทดลอง Problem-Based Learning: สืบส�
 ---
 
 import { Callout } from 'fumadocs-ui/components/callout';
+import { EpollFdSimulator } from '@/app/components/mdx/SystemsSimulatorLazy';
 
 <Callout title="Problem-Based Learning Module" type="info">
   ห้องทดลองนี้ออกแบบเป็นโครงสร้างวิกฤต 3 องก์ (3-Act PBL) กรุณาอ่านข้อมูลเหตุการณ์ใน Act 1 และลองใช้ Socratic Prompt ถาม AI เพื่อตั้งสมมติฐานด้วยตัวเองก่อนอ่านเฉลยและคู่มือวินิจฉัยใน Act 2 และ Act 3
@@ -58,6 +59,8 @@ Process FD Table (ulimit -n = 1024)
 - การเชื่อมต่อ TCP ขาออกแต่ละครั้งต้องยืมพอร์ตชั่วคราวจากช่วง Ephemeral Port ของ Linux (`32768-60999` = ประมาณ 28,232 พอร์ต)
 - เนื่องจากฝั่ง API เป็นคนปิด Socket หลังได้รับคำตอบ Linux จะเก็บ 4-tuple นั้นไว้ในสถานะ **`TIME_WAIT`** นาน **60 วินาที** (`2 * MSL`) เพื่อกันแพ็กเก็ตตกค้างจากสายเก่ามาปะปนกับสายใหม่
 - ที่ความเร็ว **650 req/s** ระบบต้องใช้พอร์ต `650 * 60 = 39,000` พอร์ตในรอบ 60 วินาที ซึ่งเกินขนาดบ่อ 28,232 พอร์ตภายใน ~43 วินาที คำสั่ง `connect()` ถัดไปจึงล้มเหลวด้วย **`EADDRNOTAVAIL`**
+
+<EpollFdSimulator locale="th" />
 
 <Callout title="Interactive Simulation Prompt" type="info">
   ใช้ Prompt นี้เพื่อทดสอบความเข้าใจด้วยตัวเลขจำลอง:

@@ -4,6 +4,7 @@ description: "Problem-Based Learning crisis lab: diagnose a production 502 outag
 ---
 
 import { Callout } from 'fumadocs-ui/components/callout';
+import { EpollFdSimulator } from '@/app/components/mdx/SystemsSimulatorLazy';
 
 <Callout title="Problem-Based Learning Module" type="info">
   This lab uses a 3-Act crisis format. Read the incident telemetry in Act 1 and use the Socratic research prompt to form your own hypothesis before jumping to the mental model and production diagnostic playbook.
@@ -58,6 +59,8 @@ At the same time, your API handler was creating a brand-new HTTP client per requ
 - Each outbound TCP connection borrows one local ephemeral port from Linux's pool (`32768-60999` = ~28,232 ports).
 - Because your API closes the socket after each response, Linux places that 4-tuple into **`TIME_WAIT`** for **60 seconds** (`2 * MSL`) so stray network packets cannot corrupt future connections.
 - At **650 req/s**, `650 * 60 = 39,000` ports are needed within one 60-second window — exceeding the entire 28,232-port pool in ~43 seconds. The next `connect()` fails with **`EADDRNOTAVAIL`**.
+
+<EpollFdSimulator locale="en" />
 
 <Callout title="Interactive Simulation Prompt" type="info">
   Use this prompt to test your mental model against edge cases:
