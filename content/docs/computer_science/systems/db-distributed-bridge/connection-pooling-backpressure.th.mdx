@@ -1,0 +1,74 @@
+---
+title: "Connection Pooling และ Backpressure"
+description: "ทำไม serverless 1000 ตัวถึงทำให้ Postgres ล่ม, เปรียบเทียบ PgBouncer session vs transaction pooling, การคำนวณด้วย Little's Law และ fail-fast timeouts"
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+
+<Callout title="กรอบความคิดหลัก" type="info">
+  PostgreSQL ใช้สถาปัตยกรรมแบบ process-per-connection การเปิด connection ตรง 1,000 เส้นจาก serverless functions ไม่ได้ทำให้ได้ throughput เพิ่มขึ้น 1,000 เท่า แต่จะทำให้หน่วยความจำเต็ม เกิด OS context-switching thrash และ lock-manager contention จน throughput ร่วงลงเกือบเป็นศูนย์
+</Callout>
+
+## 1. ทำไม Serverless 1,000 ตัวจึงทำให้ Postgres ล่ม
+
+ต่างจากเซิร์ฟเวอร์แบบ event-loop (Node.js/Bun/Go) ที่หนึ่ง connection ใช้หน่วยความจำเพียงไม่กี่กิโลไบต์ ใน PostgreSQL ทุก client connection จะ fork OS backend process (`postgres`) ขึ้นมาใหม่ กิน RAM ประมาณ **5MB ถึง 15MB** (ยังไม่รวม `work_mem` สำหรับ sort/hash) และต้องแย่งกันเข้าถึง shared lock tables (`ProcArray`)
+
+เมื่อ traffic พุ่งจน serverless ขยายตัวจาก 20 เป็น 1,000 instances พร้อมกัน และแต่ละตัวเปิด local pool ไว้ 5 connections ฐานข้อมูลจะเจอคำขอเชื่อมต่อถึง **5,000 เส้น** แม้จะยังไม่ชน `max_connections` แต่ CPU จะเสียเวลาสลับ process มากกว่าการรัน query จริง
+
+```mermaid
+flowchart LR
+    Fleet["1000 Serverless Functions"] --> Pooler["PgBouncer (Transaction Mode)"]
+    Pooler -->|"Multiplexed Queue"| PgPool["20-40 Active Postgres Backends"]
+    PgPool --> CPU["4-8 vCPU Cores (Optimal Utilization)"]
+```
+
+## 2. เปรียบเทียบโหมดของ PgBouncer Pooling
+
+Connection pooler เฉพาะทาง (เช่น **PgBouncer** หรือ pooler ในตัวของ Neon) จะคั่นกลางระหว่าง stateless compute กับ Postgres โดยทำหน้าที่ multiplex TCP sockets เบาๆ นับพันเส้นเข้าสู่กลุ่ม backend process ของ Postgres ที่มีขนาดจำกัด
+
+| โหมด Pooling | จังหวะที่คืน Backend กลับ Pool | ตัวคูณ Throughput | ข้อจำกัด / ฟีเจอร์ที่ใช้ร่วมกันไม่ได้ |
+| :--- | :--- | :--- | :--- |
+| **Session Pooling** | เมื่อ client ตัดการเชื่อมต่อ | ต่ำ (1:1 ตลอด session) | ปลอดภัยกับทุกฟีเจอร์ของ Postgres แต่รับมือ serverless spike ไม่ไหว |
+| **Transaction Pooling** | ทันทีหลัง `COMMIT` / `ROLLBACK` | **สูง (10x - 100x)** | ไม่รองรับ session-level `SET`, `LISTEN/NOTIFY` หรือ unnamed prepared statements เว้นแต่เปิด protocol-level pooling |
+| **Statement Pooling** | หลังจบทุกคำสั่ง SQL เดี่ยว | สูงมาก | ใช้กับ multi-statement transactions (`BEGIN ... COMMIT`) ไม่ได้ |
+
+<Callout title="ค่าเริ่มต้นสำหรับ Serverless และ Next.js ใน Production" type="tip">
+  ใช้ <strong>Transaction Pooling</strong> สำหรับ stateless HTTP/API workloads ทั้งหมด และแยก direct connection string (ไม่ผ่าน pooler) ไว้ต่างหากสำหรับ schema migrations (<code>prisma migrate</code>) และงาน admin ระยะยาวเท่านั้น
+</Callout>
+
+## 3. การคำนวณขนาด Pool ด้วย Little's Law
+
+การเดาค่า `pool_size = 200` เป็น anti-pattern ที่พบบ่อย ควรกำหนดขนาด backend pool จากจำนวน core ของฮาร์ดแวร์และ **Little's Law** (`L = lambda * W`):
+
+- **กฎพื้นฐานตามฮาร์ดแวร์:** เริ่มต้นที่ `backend_pool_size = (2 * vCPU_cores) + effective_spindle_count` สำหรับเครื่อง Postgres 4-vCPU บน NVMe/SSD จำนวน **16 ถึง 32 active connections** มักเป็นจุดที่ให้ throughput สูงที่สุด
+- **การเช็กความลึกของคิว:** หากระบบรับโหลด `lambda = 500 req/s` และแต่ละ DB transaction ใช้เวลา `W = 10ms (0.01s)` ความต้องการ concurrency เฉลี่ยคือ `L = 500 * 0.01 = 5` active connections แต่หากขาด index จน `W` ช้าลงเป็น `500ms (0.5s)` ความต้องการจะพุ่งเป็น `L = 250` จน pool เต็มและเกิดคิวสะสมทันที
+
+## 4. Fail-Fast Backpressure และ Timeouts
+
+เมื่อฐานข้อมูลปลายทางเริ่มช้าลง **คิวที่ไม่มีขีดจำกัดจะยิ่งขยายความรุนแรงของเหตุการณ์** client จะเริ่ม retry แล้วคำขอ retry ก็ไปต่อคิวหลัง query ที่ค้างอยู่จนระบบล่มทั้ง fleet จึงต้องตั้ง timeout เป็นชั้นๆ ทุกจุดเชื่อมต่อ:
+
+```sql
+-- ตรวจสอบสัดส่วน active vs idle-in-transaction และ wait events
+SELECT
+  state,
+  wait_event_type,
+  wait_event,
+  count(*) AS connections
+FROM pg_stat_activity
+WHERE datname = current_database()
+GROUP BY state, wait_event_type, wait_event
+ORDER BY connections DESC;
+```
+
+```sql
+-- บังคับใช้ defensive timeouts กับ role ของแอปพลิเคชัน
+ALTER ROLE app_runtime SET statement_timeout = '5s';
+ALTER ROLE app_runtime SET lock_timeout = '2s';
+ALTER ROLE app_runtime SET idle_in_transaction_session_timeout = '30s';
+```
+
+### เช็กลิสต์ Backpressure แบบเป็นชั้น
+
+1. **Application Acquire Timeout (`connect_timeout` / pool wait):** ให้ fail-fast (เช่น `2s-3s`) แล้วคืน HTTP `503 Service Unavailable` พร้อม `Retry-After` แทนที่จะปล่อยให้ค้างนาน 60 วินาที
+2. **Database `lock_timeout`:** ป้องกันไม่ให้ DDL migration หรือการอัปเดตแถวที่ร้อนแรงไปต่อคิวรอ lock นานจนขวางฝั่งอ่านทั้งหมด
+3. **Database `statement_timeout`:** ตัด sequential scan ที่หลุดมาทำงานหนักเกินเวลาก่อนที่จะแย่งทรัพยากรของ tenant อื่นทั้งระบบ

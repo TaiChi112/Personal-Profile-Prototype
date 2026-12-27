@@ -1,0 +1,143 @@
+---
+title: "Lab: Pool Storm & WAL Bloat (3-Act Crisis)"
+description: "ภารกิจสืบสวนเหตุการณ์ Production 3-Act: วิเคราะห์ P99 พุ่ง 14 วินาที, connection เต็ม และ WAL กินดิสก์เต็มฉับพลันด้วย Postgres telemetry จริง"
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+
+<Callout title="3-Act PBL Crisis Lab" type="error">
+  <strong>ระดับความรุนแรง:</strong> SEV-1 Production Outage | <strong>บริการ:</strong> Checkout & Webhook Ledger API (Next.js Serverless + PostgreSQL 16) | <strong>เวลา:</strong> 19:42 UTC (ช่วง Flash Sale สูงสุด)
+</Callout>
+
+## Act 1: The Hook (เหตุการณ์แจ้งเตือนใน Production)
+
+เวลา 19:42 UTC ระบบ on-call pager แจ้งเตือนพร้อมกัน 3 รายการ:
+
+1. **API Latency:** ค่า P99 ของ `POST /api/v1/checkout` พุ่งจาก `24ms` เป็น **`14,200ms`**
+2. **Error Surge:** 38% ของคำขอล้มเหลวด้วย `FATAL: remaining connection slots are reserved for non-replication superuser connections`
+3. **Storage Alert:** พื้นที่ดิสก์ของ Primary PostgreSQL พุ่งจาก `42%` เป็น **`91%` ภายใน 18 นาที** ทั้งที่จำนวนแถวออเดอร์เพิ่มขึ้นเพียง 120,000 แถว (~40MB ของข้อมูลจริง)
+
+```text
+[19:42:11] ERROR checkout-worker-841: error: remaining connection slots are reserved
+[19:42:14] WARN  pg-monitor: active_connections=297/300, idle_in_transaction=42
+[19:42:19] CRIT  disk-watcher: /var/lib/postgresql/data/pg_wal usage = 68.4 GB (91% volume full)
+```
+
+### คำถามชวนคิดก่อนลงมือ (หยุดคิดก่อนอ่าน Act 2)
+
+ก่อนเปิดดูคำตอบ ลองตั้งสมมติฐานที่พิสูจน์ได้ 3 ข้อ:
+1. ทำไม `pg_wal` ถึงโตขึ้นถึง **68 GB** ทั้งที่ข้อมูลที่ insert จริงมีเพียง ~40 MB?
+2. ทำไม connection slots ถึงเต็ม `297/300` ทั้งที่ serverless functions รับโหลดเพียง ~180 req/s?
+3. หากคุณสั่ง restart ฐานข้อมูลตอนนี้ จะช่วยแก้ต้นเหตุหรือจะทำให้ระบบล่มนานขึ้น?
+
+---
+
+## Act 2: การสืบสวนด้วย Telemetry และการตัดสมมติฐาน
+
+ห้าม restart ฐานข้อมูลที่กำลังมีปัญหาโดยไม่ตรวจเช็ก (การทำ crash recovery กับ WAL ที่ยังไม่ checkpoint ขนาด 68GB อาจทำให้ downtime ยาวนานกว่า 10 นาที) ให้เชื่อมต่อผ่าน superuser slot ที่สำรองไว้แล้วรันคำสั่ง telemetry 3 ชุดนี้
+
+### ขั้นที่ 1: ตรวจสอบสถานะ Connection (`pg_stat_activity`)
+
+```sql
+SELECT
+  state,
+  wait_event_type,
+  wait_event,
+  count(*) AS total,
+  max(now() - xact_start) AS oldest_xact
+FROM pg_stat_activity
+WHERE datname = current_database()
+GROUP BY state, wait_event_type, wait_event
+ORDER BY total DESC;
+```
+
+**ผลลัพธ์ที่พบ:**
+- `active` (กำลังรอ `IO / WALSync`): `165` connections
+- `idle in transaction`: `42` connections (transaction ที่ค้างนานสุด: **`00:47:12`** — เกิดจาก analytics export worker ที่ HTTP timeout ไปแล้วแต่ไม่ปิด transaction)
+- `idle`: `90` connections (direct connection ที่ไม่ได้ผ่าน pooler จาก serverless cold starts)
+
+### ขั้นที่ 2: ตรวจสอบ Dead-Tuple Bloat (`pg_stat_user_tables`)
+
+```sql
+SELECT
+  relname,
+  n_live_tup,
+  n_dead_tup,
+  last_autovacuum
+FROM pg_stat_user_tables
+ORDER BY n_dead_tup DESC
+LIMIT 5;
+```
+
+**ผลลัพธ์ที่พบ:**
+- `orders`: `n_live_tup = 1,400,000`, `n_dead_tup = 3,850,000`, `last_autovacuum = 3 hours ago`
+- เนื่องจาก session ที่ค้าง `idle in transaction` ไปตรึงค่า `xmin` ไว้ตั้งแต่ 47 นาทีก่อน ทำให้ `autovacuum` เก็บกวาด dead tuples ไม่ได้ index scan จึงต้องไล่ผ่าน dead tuples นับล้านและขยายปริมาณ WAL full-page writes
+
+### ขั้นที่ 3: ตรวจสอบ WAL ที่ถูกกักไว้ (`pg_replication_slots`)
+
+```sql
+SELECT
+  slot_name,
+  active,
+  pg_size_pretty(pg_wal_lsn_diff(pg_current_wal_lsn(), restart_lsn)) AS retained_wal
+FROM pg_replication_slots;
+```
+
+**ผลลัพธ์ที่พบ:**
+- `debezium_cdc_staging`: `active = false`, `retained_wal = 64 GB`
+- CDC connector ตัวเก่าที่ปิดใช้งานไปแล้วทิ้ง replication slot แบบ inactive ค้างไว้ ทำให้ Postgres ไม่สามารถลบไฟล์ WAL เก่าระหว่างที่ Flash Sale เขียนข้อมูลหนักได้
+
+### ภาพรวมกรอบความคิด (Unified Mental Model)
+
+```mermaid
+flowchart TD
+    Spike["Flash Sale Traffic Spike"] --> Storm["Direct Serverless Connections (297/300)"]
+    Storm --> Contention["WALSync Contention + Context Switching"]
+    Zombie["Abandoned idle-in-transaction (47m)"] --> Bloat["Pinned xmin -> 3.85M Dead Tuples"]
+    Slot["Inactive CDC Replication Slot"] --> WalFill["64GB Unrecycled pg_wal (91% Disk)"]
+    Contention --> Outage["14.2s P99 + Connection Exhaustion"]
+    Bloat --> Outage
+    WalFill --> Outage
+```
+
+---
+
+## Act 3: การแก้ไขอย่างเป็นระบบและแนวทางป้องกันถาวร
+
+ดำเนินการแก้ไขตามลำดับความปลอดภัยเพื่อกู้คืนระบบโดยไม่เสียข้อมูล:
+
+### 1. การกู้คืนเฉพาะหน้า (คืนพื้นที่ดิสก์และปลดปล่อย Slots)
+
+```sql
+-- 1. ลบ inactive replication slot ที่ถูกทิ้งร้างเพื่อให้ระบบ recycle WAL ได้
+SELECT pg_drop_replication_slot('debezium_cdc_staging');
+
+-- 2. ยุติ session ที่ค้างสถานะ idle in transaction นานเกิน 2 นาที
+SELECT pg_terminate_backend(pid)
+FROM pg_stat_activity
+WHERE state = 'idle in transaction'
+  AND now() - xact_start > interval '2 minutes';
+
+-- 3. สั่ง CHECKPOINT และ VACUUM เฉพาะตารางที่บวม
+CHECKPOINT;
+VACUUM (VERBOSE, ANALYZE) orders;
+```
+
+### 2. แนวทางป้องกันระดับสถาปัตยกรรม
+
+1. **บังคับใช้ Transaction Pooling:** ส่งทราฟฟิก serverless ทั้งหมดผ่าน **PgBouncer (Transaction Mode)** โดยตั้ง `default_pool_size = 25` และ `max_client_conn = 2000`
+2. **จำกัดอายุ Transaction:**
+   ```sql
+   ALTER ROLE app_runtime SET statement_timeout = '5s';
+   ALTER ROLE app_runtime SET lock_timeout = '2s';
+   ALTER ROLE app_runtime SET idle_in_transaction_session_timeout = '30s';
+   ```
+3. **จำกัดขนาด WAL ที่ Replication Slot กักไว้ได้:** ตั้งค่า `max_slot_wal_keep_size = '10GB'` ใน `postgresql.conf` เพื่อไม่ให้ consumer ที่ดับไปแล้วทำให้ดิสก์หลักเต็ม
+4. **ความปลอดภัยของ Retry ด้วย Idempotency:** ตรวจสอบให้ `POST /api/v1/checkout` บังคับใช้ unique constraint บน `idempotency_key` เพื่อไม่ให้ client ที่ retry หลังเจอ timeout `14s` ตัดเงินลูกค้าซ้ำ
+
+### เช็กลิสต์ยืนยันหลังจบเหตุการณ์ (Postmortem Checklist)
+
+- [ ] จำนวน active backends ใน `pg_stat_activity` นิ่งอยู่ต่ำกว่า `30` ผ่าน PgBouncer
+- [ ] พื้นที่ดิสก์ของ `pg_wal` ลดลงต่ำกว่า `50%` หลังรัน `CHECKPOINT`
+- [ ] ค่า `pg_stat_user_tables.n_dead_tup` ของตาราง `orders` ถูกเก็บกวาดแล้วด้วย `VACUUM`
+- [ ] ตั้งค่า alert สำหรับ `inactive replication slots`, `idle_in_transaction > 60s` และ `pool wait queue > 50ms` ครบถ้วน

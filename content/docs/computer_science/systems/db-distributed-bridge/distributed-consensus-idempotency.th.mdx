@@ -1,0 +1,92 @@
+---
+title: "Distributed Consensus และ Idempotency"
+description: "Partial failures, ปัญหา dual-write, Transactional Outbox, idempotency keys กับ fencing tokens และ trade-off ของ Raft split-brain"
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+
+<Callout title="กรอบความคิดหลัก" type="info">
+  ในระบบเครือข่ายแบบกระจาย (distributed network) การเกิด timeout ไม่ได้แปลว่าการทำงานล้มเหลว แต่แปลว่าคุณไม่รู้ว่ามันสำเร็จหรือยัง ความน่าเชื่อถือจึงต้องออกแบบให้การเขียนข้อมูลทำซ้ำได้อย่างปลอดภัย (Idempotent) และกำจัดปัญหา dual-write ที่ไม่สอดคล้องกัน
+</Callout>
+
+## 1. Partial Failures และกับดักของ Dual-Write
+
+บั๊กคลาสสิกในระบบ backend เกิดขึ้นเมื่อ handler เขียนข้อมูลลง PostgreSQL แล้วค่อยส่ง event ไปยัง Kafka, Redis หรือ webhook ภายนอกแยกเป็น 2 network calls:
+
+1. `INSERT INTO orders ... COMMIT` สำเร็จใน Postgres
+2. process ล่ม (หรือเครือข่ายหลุด) ก่อนถึงคำสั่ง `publishEvent("order.created")`
+3. **ผลลัพธ์:** ข้อมูลในฐานข้อมูลกับระบบปลายทางไม่ตรงกันอย่างถาวร
+
+การสลับลำดับ (ส่ง event ก่อนแล้วค่อย commit ลง DB) ก็ล้มเหลวในทิศทางตรงข้าม คือระบบปลายทางประมวลผลออเดอร์ที่ถูก rollback ไปแล้วใน Postgres
+
+## 2. รูปแบบ Transactional Outbox
+
+เพื่อให้การเปลี่ยนสถานะและการส่ง event เกิดขึ้นแบบ atomic โดยไม่ต้องพึ่ง Two-Phase Commit (2PC) ที่เปราะบาง ให้เขียนแถวข้อมูลหลักและ outgoing event ลงใน **PostgreSQL transaction เดียวกัน**:
+
+```mermaid
+sequenceDiagram
+    participant API as API Worker
+    participant PG as PostgreSQL (Single TX)
+    participant Relay as Outbox Relay
+    participant Bus as Event Bus / Webhook
+
+    API->>PG: BEGIN; INSERT orders; INSERT outbox_events; COMMIT
+    PG-->>API: Atomic OK
+    Relay->>PG: Poll unpublished outbox_events (SKIP LOCKED)
+    Relay->>Bus: Deliver Event (At-Least-Once)
+    Bus-->>Relay: 200 OK
+    Relay->>PG: UPDATE outbox_events SET published_at = NOW()
+```
+
+เนื่องจากตัว relay ส่งข้อมูลแบบ **at-least-once** (อาจล่มหลังได้รับ `200 OK` ก่อนอัปเดต `published_at`) ระบบปลายทางทุกตัวจึงต้องเป็น **idempotent**
+
+## 3. Idempotency Keys และ Fencing Tokens
+
+เมื่อ client ทำการ retry คำสั่ง `POST /v1/charges` หลังเจอ `504 Gateway Timeout` เซิร์ฟเวอร์ต้องจดจำเจตนาเดิมและคืนผลลัพธ์เดิมแทนการตัดเงินซ้ำ
+
+### สัญญา Idempotency บนฐานข้อมูล
+
+เก็บ `idempotency_key` พร้อม **UNIQUE constraint** ที่ผูกกับ `(workspace_id, idempotency_key)`:
+
+```sql
+CREATE TABLE idempotency_records (
+  workspace_id TEXT NOT NULL,
+  idempotency_key TEXT NOT NULL,
+  request_hash TEXT NOT NULL,
+  response_status INT NOT NULL,
+  response_body JSONB NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (workspace_id, idempotency_key)
+);
+```
+
+- **Replay:** key เดิม + `request_hash` เดิม -> คืนค่า `response_status` และ `response_body` ที่บันทึกไว้
+- **Conflict (`409` / `422`):** key เดิม + `request_hash` ต่างจากเดิม -> ปฏิเสธทันทีเพื่อป้องกันการเผลอส่ง payload ใหม่ทับ key เก่า
+
+### Fencing Tokens เพื่อกัน Zombie Leaders
+
+แม้จะใช้ distributed lock หรือ lease (เช่น Redis `SET NX EX` หรือ Raft lease) แต่ process อาจค้างเพราะ GC pause หรือ network partition จนเสีย lease ไปแล้วตื่นขึ้นมาโดยยังคิดว่าตัวเองเป็น leader
+
+เพื่อหยุดไม่ให้ worker ที่เป็น "zombie" มาเขียนทับข้อมูลใหม่กว่า ทุกครั้งที่ขอ lease จะต้องได้รับ **fencing token ที่เพิ่มขึ้นแบบ monotonic** (เช่น `term = 42`) และให้ชั้น storage บังคับตรวจสอบ:
+
+```sql
+UPDATE jobs
+SET status = 'completed', fencing_token = 42
+WHERE id = 'job_99' AND fencing_token < 42;
+```
+
+หาก worker เก่าส่งคำขอตามมาทีหลังด้วย `fencing_token = 41` ฐานข้อมูลจะปฏิเสธการเขียนแบบ atomic ทันที
+
+## 4. Raft Consensus และ Trade-Off ของ Split-Brain
+
+อัลกอริทึม consensus อย่าง **Raft** (ใช้ใน etcd, CockroachDB และระบบ Postgres HA อย่าง Patroni) เลือก leader ผ่าน **quorum** (`floor(N/2) + 1` โหนด)
+
+| สถานการณ์ | พฤติกรรมของ Quorum (คลัสเตอร์ 3 โหนด) | Trade-Off ใน Production |
+| :--- | :--- | :--- |
+| **1 โหนดล่ม** | 2/3 โหนดยังครบ quorum -> เขียนข้อมูลต่อได้ | ทนต่อการล่มของ 1 AZ ได้โดยไม่เกิด split-brain |
+| **Network Partition (1 vs 2)** | ฝั่งเสียงข้างน้อย (1) หยุดเป็น leader; ฝั่งข้างมาก (2) เลือก leader ใหม่ | ฝั่งข้างน้อยปฏิเสธการเขียน (เลือก CP เหนือ AP) เพื่อรักษา linearizability |
+| **Async Read Replica Lag** | Replica ตอบข้อมูลเก่าหลัง primary commit ไปแล้ว | อ่านได้เร็ว แต่พังเงื่อนไข Read-Your-Own-Writes หากไม่ยึด primary หรือรอ LSN |
+
+<Callout title="กฎ Production สำหรับ Read-Your-Own-Writes" type="warn">
+  อย่าส่งคำขอ <code>GET</code> ที่เกิดขึ้นทันทีหลังการเขียนของผู้ใช้ไปยัง async read replica โดยไม่ตรวจสอบ WAL LSN (Log Sequence Number) มิฉะนั้นผู้ใช้จะเห็นข้อมูลหายไปชั่วขณะหลังเพิ่งกดบันทึก
+</Callout>

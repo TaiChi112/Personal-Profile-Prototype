@@ -1,0 +1,143 @@
+---
+title: "Lab: Pool Storm & WAL Bloat (3-Act Crisis)"
+description: "3-Act PBL production incident: diagnose 14s P99 latency, connection slot exhaustion, and sudden WAL disk fill using live Postgres telemetry."
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+
+<Callout title="3-Act PBL Crisis Lab" type="error">
+  <strong>Severity:</strong> SEV-1 Production Outage | <strong>Service:</strong> Checkout & Webhook Ledger API (Next.js Serverless + PostgreSQL 16) | <strong>Time:</strong> 19:42 UTC (Flash Sale Peak)
+</Callout>
+
+## Act 1: The Hook (Production Pager Incident)
+
+At 19:42 UTC, your on-call pager fires three alerts simultaneously:
+
+1. **API Latency:** `POST /api/v1/checkout` P99 latency spiked from `24ms` to **`14,200ms`**.
+2. **Error Surge:** 38% of requests fail with `FATAL: remaining connection slots are reserved for non-replication superuser connections`.
+3. **Storage Alert:** Primary PostgreSQL disk utilization jumped from `42%` to **`91%` in 18 minutes** even though order row count only grew by 120,000 rows (~40MB of logical data).
+
+```text
+[19:42:11] ERROR checkout-worker-841: error: remaining connection slots are reserved
+[19:42:14] WARN  pg-monitor: active_connections=297/300, idle_in_transaction=42
+[19:42:19] CRIT  disk-watcher: /var/lib/postgresql/data/pg_wal usage = 68.4 GB (91% volume full)
+```
+
+### Interactive Research Prompt (Stop Before Reading Act 2)
+
+Before jumping to the solution, form three falsifiable hypotheses:
+1. Why did `pg_wal` grow by **68 GB** when logical inserts were only ~40 MB?
+2. Why are `297/300` connection slots exhausted when your serverless functions only handle ~180 req/s?
+3. If you restart the database right now, will it fix the root cause or make the recovery time worse?
+
+---
+
+## Act 2: Diagnostic Telemetry & Hypothesis Elimination
+
+Never restart a bleeding database blindly (a crash recovery with 68GB of uncheckpointed WAL can take 10+ minutes of downtime). Connect via the reserved superuser slot and run three targeted telemetry queries.
+
+### Step 1: Inspect Connection States (`pg_stat_activity`)
+
+```sql
+SELECT
+  state,
+  wait_event_type,
+  wait_event,
+  count(*) AS total,
+  max(now() - xact_start) AS oldest_xact
+FROM pg_stat_activity
+WHERE datname = current_database()
+GROUP BY state, wait_event_type, wait_event
+ORDER BY total DESC;
+```
+
+**Observed Output:**
+- `active` (waiting on `IO / WALSync`): `165` connections
+- `idle in transaction`: `42` connections (oldest transaction: **`00:47:12`** — an analytics export worker that timed out on HTTP without closing its transaction)
+- `idle`: `90` connections (direct unpooled connections from serverless cold starts)
+
+### Step 2: Check Dead-Tuple Bloat (`pg_stat_user_tables`)
+
+```sql
+SELECT
+  relname,
+  n_live_tup,
+  n_dead_tup,
+  last_autovacuum
+FROM pg_stat_user_tables
+ORDER BY n_dead_tup DESC
+LIMIT 5;
+```
+
+**Observed Output:**
+- `orders`: `n_live_tup = 1,400,000`, `n_dead_tup = 3,850,000`, `last_autovacuum = 3 hours ago`.
+- Because that `idle in transaction` session pinned `xmin` 47 minutes ago, `autovacuum` could not reclaim dead tuples, forcing index scans to traverse millions of dead versions and amplifying WAL full-page writes.
+
+### Step 3: Check Retained WAL (`pg_replication_slots`)
+
+```sql
+SELECT
+  slot_name,
+  active,
+  pg_size_pretty(pg_wal_lsn_diff(pg_current_wal_lsn(), restart_lsn)) AS retained_wal
+FROM pg_replication_slots;
+```
+
+**Observed Output:**
+- `debezium_cdc_staging`: `active = false`, `retained_wal = 64 GB`.
+- A decommissioned CDC connector left an inactive replication slot behind, preventing Postgres from recycling WAL segments during the flash-sale write burst.
+
+### The Unified Mental Model
+
+```mermaid
+flowchart TD
+    Spike["Flash Sale Traffic Spike"] --> Storm["Direct Serverless Connections (297/300)"]
+    Storm --> Contention["WALSync Contention + Context Switching"]
+    Zombie["Abandoned idle-in-transaction (47m)"] --> Bloat["Pinned xmin -> 3.85M Dead Tuples"]
+    Slot["Inactive CDC Replication Slot"] --> WalFill["64GB Unrecycled pg_wal (91% Disk)"]
+    Contention --> Outage["14.2s P99 + Connection Exhaustion"]
+    Bloat --> Outage
+    WalFill --> Outage
+```
+
+---
+
+## Act 3: Deterministic Remediation & Guardrails
+
+Execute remediation in strict safety order to restore service without data loss:
+
+### 1. Immediate Triage (Restore Disk & Free Slots)
+
+```sql
+-- 1. Drop the abandoned inactive replication slot to allow WAL recycling
+SELECT pg_drop_replication_slot('debezium_cdc_staging');
+
+-- 2. Terminate sessions stuck idle in transaction for more than 2 minutes
+SELECT pg_terminate_backend(pid)
+FROM pg_stat_activity
+WHERE state = 'idle in transaction'
+  AND now() - xact_start > interval '2 minutes';
+
+-- 3. Trigger a manual CHECKPOINT and targeted VACUUM on the bloated hot table
+CHECKPOINT;
+VACUUM (VERBOSE, ANALYZE) orders;
+```
+
+### 2. Permanent Architectural Guardrails
+
+1. **Enforce Transaction Pooling:** Route all serverless traffic through **PgBouncer (Transaction Mode)** with `default_pool_size = 25` and `max_client_conn = 2000`.
+2. **Bound Transaction Lifetimes:**
+   ```sql
+   ALTER ROLE app_runtime SET statement_timeout = '5s';
+   ALTER ROLE app_runtime SET lock_timeout = '2s';
+   ALTER ROLE app_runtime SET idle_in_transaction_session_timeout = '30s';
+   ```
+3. **Cap Replication Slot Retention:** Set `max_slot_wal_keep_size = '10GB'` in `postgresql.conf` so an abandoned consumer can never fill the primary disk.
+4. **Idempotent Retry Safety:** Ensure `POST /api/v1/checkout` enforces an `idempotency_key` unique constraint so clients retrying after the `14s` timeout storm never double-charge customers.
+
+### Postmortem Verification Checklist
+
+- [ ] `pg_stat_activity` active backends stabilized under `30` via PgBouncer.
+- [ ] `pg_wal` disk usage dropped back below `50%` after `CHECKPOINT`.
+- [ ] `pg_stat_user_tables.n_dead_tup` on `orders` reclaimed by `VACUUM`.
+- [ ] Alerts configured for `inactive replication slots`, `idle_in_transaction > 60s`, and `pool wait queue > 50ms`.

@@ -1,0 +1,10 @@
+{
+  "title": "Database x Distributed Systems",
+  "pages": [
+    "index",
+    "wal-mvcc-storage-engine",
+    "connection-pooling-backpressure",
+    "distributed-consensus-idempotency",
+    "labs"
+  ]
+}

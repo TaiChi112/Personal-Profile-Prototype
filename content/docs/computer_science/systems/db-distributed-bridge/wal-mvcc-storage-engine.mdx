@@ -1,0 +1,94 @@
+---
+title: "WAL, MVCC & Storage Engine Internals"
+description: "Write-Ahead Logging fsync durability, MVCC tuple visibility (xmin/xmax), autovacuum bloat, and production Postgres telemetry."
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+
+<Callout title="Core Mental Model" type="info">
+  PostgreSQL does not overwrite rows in place. Every <code>UPDATE</code> appends a new tuple version and records the change sequentially in the Write-Ahead Log (WAL) before acknowledging <code>COMMIT</code>. Performance cliffs happen when disk <code>fsync</code> stalls or dead tuples outpace <code>autovacuum</code>.
+</Callout>
+
+## 1. Write-Ahead Logging (WAL) and the fsync Latency Cliff
+
+In relational storage engines, random writes to 8KB heap pages on disk are slow and vulnerable to torn pages during power loss. To guarantee Durability (the **D** in ACID) without paying random-I/O latency on every transaction, PostgreSQL writes every mutation sequentially to the **Write-Ahead Log (WAL)** first.
+
+```mermaid
+flowchart LR
+    Client["Client COMMIT"] --> Buffer["Shared Buffers (Dirty 8KB Page)"]
+    Client --> WalBuf["WAL Buffers (Sequential Log)"]
+    WalBuf --> Fsync["OS fsync() to Disk"]
+    Fsync --> Ack["Return COMMIT OK"]
+    Buffer -.->|"Async Checkpoint"| Heap["Heap Table Files"]
+```
+
+### Durability vs Latency Trade-Offs
+
+- **`synchronous_commit = on` (Default):** The backend waits until the WAL record is flushed to non-volatile storage via `fsync()`. If cloud storage IOPS saturate or a noisy neighbor spikes disk latency, every `COMMIT` stalls simultaneously.
+- **`synchronous_commit = off`:** Acknowledges `COMMIT` as soon as the record is in WAL buffers (background `walwriter` flushes every `wal_writer_delay`, typically `200ms`). You gain throughput at the cost of a bounded window of recent commits lost on a crash.
+- **WAL Bloat from Replication Slots:** An inactive logical or physical replication slot prevents Postgres from recycling old WAL segments in `pg_wal/`, causing disk usage to grow linearly until the instance hits 100% disk and panics.
+
+## 2. MVCC Tuple Visibility (`xmin` / `xmax`)
+
+Multi-Version Concurrency Control (MVCC) allows readers to never block writers and writers to never block readers. Instead of locking a row on `SELECT`, Postgres stamps every physical row version (tuple) with two hidden 32-bit transaction IDs:
+
+- **`xmin`:** The transaction ID (`xid`) that inserted this tuple version.
+- **`xmax`:** The transaction ID that deleted or superseded this tuple version (`0` if live).
+
+When you run an `UPDATE`, Postgres marks the old tuple's `xmax` with your `xid` and inserts a brand-new tuple with `xmin = your_xid`. Both versions coexist on disk until no active snapshot can possibly see the old version.
+
+| Operation | Physical Disk Action | Side Effect in Production |
+| :--- | :--- | :--- |
+| `INSERT` | Appends 1 new tuple (`xmin = xid`, `xmax = 0`) | Grows heap and all secondary indexes |
+| `UPDATE` (Non-HOT) | Sets old `xmax = xid` + appends new tuple | Creates 1 dead tuple + updates every index pointer |
+| `DELETE` | Sets old `xmax = xid` only | Space is NOT returned to OS until `VACUUM` runs |
+
+<Callout title="Why Long-Running Transactions Cause Table Bloat" type="warn">
+  A single forgotten <code>idle in transaction</code> session holding a snapshot from 3 hours ago pins the global <code>xmin</code> horizon. Even if <code>autovacuum</code> runs, it cannot reclaim any dead tuples created after that snapshot, causing table and index bloat to skyrocket.
+</Callout>
+
+## 3. Autovacuum and Transaction ID (XID) Wraparound
+
+Because `xmin` and `xmax` are 32-bit unsigned integers (~4.2 billion transactions, half reserved for past/future comparison), Postgres must periodically **freeze** old live tuples via `VACUUM`.
+
+- **Dead Tuple Reclaim:** `autovacuum` marks dead tuple space as reusable in the Free Space Map (FSM) so future inserts avoid extending the table file.
+- **XID Wraparound Protection:** If `age(datfrozenxid)` approaches `autovacuum_freeze_max_age` (default `200,000,000`), Postgres launches aggressive anti-wraparound vacuums that consume heavy I/O. If it reaches ~2 billion without freezing, Postgres refuses all new writes to prevent silent data corruption.
+
+## 4. Production Postgres Telemetry Queries
+
+Never guess whether latency is caused by CPU, locks, WAL fsync, or dead-tuple scans. Inspect live telemetry directly:
+
+```sql
+-- 1. Detect dead-tuple bloat and autovacuum lag
+SELECT
+  relname AS table_name,
+  n_live_tup,
+  n_dead_tup,
+  round(100.0 * n_dead_tup / NULLIF(n_live_tup + n_dead_tup, 0), 2) AS dead_pct,
+  last_autovacuum
+FROM pg_stat_user_tables
+ORDER BY n_dead_tup DESC
+LIMIT 10;
+
+-- 2. Inspect WAL generation rate and fsync overhead (Postgres 14+)
+SELECT
+  wal_records,
+  wal_fpi AS full_page_images,
+  pg_size_pretty(wal_bytes) AS total_wal_generated,
+  wal_sync_time AS fsync_time_ms
+FROM pg_stat_wal;
+
+-- 3. Verify buffer hits vs physical disk reads on a slow query
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT id, status, updated_at
+FROM ledger_entries
+WHERE workspace_id = 'ws_prod_01'
+ORDER BY updated_at DESC
+LIMIT 50;
+```
+
+## Key Production Guardrails
+
+1. **Tune Autovacuum Per Hot Table:** For high-churn tables (queues, sessions, ledger status), lower `autovacuum_vacuum_scale_factor` from `0.2` (20%) to `0.01` (1%) so vacuum runs frequently in small bursts.
+2. **Set `idle_in_transaction_session_timeout`:** Enforce `30s` or `60s` so abandoned client transactions cannot pin the MVCC horizon.
+3. **Monitor `pg_replication_slots`:** Alert whenever `active = false` or retained WAL bytes exceed your disk safety threshold.

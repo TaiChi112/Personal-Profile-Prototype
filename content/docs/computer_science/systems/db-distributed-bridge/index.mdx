@@ -1,0 +1,77 @@
+---
+title: "Database x Distributed Systems in Production"
+description: "How storage engine internals, connection pooling, and distributed consensus collide in real production backend architectures."
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { ArrowRightLeft, Database, Layers, ShieldAlert, TerminalSquare } from 'lucide-react';
+
+<Callout title="Theory-to-Production Track" type="info">
+  Database courses teach B-Trees and ACID in isolation, while Distributed Systems courses teach Raft and CAP in isolation. Production outages happen at the seam where the two collide: WAL fsync stalls, MVCC dead-tuple bloat, serverless connection storms, and retry-induced double charges.
+</Callout>
+
+## Why This Bridge Exists
+
+In textbook diagrams, a database is a single cylinder that accepts SQL and returns rows, and a microservice retry is a harmless arrow. In production, every `COMMIT` competes for WAL disk flushes, every `UPDATE` creates dead tuples that autovacuum must reclaim, and every unpooled serverless cold start allocates a heavyweight backend process.
+
+When P99 latency jumps from `18ms` to `14s` while CPU looks moderate, or when a payment retry charges a customer twice after a gateway timeout, neither pure SQL syntax nor pure consensus theory alone will save you. You need an integrated mental model spanning storage engines, connection poolers, and idempotent distributed protocols.
+
+## Production System Anchors
+
+Every module in this track maps CS fundamentals directly to real production architectures:
+
+| System Anchor | Runtime & Infrastructure | Database x Distributed Boundary Studied |
+| :--- | :--- | :--- |
+| **taichi112.works** | Next.js / Bun serverless handlers -> Neon PostgreSQL | PgBouncer transaction pooling, statement timeouts, and fail-open fallback seams |
+| **StateFlow AI** | Stateless API workers -> Postgres + external webhooks | Idempotency keys, unique constraint guards, and Transactional Outbox delivery |
+| **High-Write Ledger** | Multi-region API fleet -> Primary + Read Replicas | WAL fsync latency, MVCC tuple bloat (`xmin`/`xmax`), replication lag, and fencing tokens |
+
+## Curriculum Roadmap
+
+Work through the three deep modules in order, then apply the mental model inside the 3-Act Problem-Based Learning (PBL) crisis lab.
+
+<Cards>
+  <Card
+    href="/en/docs/computer_science/systems/db-distributed-bridge/wal-mvcc-storage-engine"
+    title="1. WAL, MVCC & Storage Engine Internals"
+    icon={<Database />}
+    description="Write-Ahead Logging fsync durability, MVCC tuple visibility (xmin/xmax), autovacuum bloat, and Postgres telemetry"
+  />
+  <Card
+    href="/en/docs/computer_science/systems/db-distributed-bridge/connection-pooling-backpressure"
+    title="2. Connection Pooling & Backpressure"
+    icon={<Layers />}
+    description="Why 1000 serverless functions kill Postgres, PgBouncer session vs transaction pooling, Little's Law sizing, and fail-fast timeouts"
+  />
+  <Card
+    href="/en/docs/computer_science/systems/db-distributed-bridge/distributed-consensus-idempotency"
+    title="3. Distributed Consensus & Idempotency"
+    icon={<ShieldAlert />}
+    description="Partial failures, dual-write anomalies, Transactional Outbox, idempotency keys with fencing tokens, and Raft split-brain trade-offs"
+  />
+  <Card
+    href="/en/docs/computer_science/systems/db-distributed-bridge/labs/pool-storm-wal-bloat"
+    title="Lab: Pool Storm & WAL Bloat (PBL)"
+    icon={<TerminalSquare />}
+    description="3-Act crisis investigation: diagnose 14s P99 latency, connection exhaustion, and sudden disk fill using real Postgres telemetry"
+  />
+</Cards>
+
+## Prerequisite Refresher Tracks
+
+If you need a fast refresher on standalone fundamentals before starting the bridge modules:
+
+<Cards>
+  <Card
+    href="/en/docs/computer_science/systems/db"
+    title="Databases (DB)"
+    icon={<ArrowRightLeft />}
+    description="Relational model, indexing, normalization, ACID transactions, and the Ghost Read PBL lab"
+  />
+  <Card
+    href="/en/docs/computer_science/systems/os-network-bridge"
+    title="OS x Network in Production"
+    icon={<ArrowRightLeft />}
+    description="Sockets, epoll/kqueue event loops, full request anatomy, and kernel-level failure modes"
+  />
+</Cards>

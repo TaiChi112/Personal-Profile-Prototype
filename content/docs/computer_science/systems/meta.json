@@ -5,6 +5,7 @@
     "cn",
     "os-network-bridge",
     "db",
+    "db-distributed-bridge",
     "cysec"
   ]
 }
