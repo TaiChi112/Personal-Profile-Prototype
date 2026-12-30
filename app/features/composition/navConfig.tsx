@@ -4,6 +4,7 @@ import {
   Briefcase,
   Code,
   FileText,
+  Mail,
   User,
 } from "lucide-react";
 import type { UILabels } from "../../models/theme/ThemeConfig";
@@ -38,7 +39,7 @@ export function createNavItems(labels: UILabels): NavItem[] {
     // },
     // { name: labels.nav.dashboard, id: 'dashboard', icon: <PieChart size={18} />, href: '/analytics' },
     { name: labels.nav.resume, id: "resume", icon: <Briefcase size={18} />, href: "/resume" },
-    // { name: labels.nav.contact, id: 'contact', icon: <Mail size={18} />, href: '/contact' },
+    { name: labels.nav.contact, id: "contact", icon: <Mail size={18} />, href: "/contact" },
   ];
 }
 

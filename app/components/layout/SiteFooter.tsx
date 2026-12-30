@@ -6,7 +6,7 @@ import { useSessionStore } from "@/app/store/useSessionStore";
 const EXPLORE_LINKS = [
   { href: "/projects", label: "Projects" },
   { href: "/en/docs", label: "Docs" },
-  { href: "/articles", label: "Articles" },
+  { href: "/articles", label: "Writing" },
   { href: "/resume", label: "Resume" },
   { href: "/contact", label: "Contact" },
 ] as const;

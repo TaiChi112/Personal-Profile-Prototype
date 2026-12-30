@@ -74,7 +74,17 @@ body {
   }
 }
 
-/* Hide Fumadocs default language switcher since we moved it to SiteHeader */
-aside button[aria-label="Choose Language"] {
+/* Hide Fumadocs default language & theme switchers since SiteHeader owns them */
+aside button[aria-label="Choose Language"],
+aside [data-theme-toggle],
+aside button[aria-label="Toggle Theme"] {
   display: none !important;
+}
+
+.dark {
+  --color-fd-background: #020617;
+  --color-fd-card: #0f172a;
+  --color-fd-secondary: #0f172a;
+  --color-fd-muted: #0f172a;
+  --color-fd-border: #1e293b;
 }

@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Copy, ExternalLink, Mail, MapPin, MessageSquare, Send } from 'lucide-react';
-import { SectionBanner } from '../../components/section/SectionPrimitives';
 import { MOCK_RESUME } from '../../data/content';
 import type { StyleFactory, UILabels } from '../../models/theme/ThemeConfig';
 import {
@@ -58,26 +57,27 @@ export function ContactSection({ currentStyle, labels, onNotify }: ContactSectio
 
   return (
     <div className="py-12 px-4 max-w-4xl mx-auto">
-      <SectionBanner
-        title={labels.sections.contact}
-        description={labels.sections.contactDesc}
-        currentStyle={currentStyle}
-        className="mb-10"
-      />
-      <div className={`${currentStyle.getCardClass()} p-8 md:p-12 shadow-2xl overflow-hidden relative`}>
-        <div className="absolute top-0 right-0 w-64 h-64 bg-linear-to-bl from-blue-100 to-transparent dark:from-blue-900/20 dark:to-transparent rounded-bl-full opacity-50 pointer-events-none" />
+      <div className="mb-10 border-b border-slate-200 dark:border-slate-800 pb-5">
+        <h1 className="text-3xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
+          {labels.sections.contact}
+        </h1>
+        <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-400">
+          {labels.sections.contactDesc}
+        </p>
+      </div>
+      <div className={`${currentStyle.getCardClass()} p-8 md:p-12 overflow-hidden relative`}>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-12 relative z-10">
           <div className="space-y-6">
-            <h3 className="text-2xl font-bold dark:text-white flex items-center gap-2">
-              <MessageSquare className="text-indigo-400" /> Let&apos;s Connect
-            </h3>
+            <h2 className="text-xl font-semibold dark:text-white flex items-center gap-2">
+              <MessageSquare className="h-5 w-5 text-slate-500 dark:text-slate-400" /> Let&apos;s Connect
+            </h2>
             <p className="text-gray-700 dark:text-slate-300 leading-relaxed">
               Open to software engineering roles, MCP/agentic systems architecture, and technical collaboration.
             </p>
             <div className="space-y-4 pt-4">
               <div className="flex flex-wrap items-center gap-3 text-gray-700 dark:text-gray-300">
-                <div className="w-10 h-10 rounded-full bg-gray-100 dark:bg-gray-800 flex items-center justify-center text-blue-500 shrink-0">
-                  <Mail size={18} />
+                <div className="w-9 h-9 rounded-lg bg-slate-100 dark:bg-slate-800/80 flex items-center justify-center text-slate-500 dark:text-slate-400 shrink-0">
+                  <Mail size={16} />
                 </div>
                 <a
                   href={`mailto:${CONTACT_EMAIL}`}
@@ -97,21 +97,21 @@ export function ContactSection({ currentStyle, labels, onNotify }: ContactSectio
                 </button>
               </div>
               <div className="flex items-center gap-4 text-gray-700 dark:text-gray-300">
-                <div className="w-10 h-10 rounded-full bg-gray-100 dark:bg-gray-800 flex items-center justify-center text-indigo-500 shrink-0">
-                  <ExternalLink size={18} />
+                <div className="w-9 h-9 rounded-lg bg-slate-100 dark:bg-slate-800/80 flex items-center justify-center text-slate-500 dark:text-slate-400 shrink-0">
+                  <ExternalLink size={16} />
                 </div>
                 <a
                   href={LINKEDIN_URL}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-sm font-medium hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
+                  className="text-sm font-medium hover:text-slate-900 dark:hover:text-white transition-colors"
                 >
                   LinkedIn Profile
                 </a>
               </div>
               <div className="flex items-center gap-4 text-gray-700 dark:text-gray-300">
-                <div className="w-10 h-10 rounded-full bg-gray-100 dark:bg-gray-800 flex items-center justify-center text-green-500 shrink-0">
-                  <MapPin size={18} />
+                <div className="w-9 h-9 rounded-lg bg-slate-100 dark:bg-slate-800/80 flex items-center justify-center text-slate-500 dark:text-slate-400 shrink-0">
+                  <MapPin size={16} />
                 </div>
                 <span className="text-sm">{MOCK_RESUME.contact.location}</span>
               </div>

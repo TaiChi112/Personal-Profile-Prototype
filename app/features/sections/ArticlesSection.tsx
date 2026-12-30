@@ -52,6 +52,7 @@ export function ArticlesSection({
   onNotify,
 }: ArticlesSectionProps) {
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
+  const [showAllTags, setShowAllTags] = useState(false);
   const { counts: viewCounts, isOwner } = useContentViewCounts("article");
 
   const selectedArticle = useMemo(() => {
@@ -291,31 +292,40 @@ export function ArticlesSection({
           <button
             type="button"
             onClick={() => setSelectedTag(null)}
-            className={`px-3 py-1 text-xs font-mono rounded-full border transition-colors cursor-pointer ${
+            className={`px-3 py-1 text-xs font-mono rounded-md border transition-colors cursor-pointer ${
               selectedTag === null
-                ? "bg-indigo-600 text-white border-indigo-500"
-                : "bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:border-indigo-500/60"
+                ? "bg-slate-900 text-white border-slate-900 dark:bg-slate-100 dark:text-slate-950 dark:border-slate-100"
+                : "bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:border-slate-400 dark:hover:border-slate-600"
             }`}
           >
             All ({articlesList.length})
           </button>
-          {topTags.map((tag) => {
+          {(showAllTags ? topTags : topTags.slice(0, 5)).map((tag) => {
             const active = selectedTag === tag;
             return (
               <button
                 key={tag}
                 type="button"
                 onClick={() => toggleTag(tag)}
-                className={`px-3 py-1 text-xs font-mono rounded-full border transition-colors cursor-pointer ${
+                className={`px-3 py-1 text-xs font-mono rounded-md border transition-colors cursor-pointer ${
                   active
-                    ? "bg-indigo-600 text-white border-indigo-500"
-                    : "bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:border-indigo-500/60"
+                    ? "bg-slate-900 text-white border-slate-900 dark:bg-slate-100 dark:text-slate-950 dark:border-slate-100"
+                    : "bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:border-slate-400 dark:hover:border-slate-600"
                 }`}
               >
                 {tag}
               </button>
             );
           })}
+          {topTags.length > 5 && (
+            <button
+              type="button"
+              onClick={() => setShowAllTags((prev) => !prev)}
+              className="px-2.5 py-1 text-xs font-mono text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer"
+            >
+              {showAllTags ? "Fewer tags" : `+${topTags.length - 5} more`}
+            </button>
+          )}
           {selectedTag && (
             <button
               type="button"

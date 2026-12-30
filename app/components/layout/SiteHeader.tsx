@@ -3,7 +3,8 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu, Moon, Sun, X } from "lucide-react";
+import { Menu, Moon, Sun, Terminal, X } from "lucide-react";
+import { Button } from "../primitives";
 import {
   createNavItems,
   isNavItemActive,
@@ -169,6 +170,17 @@ export function SiteHeader({ activeTab, onNavigate }: SiteHeaderProps) {
                 </div>
               )}
 
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => window.dispatchEvent(new CustomEvent("taichi:open-terminal"))}
+                aria-label="Open Interactive Terminal (~ or Ctrl+Shift+T)"
+                title="Open Terminal (~ or Ctrl+Shift+T)"
+                className="p-2 text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white"
+              >
+                <Terminal size={16} />
+              </Button>
               <a
                 href="https://github.com/TaiChi112"
                 target="_blank"
@@ -190,6 +202,16 @@ export function SiteHeader({ activeTab, onNavigate }: SiteHeaderProps) {
           </div>
 
           <div className="flex md:hidden items-center gap-2 shrink-0">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => window.dispatchEvent(new CustomEvent("taichi:open-terminal"))}
+              aria-label="Open Interactive Terminal"
+              className="p-2 text-gray-500 dark:text-gray-400"
+            >
+              <Terminal size={16} />
+            </Button>
             <a
               href="https://github.com/TaiChi112"
               target="_blank"
