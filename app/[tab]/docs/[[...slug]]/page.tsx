@@ -107,13 +107,13 @@ export default async function Page(props: Readonly<{
 
   return (
     <DocsPage toc={page.data.toc} full={page.data.full}>
-      <main className="container mx-auto py-10 px-6 max-w-4xl relative">
-        <div className="flex items-start justify-between gap-4">
-          <div className="flex-1">
+      <main className="container mx-auto py-8 px-4 sm:py-10 sm:px-6 max-w-4xl relative">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4 mb-6">
+          <div className="min-w-0 flex-1">
             <DocsTitle>{page.data.title}</DocsTitle>
             <DocsDescription>{page.data.description}</DocsDescription>
           </div>
-          <div className="mt-1">
+          <div className="shrink-0 sm:mt-1">
             <DocsActionsDropdown markdownContent={rawMarkdown} githubEditUrl={githubEditUrl} githubRawUrl={githubRawUrl} title={page.data.title ?? "Documentation"} />
           </div>
         </div>

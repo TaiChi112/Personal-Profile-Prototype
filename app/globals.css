@@ -84,7 +84,9 @@ aside button[aria-label="Toggle Theme"] {
 .dark {
   --color-fd-background: #020617;
   --color-fd-card: #0f172a;
+  --color-fd-popover: #0f172a;
   --color-fd-secondary: #0f172a;
   --color-fd-muted: #0f172a;
+  --color-fd-accent: #1e293b;
   --color-fd-border: #1e293b;
 }

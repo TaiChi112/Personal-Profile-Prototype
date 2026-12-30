@@ -66,16 +66,17 @@ export function ChatBot() {
     <>
       {/* Chat Toggle Button */}
       <button
+        type="button"
         onClick={() => setIsOpen(true)}
-        className={`fixed bottom-6 right-6 p-4 bg-fd-primary text-fd-primary-foreground rounded-full shadow-lg hover:shadow-xl transition-all duration-300 z-50 ${isOpen ? 'scale-0 opacity-0' : 'scale-100 opacity-100'}`}
+        className={`fixed bottom-5 right-5 p-3 bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-950 border border-slate-700/60 dark:border-slate-300 rounded-full shadow-md transition-transform duration-200 z-40 ${isOpen ? 'scale-0 opacity-0 pointer-events-none' : 'scale-100 opacity-100'}`}
         aria-label="Open AI Assistant"
       >
-        <MessageSquare className="w-6 h-6" />
+        <MessageSquare className="w-5 h-5" />
       </button>
 
       {/* Chat Window */}
       <div
-        className={`fixed bottom-6 right-6 w-[350px] sm:w-[400px] h-[500px] max-h-[80vh] bg-fd-background border border-fd-border rounded-xl shadow-2xl flex flex-col z-50 transition-all duration-300 transform origin-bottom-right ${isOpen ? 'scale-100 opacity-100' : 'scale-0 opacity-0 pointer-events-none'}`}
+        className={`fixed bottom-5 right-5 w-[calc(100vw-2.5rem)] sm:w-[400px] h-[500px] max-h-[80vh] bg-fd-background border border-fd-border rounded-xl shadow-2xl flex flex-col z-50 transition-all duration-300 transform origin-bottom-right ${isOpen ? 'scale-100 opacity-100' : 'scale-0 opacity-0 pointer-events-none'}`}
       >
         {/* Header */}
         <div className="flex items-center justify-between p-4 border-b border-fd-border bg-fd-card rounded-t-xl">
