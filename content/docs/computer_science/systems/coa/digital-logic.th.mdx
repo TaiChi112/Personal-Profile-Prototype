@@ -1,0 +1,66 @@
+---
+title: "Digital Logic, Boolean Algebra และวงจรพื้นฐาน"
+description: "อธิบาย Logic Gates มาตรฐาน วงจร Combinational (Adder, Multiplexer) เปรียบเทียบกับวงจร Sequential (Latch, Flip-Flop) และบทบาทในการสร้าง Register และ ALU"
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+
+## แนวคิดหลัก (Core Concepts)
+
+- **Boolean Algebra** คือรากฐานทางคณิตศาสตร์ของวงจรดิจิทัล โดยใช้ Logic Gates พื้นฐาน (`AND`, `OR`, `NOT`, `NAND`, `NOR`, `XOR`) ประกอบเป็นหน่วยประมวลผลทั้งหมด
+- **`NAND` และ `NOR` เป็น Universal Gates:** สามารถนำมาประกอบเป็นวงจรตรรกะรูปแบบใดก็ได้ (เป็นเหตุผลที่การผลิตชิปใช้โครงสร้างซ้ำๆ ในระดับทรานซิสเตอร์)
+- **Combinational Logic:** เอาต์พุตขึ้นอยู่กับ **อินพุตในปัจจุบันเท่านั้น** (ไม่มีหน่วยความจำ) เช่น `Multiplexer (MUX)` และ `Adder`
+- **Sequential Logic:** เอาต์พุตขึ้นอยู่กับทั้ง **อินพุตปัจจุบันและสถานะเดิม** (มีหน่วยความจำ) ควบคุมด้วยสัญญาณ Clock เช่น `Latch` และ `Flip-Flop` ซึ่งเป็นรากฐานของ Register และ SRAM
+
+## สถาปัตยกรรมและกลไกการทำงาน
+
+```mermaid
+flowchart LR
+  subgraph Comb["Combinational (No Memory)"]
+    In["Inputs A, B"] --> Gate["ALU / Adder / MUX"] --> Out["Output"]
+  end
+
+  subgraph Seq["Sequential (With Clocked State)"]
+    D["Data In (D)"] --> FF["D Flip-Flop\n(State)"]
+    Clk["Clock Edge"] --> FF
+    FF --> Q["Stored Output (Q)"]
+  end
+```
+
+## ตารางเปรียบเทียบและข้อมูลอ้างอิง
+
+### ตารางความจริงของ Logic Gates หลัก (2 Inputs)
+| `A` | `B` | `AND` | `OR` | `XOR` | `NAND` |
+| :---: | :---: | :---: | :---: | :---: | :---: |
+| `0` | `0` | `0` | `0` | `0` | `1` |
+| `0` | `1` | `0` | `1` | `1` | `1` |
+| `1` | `0` | `0` | `1` | `1` | `1` |
+| `1` | `1` | `1` | `1` | `0` | `0` |
+
+### องค์ประกอบพื้นฐานที่ประกอบเป็น CPU
+| วงจร | ประเภท | หน้าที่ในสถาปัตยกรรม CPU |
+| :--- | :--- | :--- |
+| **Half Adder / Full Adder** | Combinational | บวกเลขฐาน 2 (Sum = `XOR`, Carry = `AND`) ต่อเนื่องเป็น ALU |
+| **Multiplexer (`MUX`)** | Combinational | เลือกสัญญาณจากหลายแหล่งส่งออกทางเดียว (Control path) |
+| **D Flip-Flop** | Sequential | เก็บข้อมูล `1 bit` ตามขอบสัญญาณ Clock (ประกอบเป็น Register) |
+| **De Morgan's Laws** | Boolean Identity | `!(A && B) == (!A) \|\| (!B)` และ `!(A \|\| B) == (!A) && (!B)` |
+
+## ข้อพิจารณาในระบบ Production
+
+<Callout type="info" title="การประยุกต์ใช้ในซอฟต์แวร์จริง">
+  หลักการของ **Bitwise Operations** (`&`, `|`, `^`, `<<`, `>>`) และ **De Morgan's Laws** ถูกใช้งานโดยตรงในการจัดการ Feature Flags (bitmask), สิทธิ์การเข้าถึง (POSIX permissions), การคำนวณ Subnet Mask และโครงสร้างข้อมูลประหยัดหน่วยความจำอย่าง Bloom Filter
+</Callout>
+
+## คำถามทบทวนความเข้าใจ
+
+1. **คำถาม:** **Combinational Circuit** และ **Sequential Circuit** แตกต่างกันที่คุณสมบัติสำคัญข้อใด
+   - **คำตอบ:** Sequential Circuit มี **หน่วยความจำ (State)** และอาศัยสัญญาณ Clock ในการเปลี่ยนสถานะ ส่วน Combinational Circuit ไม่มีสถานะและคืนค่าตามอินพุตปัจจุบันเท่านั้น
+2. **คำถาม:** **Half Adder** ใช้ Logic Gate ใดคำนวณบิตผลบวก (`Sum`) และบิตทด (`Carry`)
+   - **คำตอบ:** ใช้ **`XOR`** สำหรับ `Sum` และ **`AND`** สำหรับ `Carry`
+3. **คำถาม:** ตามกฎของ **De Morgan** นิพจน์ `!(isValid && isAuthorized)` มีค่าเทียบเท่ากับนิพจน์ใด
+   - **คำตอบ:** เทียบเท่ากับ `!isValid || !isAuthorized`
+
+## หัวข้อที่เกี่ยวข้อง
+
+- [การแทนข้อมูล (Data Representation) และ IEEE 754](/th/docs/computer_science/systems/coa/data-representation)
+- [CPU Architecture และ Instruction Cycle](/th/docs/computer_science/systems/coa/cpu-architecture)

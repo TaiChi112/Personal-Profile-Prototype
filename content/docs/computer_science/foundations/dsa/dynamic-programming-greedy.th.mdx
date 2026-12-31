@@ -1,0 +1,53 @@
+---
+title: "Dynamic Programming และ Greedy Algorithms"
+description: "อธิบายหลักการออกแบบอัลกอริทึมด้วย Dynamic Programming (Memoization เทียบกับ Tabulation) คุณสมบัติ Optimal Substructure และแนวคิด Greedy Exchange Argument"
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+
+## แนวคิดหลัก (Core Concepts)
+
+- **Optimal Substructure:** คำตอบที่ดีที่สุดของปัญหาใหญ่ประกอบขึ้นจากคำตอบที่ดีที่สุดของปัญหาย่อย (ใช้ได้ทั้ง Greedy และ DP)
+- **Overlapping Subproblems:** ปัญหาย่อยเดิมถูกคำนวณซ้ำหลายครั้ง — **Dynamic Programming (DP)** แก้ปัญหานี้ด้วยการบันทึกผลลัพธ์ไว้ในตารางเพื่อลดเวลาจาก Exponential (`O(2^n)`) เหลือ Polynomial
+- **Top-Down (Memoization) vs Bottom-Up (Tabulation):** Top-Down เขียนด้วย Recursion พร้อม Cache ส่วน Bottom-Up เติมตารางจาก Base Case ขึ้นมา (ไม่มีความเสี่ยง Stack Overflow และมักลด Space ได้)
+- **Greedy Algorithm:** เลือกตัวเลือกที่ดีที่สุดในขณะนั้น (Local Optimum) โดยไม่ย้อนกลับ ใช้ได้เฉพาะปัญหาที่พิสูจน์ **Greedy Choice Property** ได้เท่านั้น (เช่น Interval Scheduling, Huffman Coding, Kruskal MST)
+
+## สถาปัตยกรรมและกลไกการทำงาน
+
+```mermaid
+flowchart TB
+  P["Optimization Problem"] --> Sub{"Optimal Substructure?"}
+  Sub -->|"Yes"| Gr{"Greedy Choice holds?"}
+  Gr -->|"Yes"| Greedy["Greedy Algorithm\n(No backtracking, fast)"]
+  Gr -->|"No"| DP["Dynamic Programming\n(Memoization / Tabulation)"]
+```
+
+## ตารางเปรียบเทียบและข้อมูลอ้างอิง
+
+| มิติ | Divide & Conquer | Dynamic Programming | Greedy |
+| :--- | :--- | :--- | :--- |
+| **ลักษณะปัญหาย่อย** | **ไม่ซ้อนทับ** (อิสระต่อกัน) | **ซ้อนทับ** (Overlapping) | เลือกหนึ่งทางแล้วลดปัญหา |
+| **การย้อน/เก็บผลลัพธ์** | ไม่ต้องเก็บ Cache | เก็บใน Memo/Table | ไม่ต้องเก็บทางเลือกอื่น |
+| **การรับประกันคำตอบ** | ถูกต้องเสมอ | **รับประกัน Global Optimum** | ต้องพิสูจน์ก่อน (เช่น Exchange Argument) |
+| **ตัวอย่างคลาสสิก** | Merge Sort, Quicksort | 0/1 Knapsack, LCS, Edit Distance | Fractional Knapsack, Interval Scheduling, Dijkstra |
+
+## ข้อพิจารณาในระบบ Production
+
+<Callout type="warn" title="ข้อผิดพลาดของการใช้ Greedy กับปัญหาที่ต้องใช้ DP">
+  ปัญหาคลาสสิกที่มักเลือกผิดคือ **Coin Change** (เช่น เหรียญ `{1, 3, 4}` ต้องการทอน `6`) หากใช้ Greedy จะเลือก `4 + 1 + 1` (3 เหรียญ) ทั้งที่คำตอบที่ดีที่สุดคือ `3 + 3` (2 เหรียญ) ในระบบ Pricing, Scheduling หรือ Bin Packing ควรตรวจสอบก่อนเสมอว่า Local Optimum นำไปสู่ Global Optimum จริงหรือไม่
+</Callout>
+
+## คำถามทบทวนความเข้าใจ
+
+1. **คำถาม:** **Memoization** และ **Tabulation** แตกต่างกันอย่างไรในเชิงการจัดการหน่วยความจำและ Stack
+   - **คำตอบ:** Memoization เป็น **Top-Down (Recursive)** ซึ่งคำนวณเฉพาะสถานะที่จำเป็นแต่มี Call Stack Overhead ส่วน Tabulation เป็น **Bottom-Up (Iterative)** ซึ่งไม่เสี่ยง Stack Overflow และมักปรับลดพื้นที่หน่วยความจำ (Space Optimization) ได้ง่ายกว่า
+2. **คำถาม:** เหตุใด **Merge Sort** จึงจัดเป็น **Divide & Conquer** ไม่ใช่ **Dynamic Programming**
+   - **คำตอบ:** เนื่องจากปัญหาย่อยทั้งสองครึ่งของ Merge Sort **ไม่ซ้อนทับกัน** จึงไม่มีการคำนวณซ้ำให้เก็บ Cache
+3. **คำถาม:** สองคุณสมบัติใดที่บ่งชี้ว่าปัญหาสามารถแก้ด้วย **Dynamic Programming** ได้
+   - **คำตอบ:** **Optimal Substructure** และ **Overlapping Subproblems**
+
+## หัวข้อที่เกี่ยวข้อง
+
+- [Big-O และการวิเคราะห์ความซับซ้อน](/th/docs/computer_science/foundations/dsa/big-o)
+- [อัลกอริทึมพื้นฐาน (Sorting, Searching, Graph)](/th/docs/computer_science/foundations/dsa/algorithms)
+- [คลาสความซับซ้อน P, NP และ NP-Complete (ToC)](/th/docs/computer_science/foundations/toc/complexity)

@@ -1,23 +1,73 @@
 ---
-title: "Process & Thread"
-description: "สรุปความแตกต่างของ Process, Thread และ Context Switching"
+title: "Process, Thread และ Coroutine"
+description: "เปรียบเทียบโครงสร้างของ Process, OS Thread และ Goroutine/Async Task พร้อมแผนภาพ Memory Layout และต้นทุน Context Switching"
 ---
 
-# Process & Thread (สรุปด่วน)
+import { Callout } from 'fumadocs-ui/components/callout';
 
-## 1. Process
-Process คือ Program ที่กำลังทำงานอยู่ (Executing) ใน Memory
-- **Resource Allocation:** แต่ละ Process จะได้รับ Memory Space ของตัวเอง (Isolated) ถ้าระบบล่ม จะไม่กระทบ Process อื่น
-- **Process Control Block (PCB):** Data Structure ที่ OS ใช้เก็บสถานะของ Process (เช่น State, Program Counter, CPU Registers, Memory Limits)
-- **States:** `New` -> `Ready` -> `Running` -> `Waiting/Blocked` -> `Terminated`
+## แนวคิดหลัก (Core Concepts)
 
-## 2. Thread
-Thread คือหน่วยการประมวลผลย่อยที่อยู่ภายใน Process
-- **Shared Resources:** Thread ที่อยู่ภายใน Process เดียวกันจะใช้ Memory Space (Code, Data, Heap) ร่วมกัน แต่จะมี Stack และ Register เป็นของตัวเอง
-- **ข้อดี:** การสร้าง (Creation) และการสลับ (Switching) ใช้ Resource น้อยกว่า Process มาก
-- **ข้อควรระวัง:** เนื่องจากการแชร์ Memory ทำให้เสี่ยงต่อการเกิด Race Condition หากไม่จัดการ Synchronization ให้ดี
+- **Process** เป็นหน่วยของ **Resource Isolation** โดยแต่ละโปรเซสมี Virtual Address Space, File Descriptor Table และ PID แยกขาดจากกัน ข้อผิดพลาดในโปรเซสหนึ่งจะไม่ส่งผลต่อโปรเซสอื่นโดยตรง
+- **OS Thread** เป็นหน่วยของ **CPU Scheduling** โดยหลาย Thread ภายใน Process เดียวกันจะ **แชร์ Code, Data, Heap และ Open Files** แต่มี Stack และ Registers แยกเป็นของตนเอง
+- **Goroutine / Async Task (User-space Concurrency):** จัดการการทำงานโดย Language Runtime ในระดับ User Space (M:N Scheduling หรือ Event Loop) ใช้พื้นที่ Stack เริ่มต้นขนาดเล็กและสลับบริบทงานได้โดยไม่ต้องเรียก Kernel Syscall
+- **ต้นทุน Context Switching:** การสลับ Process มีต้นทุนสูงสุด (ต้องสลับ Page Table และล้าง TLB) รองลงมาคือ Thread และต่ำที่สุดคือ Coroutine หรือ Async Task
 
-## 3. Context Switching
-กระบวนการที่ CPU หยุดการทำงานของ Process/Thread หนึ่ง เพื่อเปลี่ยนไปทำงานอีกตัวหนึ่ง
-- **กลไก:** OS จะทำการบันทึกสถานะปัจจุบันลงใน PCB (หรือ TCB สำหรับ Thread) และโหลดสถานะของคิวถัดไปขึ้นมา
-- **Overhead:** เป็น Operation ที่มีค่าใช้จ่าย (Cost) สูง เพราะ CPU ไม่ได้ทำ Computation จริงๆ ระหว่างการสลับ Context (Thread จะมี Overhead น้อยกว่า Process)
+## สถาปัตยกรรมและกลไกการทำงาน
+
+```mermaid
+flowchart TB
+  subgraph Process["Process (Isolated Virtual Address Space)"]
+    direction TB
+    Shared["Shared: Code (Text) | Data / BSS | Heap | File Descriptors"]
+    subgraph T1["Thread 1"]
+      S1["Stack + Registers + PC"]
+    end
+    subgraph T2["Thread 2"]
+      S2["Stack + Registers + PC"]
+    end
+    Shared --- T1
+    Shared --- T2
+  end
+
+  subgraph Runtime["User-Space Runtime (Go / Node / Bun)"]
+    G["Thousands of Goroutines / Async Tasks\n(multiplexed onto a few OS Threads)"]
+  end
+
+  T1 -.->|"runs M:N scheduler"| G
+```
+
+## ตารางเปรียบเทียบและข้อมูลอ้างอิง
+
+| คุณสมบัติ | Process | OS Thread | Goroutine / Async Task |
+| :--- | :--- | :--- | :--- |
+| **การแยกหน่วยความจำ** | แยกขาด (Address Space เฉพาะตัว) | แชร์ Heap, Data และ FDs | แชร์ Heap, Data และ FDs |
+| **ขนาด Stack เริ่มต้น** | ~8 MB (Linux virtual) | ~1-8 MB (ค่าเริ่มต้นของ OS) | ~2-4 KB (ขยายขนาดได้) หรือ state machine |
+| **ผู้จัดตารางงาน** | OS Kernel (Preemptive) | OS Kernel (Preemptive) | Language Runtime (M:N / Cooperative) |
+| **ต้นทุน Context Switch** | สูง (สลับ `CR3` Page Table, TLB flush) | ปานกลาง (บันทึก Registers และเข้าสู่ Kernel) | ต่ำมาก (สลับสถานะใน User Space) |
+| **การสื่อสาร (IPC)** | Pipe, Socket, Shared Memory | Shared Heap (ร่วมกับ Mutex/Channel) | Channel / Promise / Queue |
+| **ความเสี่ยงหลัก** | ใช้หน่วยความจำสูง และการสื่อสารช้า | Race Condition และ Deadlock | Blocking call ทำให้ Event Loop หยุดชะงัก |
+
+### Kernel Mode เปรียบเทียบกับ User Mode
+- **User Mode:** สิทธิ์การทำงานมาตรฐานของแอปพลิเคชัน ไม่สามารถเข้าถึงฮาร์ดแวร์ได้โดยตรง
+- **Kernel Mode:** สิทธิ์ระดับระบบปฏิบัติการ ทำงานเมื่อเกิด **System Call** (`read`, `write`, `epoll_wait`), Interrupt หรือ Page Fault ซึ่งมีต้นทุนจากการสลับโหมด
+
+## ข้อพิจารณาในระบบ Production
+
+<Callout type="warn" title="ผลกระทบของ Blocking Work บน Event Loop">
+  ใน Runtime ที่อาศัย Event Loop เช่น Node.js, Bun หรือ FastAPI (async) การประมวลผลที่ใช้ CPU หนัก (เช่น synchronous hashing หรือการแปลง JSON ขนาดใหญ่) รวมถึงการทำ Blocking File I/O ภายใน async handler จะทำให้ Event Loop ไม่สามารถรับคำขออื่นได้ ส่งผลให้ค่า `p99` Latency สูงขึ้นอย่างมาก แนวทางที่ถูกต้องคือแยกงาน CPU-bound ไปยัง Worker Thread หรือ Subprocess และใช้งาน Non-blocking I/O สำหรับงานเครือข่าย
+</Callout>
+
+## คำถามทบทวนความเข้าใจ
+
+1. **คำถาม:** หาก Thread หนึ่งเกิดข้อผิดพลาด `Segmentation Fault` จะส่งผลกระทบต่อ Thread อื่นใน Process เดียวกันหรือไม่
+   - **คำตอบ:** **ส่งผลกระทบทั้งหมด** เนื่องจากระบบปฏิบัติการจะส่งสัญญาณ `SIGSEGV` เพื่อยุติการทำงานของทั้ง Process เพราะทุก Thread แชร์ Address Space เดียวกัน
+2. **คำถาม:** เหตุใด Process Context Switch จึงมีต้นทุนสูงกว่า Thread Context Switch
+   - **คำตอบ:** เนื่องจากการสลับ Process จำเป็นต้องเปลี่ยน **Page Table Base Register (`CR3`)** ทำให้รายการใน **TLB** เดิมไม่สามารถใช้งานต่อได้และเกิด TLB miss เพิ่มขึ้น
+3. **คำถาม:** บริการประเภท I/O-bound อย่าง API Gateway รองรับการเชื่อมต่อพร้อมกันจำนวนมากโดยไม่ต้องสร้าง OS Thread ตามจำนวนการเชื่อมต่อได้อย่างไร
+   - **คำตอบ:** ใช้กลไก **I/O Multiplexing (`epoll` / `kqueue`)** ร่วมกับ Non-blocking Sockets และ Event Loop หรือ User-space Scheduler
+
+## หัวข้อที่เกี่ยวข้อง
+
+- [CPU Scheduling และสถานะของ Process](/th/docs/computer_science/systems/os/cpu-scheduling)
+- [Concurrency และ Synchronization](/th/docs/computer_science/systems/os/concurrency)
+- [Sockets, epoll และ Event Loop](/th/docs/computer_science/systems/os-network-bridge/sockets-epoll-event-loop)

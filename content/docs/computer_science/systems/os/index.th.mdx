@@ -1,50 +1,90 @@
 ---
 title: "Operating Systems (OS)"
-description: "ทบทวนพื้นฐานระบบปฏิบัติการ การจัดการโปรเซส Concurrency และหน่วยความจำ"
+description: "เอกสารอ้างอิงพื้นฐานระบบปฏิบัติการ ครอบคลุม Process/Thread, CPU Scheduling, การจัดการหน่วยความจำและ TLB, Concurrency, Deadlock และ Filesystem/I/O"
 ---
 
 import { Callout } from 'fumadocs-ui/components/callout';
-import { ArrowRightLeft, Cpu, HardDrive, Layers, TerminalSquare } from 'lucide-react';
+import { Activity, ArrowRightLeft, Cpu, Database, FileText, HardDrive, Layers, Lock, Shield, TerminalSquare } from 'lucide-react';
 
-<Callout title="Quick Review" type="info">
-  หมวดหมู่นี้ออกแบบมาเพื่อการอ่านทบทวน (Cheat Sheet) สรุปทฤษฎี Operating Systems (OS) ระดับแกนกลางที่เป็นรากฐานของการทำ Backend และ System Architecture
+<Callout title="เอกสารอ้างอิงพื้นฐาน (Execution -> Memory -> Concurrency -> I/O)" type="info">
+  เนื้อหาในหมวดนี้เรียงลำดับตั้งแต่การประมวลผลระดับโปรเซส การจัดการหน่วยความจำ การควบคุม Concurrency จนถึงระบบไฟล์และ I/O พร้อมแผนภาพและข้อพิจารณาสำหรับระบบ Production
 </Callout>
 
-## หัวข้อหลัก
+## ลำดับการศึกษาที่แนะนำ
 
-Operating Systems คือ System Software ที่ทำหน้าที่จัดการ Hardware และ Software Resources ของคอมพิวเตอร์ และทำหน้าที่เป็นตัวกลางควบคุมระหว่าง User Programs กับ Hardware
+```mermaid
+flowchart LR
+  A["1. Process & Thread"] --> B["2. CPU Scheduling"]
+  B --> C["3. Memory & TLB"]
+  C --> D["4. Concurrency"]
+  D --> E["5. Deadlock"]
+  E --> F["6. Filesystem & I/O"]
+  F --> F2["7. Storage Reliability"]
+  F2 --> F3["8. Boot & OS Security"]
+  F3 --> G["Labs & Bridge Tracks"]
+```
 
-เลือกหัวข้อที่ต้องการทบทวน:
+## หัวข้อทั้งหมด
 
 <Cards>
   <Card
     href="/th/docs/computer_science/systems/os/process-thread"
-    title="Process & Thread"
+    title="1. Process, Thread และ Coroutine"
     icon={<Cpu />}
-    description="ความแตกต่างระหว่าง Process และ Thread, Context Switching และ PCB"
+    description="โครงสร้าง Memory Layout การจัดตารางแบบ M:N และต้นทุน Context Switching"
   />
   <Card
-    href="/th/docs/computer_science/systems/os/concurrency"
-    title="Concurrency & Synchronization"
-    icon={<Layers />}
-    description="Mutex, Semaphore, Deadlock และ Race Condition"
+    href="/th/docs/computer_science/systems/os/cpu-scheduling"
+    title="2. CPU Scheduling และสถานะของ Process"
+    icon={<Activity />}
+    description="Process State Machine อัลกอริทึม RR/SJF/CFS และปัญหา cgroups Throttling"
   />
   <Card
     href="/th/docs/computer_science/systems/os/memory-management"
-    title="Memory Management"
+    title="3. การจัดการหน่วยความจำ, Paging และ TLB"
     icon={<HardDrive />}
-    description="Virtual Memory, Paging, Segmentation และ Cache"
+    description="Virtual Memory, Page Fault, RSS เทียบกับ VIRT และ OOM Killer"
+  />
+  <Card
+    href="/th/docs/computer_science/systems/os/concurrency"
+    title="4. Concurrency และ Synchronization"
+    icon={<Layers />}
+    description="Race Condition, Mutex, RWMutex, Semaphore และ Atomic CAS"
+  />
+  <Card
+    href="/th/docs/computer_science/systems/os/deadlock"
+    title="5. Deadlock และการกู้คืนระบบ"
+    icon={<Lock />}
+    description="เงื่อนไข Coffman 4 ประการ Resource Allocation Graph และ Lock Ordering"
+  />
+  <Card
+    href="/th/docs/computer_science/systems/os/filesystem-io"
+    title="6. Filesystem, Inodes และแบบจำลอง I/O"
+    icon={<FileText />}
+    description="VFS, inode/dentry, Page Cache, Direct I/O และภาพรวม epoll"
+  />
+  <Card
+    href="/th/docs/computer_science/systems/os/storage-reliability"
+    title="7. Disk Scheduling, RAID และ Journaling"
+    icon={<Database />}
+    description="อัลกอริทึมจัดคิวดิสก์ ระดับ RAID 0/1/5/10 รวมถึง Journaling และ Copy-on-Write"
+  />
+  <Card
+    href="/th/docs/computer_science/systems/os/boot-and-security"
+    title="8. Boot Process และความปลอดภัยระดับ OS"
+    icon={<Shield />}
+    description="ลำดับบูต UEFI/Kernel/PID 1 และกลไก Capabilities, Namespaces, seccomp"
   />
   <Card
     href="/th/docs/computer_science/systems/os/labs/deadlock"
-    title="ห้องทดลอง (Interactive Labs)"
+    title="Lab: The Infinite Freeze"
     icon={<TerminalSquare />}
-    description="ฝึกแก้ปัญหาจากสถานการณ์จำลอง (Problem-Based): The Infinite Freeze (สภาวะทางตัน)"
+    description="ฝึกวิเคราะห์และแก้ไขปัญหา Deadlock จากสถานการณ์จำลอง"
   />
   <Card
     href="/th/docs/computer_science/systems/os-network-bridge"
-    title="OS x Network in Production"
+    title="Bridge: OS x Network"
     icon={<ArrowRightLeft />}
-    description="เชื่อมทฤษฎี File Descriptors, Socket Buffers และ Event Loop เข้ากับระบบ Network ใน Production จริง"
+    description="เชื่อมโยง File Descriptors, Socket Buffers และ epoll เข้ากับระบบ Production"
   />
 </Cards>

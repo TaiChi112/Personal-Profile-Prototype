@@ -1,0 +1,67 @@
+---
+title: "Routing, ARP และ Switching"
+description: "เปรียบเทียบบทบาทของ MAC กับ IP กระบวนการ ARP Resolution ความแตกต่างระหว่าง Switch และ Router รวมถึงหลักการ Longest Prefix Match และ BGP"
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+
+## แนวคิดหลัก (Core Concepts)
+
+- **IP Address ระบุปลายทางแบบ End-to-End** ตลอดเส้นทาง ส่วน **MAC Address เปลี่ยนทุก Hop** เพื่อส่งต่อ Frame ไปยังโหนดถัดไปภายในวงเครือข่ายท้องถิ่นเดียวกัน
+- **ARP (Address Resolution Protocol)** เชื่อมโยงข้อมูลระหว่าง L3 กับ L2 โดยส่ง Broadcast เพื่อสอบถาม MAC Address ของหมายเลข IP ปลายทางในวง LAN แล้วบันทึกผลไว้ใน ARP Cache
+- **Switch (L2)** ส่งต่อ Frame ภายใน Subnet เดียวกันจาก MAC Table ส่วน **Router (L3)** เชื่อมต่อระหว่างต่าง Subnet โดยเลือกเส้นทางตามกฎ **Longest Prefix Match (LPM)**
+- **BGP (Border Gateway Protocol)** เป็นโปรโตคอลแลกเปลี่ยนเส้นทางหลักของอินเทอร์เน็ตระหว่าง Autonomous Systems (เช่น ISP และผู้ให้บริการคลาวด์)
+
+## สถาปัตยกรรมและกลไกการทำงาน
+
+```mermaid
+sequenceDiagram
+  participant H as Host A (10.0.1.10)
+  participant SW as L2 Switch
+  participant R as Default Gateway (10.0.1.1)
+
+  Note over H,R: Host A wants to reach 198.51.100.20 (outside /24)
+  H->>H: Check subnet -> external IP -> send to Gateway 10.0.1.1
+  H->>SW: ARP Request (Broadcast FF:FF:FF:FF:FF:FF): Who has 10.0.1.1?
+  SW->>R: Flood broadcast frame
+  R-->>H: ARP Reply (Unicast): 10.0.1.1 is AA:BB:CC:11:22:33
+  H->>H: Cache entry in ARP table (`ip neigh`)
+  H->>R: L2 Frame (dst MAC=Gateway) + L3 Packet (dst IP=198.51.100.20)
+```
+
+## ตารางเปรียบเทียบและข้อมูลอ้างอิง
+
+| คุณสมบัติ | L2 Switch | L3 Router |
+| :--- | :--- | :--- |
+| **ขอบเขตการทำงาน** | ภายใน Subnet / VLAN เดียวกัน | ข้าม Subnet / ข้ามเครือข่าย |
+| **ข้อมูลที่ใช้ตัดสินใจ** | `MAC Address` (48-bit) | `IP Address` (32-bit / 128-bit) |
+| **ตารางอ้างอิง** | CAM / MAC Address Table | Routing Table (`ip route`) |
+| **การจัดการ Broadcast** | ส่งต่อออกทุกพอร์ตภายใน VLAN | **จำกัดขอบเขต Broadcast Domain** (ไม่ส่งข้าม) |
+| **การปรับแก้ Header** | ไม่แก้ไข IP หรือ MAC | เขียน L2 Header ใหม่ทุก Hop และลดค่า `TTL` ลง 1 |
+
+### การเลือกเส้นทางแบบ Longest Prefix Match (LPM)
+หาก Routing Table มีหลายรายการที่ตรงกับปลายทาง `10.0.1.42`:
+- `0.0.0.0/0` (Default Gateway) — ตรงกัน 0 บิต
+- `10.0.0.0/16` — ตรงกัน 16 บิต
+- `10.0.1.0/24` — ตรงกัน 24 บิต (**ถูกเลือกใช้งาน** เนื่องจากมีความเจาะจงมากที่สุด)
+
+## ข้อพิจารณาในระบบ Production
+
+<Callout type="warn" title="Default Route และปัญหา Asymmetric Routing">
+  ในสภาพแวดล้อมที่มีหลาย Network Interface เช่น VPN (WireGuard/Tailscale) หรือ Kubernetes CNI ปัญหาที่พบบ่อยคือ **Asymmetric Routing** (เส้นทางขาไปออกผ่าน Interface A แต่ขากลับเข้าทาง Interface B) ซึ่งทำให้ Stateful Firewall ทิ้งแพ็กเก็ตโดยไม่มีข้อความแจ้งเตือน นอกจากนี้ หาก Route Table ของ Subnet ไม่ได้ชี้ `0.0.0.0/0` ไปยัง NAT Gateway หรือ Internet Gateway แอปพลิเคชันจะไม่สามารถเชื่อมต่อบริการภายนอกได้
+</Callout>
+
+## คำถามทบทวนความเข้าใจ
+
+1. **คำถาม:** เมื่อแพ็กเก็ตเดินทางผ่าน Router 3 ตัว ฟิลด์ `Source IP` และ `Destination MAC` ฟิลด์ใดเปลี่ยนแปลงในทุก Hop
+   - **คำตอบ:** **Destination MAC** (และ Source MAC) เปลี่ยนแปลงในทุก Hop เพื่อส่งไปยัง Router ถัดไป ส่วน `Source IP` และ `Destination IP` คงเดิม (ยกเว้นกรณีผ่าน NAT)
+2. **คำถาม:** ฟิลด์ `TTL` (Time To Live) ใน IP Header มีวัตถุประสงค์ใด
+   - **คำตอบ:** เพื่อป้องกัน **Routing Loop** ที่อาจทำให้แพ็กเก็ตวนซ้ำไม่สิ้นสุด โดยค่า TTL จะลดลง 1 ในทุก Router และหากเหลือ 0 แพ็กเก็ตจะถูกทิ้งพร้อมส่ง ICMP Time Exceeded กลับ
+3. **คำถาม:** บนระบบ Linux ใช้คำสั่งใดตรวจสอบ ARP Cache และ Routing Table
+   - **คำตอบ:** ใช้ `ip neigh` สำหรับตรวจสอบ ARP Cache และ `ip route` สำหรับตรวจสอบ Routing Table
+
+## หัวข้อที่เกี่ยวข้อง
+
+- [IP, CIDR Subnetting และ NAT](/th/docs/computer_science/systems/cn/ip-cidr-nat)
+- [OSI Model และ TCP/IP Encapsulation](/th/docs/computer_science/systems/cn/osi-model)
+- [Sockets, epoll และ Event Loop](/th/docs/computer_science/systems/os-network-bridge/sockets-epoll-event-loop)

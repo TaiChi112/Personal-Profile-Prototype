@@ -1,51 +1,84 @@
 ---
 title: "Computer Architecture (COA)"
-description: "ทบทวนสถาปัตยกรรมคอมพิวเตอร์ กลไกของ CPU และ Memory Hierarchy"
+description: "เอกสารอ้างอิงพื้นฐานสถาปัตยกรรมคอมพิวเตอร์ ครอบคลุม Data Representation, CPU Cycle, ISA/Stack/Heap, Memory Hierarchy, Cache Locality และ Pipelining"
 ---
 
 import { Callout } from 'fumadocs-ui/components/callout';
+import { Binary, Cpu, Grid, HardDrive, Layers, Microchip, TerminalSquare, ToggleLeft, Workflow } from 'lucide-react';
 
-
-
-
-import { TerminalSquare } from 'lucide-react';
-
-
-import { Cpu, Microchip, Layers } from 'lucide-react';
-
-<Callout title="Quick Review" type="info">
-  สรุปหลักการทำงานระดับ Hardware ที่ Engineer ควรรู้ เพื่อให้สามารถเขียน Software ที่ Optimize ประสิทธิภาพได้สูงสุด
+<Callout title="เอกสารอ้างอิงพื้นฐาน (Bits -> CPU -> Memory -> Pipeline)" type="info">
+  เนื้อหาในหมวดนี้จัดโครงสร้างจากระดับการแทนข้อมูล โครงสร้างหน่วยประมวลผล ลำดับชั้นหน่วยความจำ จนถึงการทำงานแบบสายพาน พร้อมแผนภาพและข้อพิจารณาด้านประสิทธิภาพในระบบ Production
 </Callout>
 
-# Computer Organization & Architecture
+## ลำดับการศึกษาที่แนะนำ
 
-ศาสตร์ที่ว่าด้วยโครงสร้างภายในของระบบคอมพิวเตอร์ การทำงานร่วมกันระหว่าง CPU, Memory และ I/O Devices
+```mermaid
+flowchart LR
+  A0["1. Digital Logic"] --> A["2. Data Representation"]
+  A --> B["3. CPU Architecture"]
+  B --> C["4. ISA, Stack & Heap"]
+  C --> C2["5. Hardware I/O & Assembly"]
+  C2 --> D["6. Memory Hierarchy"]
+  D --> E["7. Cache Locality"]
+  E --> F["8. Pipelining & Hazards"]
+  F --> G["Lab: Hazard Crisis"]
+```
 
-เลือกหัวข้อที่ต้องการทบทวน:
+## หัวข้อทั้งหมด
 
 <Cards>
-  <Card 
-    href="/en/docs/computer_science/systems/coa/cpu-architecture" 
-    title="CPU Architecture" 
+  <Card
+    href="/th/docs/computer_science/systems/coa/digital-logic"
+    title="1. Digital Logic และ Boolean Algebra"
+    icon={<ToggleLeft />}
+    description="Logic Gates, Half/Full Adder, Multiplexer และ Latch/Flip-Flop"
+  />
+  <Card
+    href="/th/docs/computer_science/systems/coa/data-representation"
+    title="2. การแทนข้อมูลและ IEEE 754"
+    icon={<Binary />}
+    description="Two's Complement, Overflow, ข้อจำกัดทศนิยม IEEE 754 และ Endianness"
+  />
+  <Card
+    href="/th/docs/computer_science/systems/coa/cpu-architecture"
+    title="3. CPU Architecture และ Instruction Cycle"
     icon={<Cpu />}
-    description="ส่วนประกอบของ CPU, Instruction Cycle และวงจร ALU" 
+    description="ALU/CU/Registers วงจร Fetch-Decode-Execute Von Neumann กับ Harvard และ CISC กับ RISC"
   />
-  <Card 
-    href="/en/docs/computer_science/systems/coa/memory-hierarchy" 
-    title="Memory Hierarchy" 
+  <Card
+    href="/th/docs/computer_science/systems/coa/isa-stack-heap"
+    title="4. ISA, Calling Convention และ Stack/Heap"
+    icon={<Workflow />}
+    description="Registers โครงสร้าง Stack Frame การจัดสรร Heap และ Stack Overflow"
+  />
+  <Card
+    href="/th/docs/computer_science/systems/coa/hardware-io-assembly"
+    title="5. Hardware I/O, DMA และพื้นฐาน Assembly"
+    icon={<HardDrive />}
+    description="Polling เทียบกับ Interrupt และ DMA, MMIO รวมถึง Addressing Modes"
+  />
+  <Card
+    href="/th/docs/computer_science/systems/coa/memory-hierarchy"
+    title="6. Memory Hierarchy และ Latency Numbers"
     icon={<Layers />}
-    description="ลำดับชั้นหน่วยความจำ Cache L1/L2/L3 และ RAM" 
+    description="L1/L2/L3, RAM, NVMe SSD, Network Latency และการคำนวณ AMAT"
   />
-  <Card 
-    href="/en/docs/computer_science/systems/coa/pipelining" 
-    title="Pipelining & Hazards" 
+  <Card
+    href="/th/docs/computer_science/systems/coa/cache-locality"
+    title="7. Cache Locality และ False Sharing"
+    icon={<Grid />}
+    description="Spatial/Temporal Locality, Cache Line 64B และปัญหา False Sharing บน Multi-Core"
+  />
+  <Card
+    href="/th/docs/computer_science/systems/coa/pipelining"
+    title="8. Pipelining และ Pipeline Hazards"
     icon={<Microchip />}
-    description="การประมวลผลคำสั่งแบบขนาน และปัญหา Hazards ที่เกิดขึ้น" 
+    description="5-Stage Pipeline, Structural/Data/Control Hazards, Forwarding และ Branch Prediction"
   />
-  <Card 
+  <Card
     href="/th/docs/computer_science/systems/coa/labs/pipelining-hazard"
-    title="ห้องทดลอง (Interactive Labs)"
+    title="Lab: Pipelining Hazard"
     icon={<TerminalSquare />}
-    description="ฝึกแก้ปัญหาจากสถานการณ์จำลอง (Problem-Based) ด้วย Socratic AI Prompts"
+    description="ฝึกวิเคราะห์และแก้ไขปัญหา Pipeline Stall จากสถานการณ์จำลอง"
   />
 </Cards>

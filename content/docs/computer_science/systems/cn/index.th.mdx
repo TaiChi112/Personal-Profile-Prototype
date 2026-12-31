@@ -1,50 +1,90 @@
 ---
 title: "Computer Networks (CN)"
-description: "ทบทวนพื้นฐานระบบเครือข่าย OSI Model และ Protocols"
+description: "เอกสารอ้างอิงพื้นฐานระบบเครือข่ายตั้งแต่ L1 ถึง L7 ครอบคลุม OSI Model, IP/CIDR/NAT, Routing/ARP, TCP/UDP, TLS 1.3, HTTP/DNS และ Congestion Control"
 ---
 
 import { Callout } from 'fumadocs-ui/components/callout';
-import { ArrowRightLeft, Globe, Layers, Network, TerminalSquare } from 'lucide-react';
+import { ArrowRightLeft, Gauge, Globe, Layers, Lock, Network, Route, Server, Share2, TerminalSquare } from 'lucide-react';
 
-<Callout title="Quick Review" type="info">
-  สรุปหลักการเชื่อมต่อและส่งข้อมูลข้ามเครือข่ายที่เป็นรากฐานของ Internet และ Web Architecture
+<Callout title="เอกสารอ้างอิงพื้นฐาน (Bottom-Up -> Production)" type="info">
+  เนื้อหาในหมวดนี้จัดโครงสร้างจากระดับชั้นเครือข่ายล่างขึ้นบน พร้อมแนวคิดหลัก แผนภาพสถาปัตยกรรม ตารางอ้างอิง ข้อพิจารณาในระบบ Production และคำถามทบทวนความเข้าใจ
 </Callout>
 
-## หัวข้อหลัก
+## ลำดับการศึกษาที่แนะนำ
 
-Computer Networks คือศาสตร์ที่ว่าด้วยการเชื่อมโยงระบบคอมพิวเตอร์เข้าด้วยกันเพื่อสื่อสารและแลกเปลี่ยนข้อมูลอย่างถูกต้องและเชื่อถือได้
+```mermaid
+flowchart LR
+  A["1. OSI & Encapsulation"] --> B["2. IP, CIDR & NAT"]
+  B --> C["3. Routing & ARP"]
+  C --> C2["4. DHCP, ICMP & LAN"]
+  C2 --> D["5. TCP & UDP"]
+  D --> E["6. TLS 1.3 & mTLS"]
+  E --> F["7. HTTP & DNS"]
+  F --> G["8. Congestion & HTTP/3"]
+  G --> H["Labs & OS-Network Bridge"]
+```
 
-เลือกหัวข้อที่ต้องการทบทวน:
+## หัวข้อทั้งหมด
 
 <Cards>
   <Card
     href="/th/docs/computer_science/systems/cn/osi-model"
-    title="OSI Model"
+    title="1. OSI Model และ Encapsulation"
     icon={<Layers />}
-    description="โมเดล 7 เลเยอร์มาตรฐานที่ใช้แบ่งหน้าที่การทำงานของระบบ Network"
+    description="แบบจำลอง 7 เลเยอร์ หน่วยข้อมูล PDU และเครื่องมือ CLI สำหรับตรวจสอบระบบ"
+  />
+  <Card
+    href="/th/docs/computer_science/systems/cn/ip-cidr-nat"
+    title="2. IP, CIDR และ NAT"
+    icon={<Share2 />}
+    description="IPv4/IPv6 การคำนวณ Subnetting ช่วง Private IP และกลไก NAPT"
+  />
+  <Card
+    href="/th/docs/computer_science/systems/cn/routing-arp"
+    title="3. Routing, ARP และ Switching"
+    icon={<Route />}
+    description="MAC เทียบกับ IP กระบวนการ ARP Resolution Switch เทียบกับ Router และ LPM"
+  />
+  <Card
+    href="/th/docs/computer_science/systems/cn/dhcp-icmp-lan-services"
+    title="4. DHCP, ICMP และบริการ LAN"
+    icon={<Server />}
+    description="วงจร DORA ของ DHCP การตรวจสอบด้วย ICMP รวมถึง VLAN และ STP"
   />
   <Card
     href="/th/docs/computer_science/systems/cn/tcp-udp"
-    title="TCP & UDP"
+    title="5. TCP และ UDP"
     icon={<ArrowRightLeft />}
-    description="ความแตกต่างของ Transport Layer, Three-way Handshake และ Reliability"
+    description="3-Way Handshake 4-Way Teardown สถานะ Socket และข้อจำกัดเชิงออกแบบ"
+  />
+  <Card
+    href="/th/docs/computer_science/systems/cn/tls-https"
+    title="6. TLS 1.3, HTTPS และ mTLS"
+    icon={<Lock />}
+    description="Hybrid Encryption การจับมือ 1-RTT Certificate Chain และ Mutual TLS"
   />
   <Card
     href="/th/docs/computer_science/systems/cn/http-dns"
-    title="HTTP & DNS"
+    title="7. HTTP และ DNS"
     icon={<Globe />}
-    description="กลไกของ Web Application, Domain Name System และ HTTP Status Codes"
+    description="Recursive DNS Resolution คุณสมบัติ Idempotency และ HTTP Status Codes"
+  />
+  <Card
+    href="/th/docs/computer_science/systems/cn/congestion-http-versions"
+    title="8. Congestion Control และ HTTP/3"
+    icon={<Gauge />}
+    description="Flow และ Congestion Control ปัญหา HOL Blocking และ HTTP/1.1 ถึง HTTP/3"
   />
   <Card
     href="/th/docs/computer_science/systems/cn/labs/tcp-handshake"
-    title="ห้องทดลอง (Interactive Labs)"
+    title="Lab: TCP Handshake"
     icon={<TerminalSquare />}
-    description="ฝึกแก้ปัญหาจากสถานการณ์จำลอง (Problem-Based) ด้วย Socratic AI Prompts"
+    description="ฝึกวิเคราะห์และแก้ปัญหาเครือข่ายจากสถานการณ์จำลอง"
   />
   <Card
     href="/th/docs/computer_science/systems/os-network-bridge"
-    title="OS x Network in Production"
+    title="Bridge: OS x Network"
     icon={<Network />}
-    description="เชื่อมทฤษฎีโปรโตคอลเครือข่ายเข้ากับ OS Sockets, Event Loop, Request Anatomy และ Failure Modes ใน Production"
+    description="เชื่อมโยง Sockets, epoll วงจร Request และ Failure Modes ในระบบ Production"
   />
 </Cards>

@@ -1,0 +1,62 @@
+---
+title: "CPU Scheduling และสถานะของ Process"
+description: "อธิบายแผนภาพสถานะของ Process การเปรียบเทียบ Preemptive กับ Non-preemptive อัลกอริทึม FCFS/SJF/Round Robin/CFS และปัญหา CPU Throttling ในคอนเทนเนอร์"
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+
+## แนวคิดหลัก (Core Concepts)
+
+- **CPU Scheduler** ทำหน้าที่จัดลำดับ Process หรือ Thread จาก **Ready Queue** เพื่อเข้าใช้งาน CPU Core โดยคำนึงถึงความสมดุลระหว่าง **Throughput**, **Turnaround Time**, **Response Time** และ **Fairness**
+- **Non-preemptive:** Process จะถือครอง CPU จนกว่าจะสิ้นสุดการทำงานหรือเข้าสู่สถานะรอ I/O เอง ส่วน **Preemptive:** ระบบปฏิบัติการสามารถขัดจังหวะผ่าน Timer Interrupt เพื่อสลับงานเมื่อครบกำหนด Time Quantum
+- **Linux CFS (Completely Fair Scheduler / EEVDF):** จัดสรรเวลา CPU ตามค่า `vruntime` เพื่อให้งานที่ใช้เวลาน้อยกว่าได้รับสิทธิ์ประมวลผลก่อน และรองรับการปรับระดับความสำคัญด้วย `nice`
+- **Container CPU Throttling:** ในสภาพแวดล้อมเช่น Kubernetes หรือ Cloud Run กลไก `cgroups` จะบังคับเพดาน CPU Quota ต่อรอบเวลา แม้โฮสต์จะมีกำลังประมวลผลเหลืออยู่
+
+## สถาปัตยกรรมและกลไกการทำงาน
+
+```mermaid
+stateDiagram-v2
+  [*] --> New
+  New --> Ready: admitted by OS
+  Ready --> Running: scheduler dispatch
+  Running --> Ready: time quantum expired (preempt)
+  Running --> Waiting: I/O request or lock wait
+  Waiting --> Ready: I/O complete / lock released
+  Running --> Terminated: exit()
+  Terminated --> [*]
+```
+
+## ตารางเปรียบเทียบและข้อมูลอ้างอิง
+
+| อัลกอริทึม | Preemptive | จุดเด่น | ข้อจำกัด / ความเสี่ยง |
+| :--- | :--- | :--- | :--- |
+| **FCFS (FIFO)** | No | โครงสร้างเรียบง่าย Overhead ต่ำ | **Convoy Effect** (งานสั้นต้องรอหลังงานขนาดใหญ่) |
+| **SJF / SRTF** | No / Yes | ค่าเฉลี่ย Waiting Time ต่ำที่สุดในทางทฤษฎี | ต้องทราบล่วงหน้าถึงระยะเวลางาน เสี่ยงต่อ **Starvation** |
+| **Round Robin (RR)** | Yes | Response Time สม่ำเสมอและเป็นธรรม | การกำหนด **Time Quantum** ไม่เหมาะสมจะลดประสิทธิภาพ |
+| **Priority Scheduling** | Both | งานสำคัญได้รับการประมวลผลก่อน | เสี่ยงต่อ Starvation (บรรเทาได้ด้วย **Aging**) |
+| **MLFQ / Linux CFS** | Yes | ปรับสมดุลระหว่างงาน I/O-bound และ CPU-bound | โครงสร้างซับซ้อนกว่า (เช่น Red-Black Tree / vruntime) |
+
+### ลักษณะของงาน I/O-Bound และ CPU-Bound
+- **I/O-Bound** (เช่น Web API, การสืบค้นฐานข้อมูล): ใช้ CPU ในช่วงสั้นๆ แล้วเข้าสู่สถานะ `Waiting` ควรได้รับลำดับความสำคัญสูงเพื่อรักษาการตอบสนองที่รวดเร็ว
+- **CPU-Bound** (เช่น การเข้ารหัสวิดีโอ, การคำนวณเมทริกซ์): ใช้ CPU ต่อเนื่องจนครบ Time Quantum เหมาะสำหรับการจัดตารางที่เน้น Throughput
+
+## ข้อพิจารณาในระบบ Production
+
+<Callout type="warn" title="CFS Quota Throttling กับ Tail Latency (p99)">
+  ใน Docker, Kubernetes หรือ Cloud Run หากกำหนด CPU Limit เช่น `0.5 vCPU` (`50ms / 100ms period`) แต่คอนเทนเนอร์มีหลาย Thread ประมวลผลพร้อมกันจนครบโควตา 50ms ภายใน 15ms แรก ตัว Kernel จะระงับการทำงานของคอนเทนเนอร์ในช่วง 85ms ที่เหลือ ส่งผลให้คำขอที่ควรตอบสนองใน 5ms กลายเป็น 90ms จึงควรติดตามเมตริก `nr_throttled` และกำหนดค่า CPU Limit ให้สอดคล้องกับระดับ Concurrency ของแอปพลิเคชัน
+</Callout>
+
+## คำถามทบทวนความเข้าใจ
+
+1. **คำถาม:** **Convoy Effect** เกิดขึ้นในอัลกอริทึมใด และส่งผลอย่างไรต่อระบบ
+   - **คำตอบ:** เกิดขึ้นใน **FCFS** เมื่องาน CPU-bound ขนาดใหญ่เข้าสู่ระบบก่อน ทำให้กลุ่มงาน I/O-bound ขนาดเล็กต้องรอคิวจนค่า Response Time เฉลี่ยแย่ลง
+2. **คำถาม:** เทคนิค **Aging** ใช้แก้ไขปัญหาใดใน Priority Scheduling
+   - **คำตอบ:** ใช้แก้ไขปัญหา **Starvation** โดยค่อยๆ ปรับเพิ่มระดับความสำคัญให้กับ Process ที่รออยู่ใน Ready Queue เป็นเวลานาน
+3. **คำถาม:** เหตุใดการตั้งค่า Time Quantum ใน Round Robin ให้เล็กเกินไปจึงลดประสิทธิภาพของระบบ
+   - **คำตอบ:** เนื่องจากระบบจะสูญเสียสัดส่วนเวลา CPU ไปกับ **Context Switch Overhead** มากกว่าเวลาที่ใช้ประมวลผลงานจริง
+
+## หัวข้อที่เกี่ยวข้อง
+
+- [Process, Thread และ Coroutine](/th/docs/computer_science/systems/os/process-thread)
+- [การจัดการหน่วยความจำ, Paging และ TLB](/th/docs/computer_science/systems/os/memory-management)
+- [Anatomy of a Production Request (cgroups)](/th/docs/computer_science/systems/os-network-bridge/anatomy-of-a-request)

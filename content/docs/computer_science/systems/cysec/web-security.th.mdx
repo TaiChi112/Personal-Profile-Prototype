@@ -1,10 +1,54 @@
-# สรุปความปลอดภัยเว็บ (Web Security)
+---
+title: "ความมั่นคงปลอดภัยของเว็บ (Web Security)"
+description: "สรุปช่องโหว่สำคัญตาม OWASP Top 10 ได้แก่ SQL Injection, XSS, CSRF, SSRF, Broken Access Control และมาตรการป้องกันเชิงสถาปัตยกรรม"
+---
 
-## แนวคิดหลัก
-* **OWASP Top 10**: เอกสารมาตรฐานสำหรับนักพัฒนาด้านความปลอดภัยของแอปพลิเคชันเว็บที่แสดงถึงความเสี่ยงด้านความปลอดภัยที่สำคัญที่สุด
-* **SQL Injection (SQLi)**: เกิดขึ้นเมื่อมีการแทรกคำสั่ง SQL ที่เป็นอันตรายลงในฟิลด์ป้อนข้อมูลเพื่อประมวลผล อาจนำไปสู่การรั่วไหล การแก้ไข หรือการทำลายข้อมูล ควรป้องกันด้วย Parameterized Queries
-* **Cross-Site Scripting (XSS)**: ผู้โจมตีแทรกสคริปต์ที่เป็นอันตรายลงในโค้ดของแอปพลิเคชันหรือเว็บไซต์ที่เชื่อถือได้ มักใช้เพื่อขโมยคุกกี้เซสชันหรือโทเค็น
-  * *Stored XSS*: โค้ดอันตรายจะถูกเก็บไว้อย่างถาวรบนเซิร์ฟเวอร์เป้าหมาย
-  * *Reflected XSS*: โค้ดอันตรายจะถูกส่งกลับทันทีโดยเว็บแอปพลิเคชัน
-  * *DOM-based XSS*: โค้ดอันตรายจะถูกทำงานเป็นผลมาจากการแก้ไขสภาพแวดล้อม DOM ในเบราว์เซอร์ของเหยื่อ
-* **Cross-Site Request Forgery (CSRF)**: บังคับให้ผู้ใช้ดำเนินการที่ไม่ต้องการในเว็บแอปพลิเคชันที่พวกเขาได้ตรวจสอบสิทธิ์ในปัจจุบัน ควรป้องกันด้วย Anti-CSRF Token
+import { Callout } from 'fumadocs-ui/components/callout';
+
+## แนวคิดหลัก (Core Concepts)
+
+- **Injection (SQLi / Command Injection):** เกิดจากการนำข้อมูลจากผู้ใช้มาต่อเป็นคำสั่งโดยตรง — ป้องกันได้ขาดด้วย **Parameterized Queries / Prepared Statements** และ ORM
+- **XSS (Cross-Site Scripting):** การฝังสคริปต์อันตรายให้รันในเบราว์เซอร์ของผู้ใช้รายอื่น — ป้องกันด้วย **Output Encoding**, **CSP (Content Security Policy)** และ Cookie แบบ **`HttpOnly`**
+- **CSRF (Cross-Site Request Forgery):** การหลอกเบราว์เซอร์ที่มี Session Cookie ส่งคำขอไม่พึงประสงค์ — ป้องกันด้วย **`SameSite=Lax/Strict`**, CSRF Token และการตรวจสอบ Origin/Host
+- **SSRF (Server-Side Request Forgery):** การหลอกเซิร์ฟเวอร์ให้ยิงคำขอไปยังเครือข่ายภายในหรือ Cloud Metadata (`169.254.169.254`) — ป้องกันด้วย Egress Allowlist และการบล็อก Private/Link-Local IPs
+
+## สถาปัตยกรรมและกลไกการทำงาน
+
+```mermaid
+flowchart LR
+  User["Untrusted User Input"] --> Val["1. Schema Validation (Zod)"]
+  Val --> AuthZ["2. Object-Level AuthZ Check (IDOR)"]
+  AuthZ --> DB["3. Parameterized Query (No string concat)"]
+  AuthZ --> Out["4. Output Encoding + CSP + Security Headers"]
+```
+
+## ตารางเปรียบเทียบและข้อมูลอ้างอิง
+
+| ช่องโหว่ | กลไกการโจมตี | แนวทางป้องกันหลัก |
+| :--- | :--- | :--- |
+| **SQL Injection** | แทรกไวยากรณ์ SQL ผ่านอินพุต | Parameterized Queries / Prepared Statements |
+| **XSS (Stored/Reflected/DOM)** | รัน JavaScript ใน Origin ของเหยื่อ | Auto-escaping, `DOMPurify` (ถ้าจำเป็นต้อง render HTML), CSP, `HttpOnly` cookie |
+| **CSRF** | ใช้ Session Cookie อัตโนมัติข้ามไซต์ | `SameSite=Lax/Strict`, CSRF Token |
+| **Broken Access Control / IDOR** | เปลี่ยน ID ใน URL/Body เพื่อเข้าถึงข้อมูลคนอื่น | ตรวจ **`ownerId`/`workspaceId`** ฝั่งเซิร์ฟเวอร์ทุกคำขอ |
+| **SSRF** | ส่ง URL ชี้ไปยัง `127.0.0.1` หรือ `169.254.169.254` | Blocklist private/NAT64/link-local IPs + DNS rebinding guard |
+
+## ข้อพิจารณาในระบบ Production
+
+<Callout type="warn" title="Broken Object-Level Authorization (IDOR) คือช่องโหว่ API อันดับต้นๆ">
+  การตรวจสอบเพียงว่าผู้ใช้ "ล็อกอินแล้ว" (`401` gate) ไม่เพียงพอ ทุก Endpoint ที่รับ `resourceId` ต้องตรวจสอบความเป็นเจ้าของหรือสิทธิ์ในระดับแถวข้อมูล (`WHERE id = $1 AND workspace_id = $2`) เสมอเพื่อป้องกันการดึงข้อมูลข้ามผู้ใช้หรือข้ามองค์กร
+</Callout>
+
+## คำถามทบทวนความเข้าใจ
+
+1. **คำถาม:** แอตทริบิวต์ **`HttpOnly`** และ **`SameSite`** ของ Cookie ช่วยป้องกันช่องโหว่ใดต่างกัน
+   - **คำตอบ:** **`HttpOnly`** ป้องกันไม่ให้ JavaScript (`document.cookie`) อ่าน Session Cookie (ลดความเสียหายจาก **XSS**) ส่วน **`SameSite`** จำกัดการส่ง Cookie ข้ามไซต์เพื่อป้องกัน **CSRF**
+2. **คำถาม:** เหตุใดการใช้ **Parameterized Query** จึงป้องกัน SQL Injection ได้ดีกว่าการกรองคำสำคัญอย่าง `DROP` หรือ `OR`
+   - **คำตอบ:** เพราะแยกส่วน **คำสั่ง SQL (Code)** ออกจาก **ข้อมูล (Data)** อย่างเด็ดขาดในระดับโปรโตคอลฐานข้อมูล ทำให้ข้อมูลผู้ใช้ไม่สามารถเปลี่ยนโครงสร้างคำสั่ง SQL ได้
+3. **คำถาม:** **IDOR (Insecure Direct Object Reference)** คืออะไร
+   - **คำตอบ:** คือช่องโหว่ที่แอปพลิเคชันอนุญาตให้ผู้ใช้เปลี่ยนตัวระบุข้อมูล (เช่น `/api/orders/102` -> `/api/orders/103`) และเข้าถึงข้อมูลของผู้อื่นได้เพราะขาดการตรวจสิทธิ์ระดับ Object ฝั่งเซิร์ฟเวอร์
+
+## หัวข้อที่เกี่ยวข้อง
+
+- [Lab: SQL Injection](/th/docs/computer_science/systems/cysec/labs/sql-injection)
+- [IAM, OAuth 2.0 และ OIDC](/th/docs/computer_science/systems/cysec/iam)
+- [IP, CIDR Subnetting และ NAT (SSRF)](/th/docs/computer_science/systems/cn/ip-cidr-nat)

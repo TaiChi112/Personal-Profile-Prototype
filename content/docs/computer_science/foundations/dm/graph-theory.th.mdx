@@ -1,28 +1,64 @@
 ---
-title: "Graph Theory"
-description: "สรุปทฤษฎีกราฟเบื้องต้น"
+title: "ทฤษฎีกราฟ (Graph Theory)"
+description: "อธิบายโครงสร้างกราฟ G = (V, E) ประเภทของกราฟ (Directed, Weighted, DAG, Bipartite) ทฤษฎีบท Handshaking Lemma การแทนกราฟ และสมบัติของ Tree"
 ---
 
-# Graph Theory (สรุปด่วน)
+import { Callout } from 'fumadocs-ui/components/callout';
 
-โครงสร้างข้อมูลที่แสดงความสัมพันธ์ระหว่างจุด (Nodes) และเส้น (Edges)
+## แนวคิดหลัก (Core Concepts)
 
-## 1. ประเภทของกราฟ
-- **Directed Graph (Digraph):** กราฟมีทิศทาง (เช่น Follower ใน Twitter)
-- **Undirected Graph:** กราฟไม่มีทิศทาง (เช่น Friends ใน Facebook)
-- **Weighted Graph:** กราฟมีน้ำหนักที่เส้น (เช่น แผนที่ Google Maps มีระยะทาง)
+- กราฟ **`G = (V, E)`** ประกอบด้วยเซตของโหนด (**Vertices `V`**) และเส้นเชื่อม (**Edges `E`**) เพื่อจำลองความสัมพันธ์ เช่น เครือข่ายคอมพิวเตอร์, Dependency Graph และ Social Graph
+- **Handshaking Lemma:** ผลรวมของ Degree ของทุกโหนดใน Undirected Graph เท่ากับ **`2|E|`** (ดังนั้นจำนวนโหนดที่มี Degree เป็นเลขคี่จะเป็นเลขคู่เสมอ)
+- **Tree:** Connected Acyclic Undirected Graph ที่มีจำนวนเส้นเชื่อมเท่ากับ **`|V| - 1`** และมีเส้นทางเดียว (unique path) ระหว่างทุกคู่โหนด
+- **DAG (Directed Acyclic Graph):** กราฟมีทิศทางที่ไม่มีวงรอบ สามารถจัดเรียงลำดับแบบ **Topological Sort** ได้เสมอ
 
-## 2. คำศัพท์สำคัญ
-- **Degree:** จำนวนเส้นที่เชื่อมต่อกับโหนดนั้น
-- **Path:** ลำดับของโหนดที่เดินต่อเนื่องกันได้
-- **Cycle:** Path ที่เริ่มต้นและจบที่โหนดเดียวกัน
-- **Connected Graph:** สามารถเดินจากโหนดใดก็ได้ไปหาโหนดอื่นได้หมด
+## สถาปัตยกรรมและกลไกการทำงาน
 
-## 3. ต้นไม้ (Trees)
-- ต้นไม้คือ Undirected Graph ที่เชื่อมต่อกันหมดและ **ไม่มี Cycle**
-- แตกแขนงออกไปเรื่อยๆ มี Root Node (ใช้ทำ Directory structure, DOM tree)
+```mermaid
+flowchart LR
+  subgraph DAG["Directed Acyclic Graph (Build / Workflow)"]
+    direction LR
+    A["Parse"] --> B["Typecheck"]
+    A --> C["Lint"]
+    B --> D["Build"]
+    C --> D
+    D --> E["Deploy"]
+  end
+```
 
-## 4. ประยุกต์ใช้ (Applications)
-- การหาเส้นทางสั้นสุด (Shortest Path)
-- เครือข่ายอินเทอร์เน็ต (Network Topology)
-- ระบบแนะนำเพื่อนหรือสินค้า (Recommendation Systems)
+## ตารางเปรียบเทียบและข้อมูลอ้างอิง
+
+### การแทนกราฟในหน่วยความจำ
+| รูปแบบ | Space Complexity | เช็กว่ามี Edge `(u, v)` | วนดู Neighbors ของ `u` | เหมาะกับกราฟแบบใด |
+| :--- | :--- | :--- | :--- | :--- |
+| **Adjacency List** | `O(V + E)` | `O(deg(u))` | `O(deg(u))` | **Sparse Graph** (พบมากที่สุดในงานจริง) |
+| **Adjacency Matrix** | `O(V^2)` | `O(1)` | `O(V)` | Dense Graph หรือ `V` ขนาดเล็ก |
+
+### คุณสมบัติประเภทกราฟสำคัญ
+| ประเภท | นิยามย่อ | ตัวอย่างการใช้งาน |
+| :--- | :--- | :--- |
+| **Undirected / Directed** | Edge สองทาง / มีทิศทาง | Social network / HTTP call graph |
+| **Weighted** | Edge มีค่าน้ำหนัก/ต้นทุน | Shortest Path (Dijkstra), Network routing |
+| **Bipartite** | แบ่ง V เป็น 2 กลุ่มโดยไม่มี Edge ภายในกลุ่มเดียวกัน | Job-worker matching, Recommendation |
+| **DAG** | Directed และไม่มี Cycle | Git commit history, Airflow/StateFlow workflows |
+
+## ข้อพิจารณาในระบบ Production
+
+<Callout type="warn" title="การตรวจจับวงรอบ (Cycle Detection) ใน Dependency Graph">
+  ระบบ Workflow, Package Manager และ Spreadsheet Formula Engine จำเป็นต้องตรวจสอบวงรอบก่อนประมวลผลเสมอ (ใช้ **DFS 3-color** หรือ **Kahn's Algorithm** ใน `O(V + E)`) หากละเลยการตรวจจับวงรอบ อาจทำให้เกิด Infinite Loop หรือ deadlock ระหว่างการรันงาน
+</Callout>
+
+## คำถามทบทวนความเข้าใจ
+
+1. **คำถาม:** Tree ที่มีจำนวนโหนด 10 โหนด จะมีจำนวนเส้นเชื่อม (Edges) กี่เส้น
+   - **คำตอบ:** **`9` เส้น** (`|E| = |V| - 1`)
+2. **คำถาม:** เหตุใด **Adjacency List** จึงถูกเลือกใช้มากกว่า **Adjacency Matrix** สำหรับกราฟที่มีโหนด 100,000 โหนดและเส้นเชื่อมเฉลี่ย 5 เส้นต่อโหนด
+   - **คำตอบ:** เนื่องจาก Matrix ต้องใช้พื้นที่ `10^10` ช่อง (ระดับ GB) ขณะที่ List ใช้เพียง `O(V + E)` (~500,000 รายการ)
+3. **คำถาม:** กราฟที่มีทิศทาง (Directed Graph) สามารถทำ **Topological Sort** ได้ภายใต้เงื่อนไขใด
+   - **คำตอบ:** กราฟต้องเป็น **DAG (ไม่มีวงรอบ)** เท่านั้น
+
+## หัวข้อที่เกี่ยวข้อง
+
+- [Lab: Graph Theory](/th/docs/computer_science/foundations/dm/labs/graph-theory)
+- [อัลกอริทึมพื้นฐาน (BFS, DFS, Dijkstra)](/th/docs/computer_science/foundations/dsa/algorithms)
+- [ความสัมพันธ์และฟังก์ชัน](/th/docs/computer_science/foundations/dm/relations-functions)

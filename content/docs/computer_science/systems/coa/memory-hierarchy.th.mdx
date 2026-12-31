@@ -1,22 +1,63 @@
 ---
-title: "Memory Hierarchy"
-description: "ลำดับชั้นของหน่วยความจำในระบบคอมพิวเตอร์"
+title: "Memory Hierarchy และ Latency Numbers"
+description: "อธิบายลำดับชั้นหน่วยความจำตั้งแต่ CPU Register, L1/L2/L3 Cache, RAM, NVMe SSD จนถึง Network พร้อมหลักการคำนวณ AMAT"
 ---
 
-# Memory Hierarchy (สรุปด่วน)
+import { Callout } from 'fumadocs-ui/components/callout';
 
-การออกแบบระบบคอมพิวเตอร์ต้องรักษาสมดุลระหว่าง **"ความเร็ว"**, **"ความจุ"**, และ **"ราคา"** จึงเกิดเป็นแนวคิดลำดับชั้นหน่วยความจำแบบปิรามิด
+## แนวคิดหลัก (Core Concepts)
 
-## 1. ลำดับชั้น (จากเร็วที่สุดไปช้าที่สุด)
-1. **Registers:** อยู่ใน CPU โดยตรง เร็วที่สุด (ความจุน้อยระดับ Bytes)
-2. **Cache Memory (SRAM):** อยู่ในหรือใกล้ CPU มากๆ เพื่อลดเวลาที่ CPU ต้องไปรอข้อมูลจาก RAM
-   - `L1 Cache`: เร็วสุด เล็กสุด (แยก Core)
-   - `L2 Cache`: ช้ากว่า L1 (แยก Core)
-   - `L3 Cache`: ใหญ่สุดในกลุ่ม Cache (แชร์กันทุก Core)
-3. **Main Memory (RAM / DRAM):** พื้นที่ทำงานหลักของระบบ (ความจุระดับ GB)
-4. **Secondary Storage (SSD / HDD):** เก็บข้อมูลถาวร ช้าที่สุด แต่ความจุมากและราคาถูกสุด (ระดับ TB)
+- ข้อจำกัดทางฟิสิกส์และต้นทุนทำให้ฮาร์ดแวร์ไม่สามารถสร้างหน่วยความจำที่ **เร็วที่สุด ขนาดใหญ่ที่สุด และราคาต่ำที่สุด** พร้อมกันได้ จึงต้องออกแบบเป็นลำดับชั้น (**Memory Hierarchy**)
+- **L1/L2/L3 Cache (SRAM):** วางใกล้หน่วยประมวลผล มีความเร็วสูงและขนาดจำกัด ส่วน **RAM (DRAM):** มีความจุสูงกว่ามากแต่ใช้เวลาเข้าถึงช้ากว่า L1 ประมาณ 80-100 เท่า
+- **AMAT (Average Memory Access Time):** คำนวณจาก `Hit Time + (Miss Rate × Miss Penalty)` แม้อัตรา Miss Rate จะต่ำเพียงเล็กน้อย แต่หากต้องเข้าถึง RAM ที่ช้ากว่ามาก เวลาเฉลี่ยจะเพิ่มขึ้นอย่างมีนัยสำคัญ
+- **การเปรียบเทียบสัดส่วนเวลา:** หากเทียบ L1 Cache เท่ากับ 1 วินาที การเข้าถึง RAM จะเทียบได้กับประมาณ 2 นาที และ NVMe SSD เทียบได้กับประมาณ 1 วัน
 
-## 2. Principle of Locality
-เหตุผลที่ Cache Memory ทำงานได้ผลดีเยี่ยม มาจากพฤติกรรมการเข้าถึงข้อมูลของ Program:
-- **Spatial Locality:** ถ้า CPU เข้าถึงข้อมูลตรง Address หนึ่ง มีโอกาสสูงมากที่เร็วๆ นี้ CPU จะเข้าถึงข้อมูลที่อยู่ "ใกล้เคียงกัน" (เช่น การวนลูป Array)
-- **Temporal Locality:** ถ้า CPU เข้าถึงข้อมูลตัวใดตัวหนึ่ง มีโอกาสสูงมากที่เร็วๆ นี้ CPU จะกลับมาเรียกใช้ข้อมูล "ตัวเดิมซ้ำอีก" (เช่น ตัวแปร Counter ใน Loop)
+## สถาปัตยกรรมและกลไกการทำงาน
+
+```mermaid
+flowchart TB
+  R["Registers (~0.3 ns | Bytes)"] --> L1["L1 Cache SRAM (~1 ns | 32-64 KB per core)"]
+  L1 --> L2["L2 Cache SRAM (~4 ns | 256 KB-1 MB per core)"]
+  L2 --> L3["L3 Cache SRAM (~12-20 ns | 16-64+ MB shared)"]
+  L3 --> RAM["Main Memory DRAM (~60-100 ns | GBs)"]
+  RAM --> NVMe["NVMe SSD (~10-100 us | TBs)"]
+  NVMe --> Net["Cross-Region Network (~50-200 ms)"]
+```
+
+## ตารางเปรียบเทียบและข้อมูลอ้างอิง
+
+| ระดับชั้น | เวลาเข้าถึงโดยประมาณ (Latency) | อัตราเทียบกับ L1 Cache | ขนาดทั่วไป | เทคโนโลยี |
+| :--- | :--- | :--- | :--- | :--- |
+| **L1 Cache** | `~1 ns` | `1x` | 32 - 64 KB / core | SRAM |
+| **L2 Cache** | `~4 ns` | `4x` | 256 KB - 1 MB / core | SRAM |
+| **L3 Cache** | `~12 - 20 ns` | `~15x` | 16 - 64+ MB (shared) | SRAM |
+| **RAM** | `~60 - 100 ns` | `~80x` | 16 GB - 1 TB | DRAM |
+| **NVMe SSD** | `~10 - 100 us` | `~50,000x` | 512 GB - 10 TB | NAND Flash |
+| **Same-AZ Network** | `~0.5 - 1 ms` | `~500,000x` | - | Fiber / Datacenter |
+| **Cross-Region Net** | `~50 - 200 ms` | `~100,000,000x` | - | WAN / Internet |
+
+### ตัวอย่างการคำนวณ AMAT
+- กำหนดให้ `L1 Hit = 1 ns` และ `Miss Penalty = 100 ns`:
+  - ที่ Miss Rate `1%`: `AMAT = 1 + (0.01 × 100) = 2 ns`
+  - ที่ Miss Rate `10%`: `AMAT = 1 + (0.10 × 100) = 11 ns` (ใช้เวลาเพิ่มขึ้น **5.5 เท่า**)
+
+## ข้อพิจารณาในระบบ Production
+
+<Callout type="warn" title="จำนวน Network/I/O Hop สำคัญกว่าการปรับจูนระดับนาโนวินาที">
+  การลดเวลาการทำงานของลูปใน CPU จาก 40 ns เหลือ 20 ns ให้ผลลัพธ์น้อยมาก หากจุดเชื่อมต่อเดียวกันยังคงมีปัญหา **N+1 SQL Query** ข้าม Region (50 ms ต่อคำสั่ง × 20 ครั้ง = **1,000 ms**) ดังนั้นลำดับความสำคัญในการเพิ่มประสิทธิภาพคือการลดจำนวนการเข้าถึงชั้นที่ช้ากว่า (RAM, SSD และ Network) ก่อนเสมอ
+</Callout>
+
+## คำถามทบทวนความเข้าใจ
+
+1. **คำถาม:** **SRAM (Cache)** และ **DRAM (RAM)** แตกต่างกันอย่างไรในเชิงโครงสร้างและคุณสมบัติ
+   - **คำตอบ:** SRAM มีความเร็วสูงกว่าและไม่จำเป็นต้อง Refresh ประจุอย่างต่อเนื่อง แต่ใช้จำนวนทรานซิสเตอร์สูงและมีราคาแพงกว่า DRAM จึงใช้งานเฉพาะในระดับ CPU Cache
+2. **คำถาม:** หาก `Hit Time = 1 ns`, `Miss Rate = 5%` และ `Miss Penalty = 80 ns` ค่า **AMAT** มีค่าเท่าใด
+   - **คำตอบ:** `1 + (0.05 × 80) = 1 + 4 = 5 ns`
+3. **คำถาม:** การสื่อสารผ่าน **Same-AZ Network** (`~0.5 ms`) ช้ากว่าการอ่านข้อมูลจาก **RAM** (`~100 ns`) ประมาณกี่เท่า
+   - **คำตอบ:** ช้ากว่าประมาณ **5,000 เท่า** (500,000 ns / 100 ns)
+
+## หัวข้อที่เกี่ยวข้อง
+
+- [Cache Locality, Cache Lines และ False Sharing](/th/docs/computer_science/systems/coa/cache-locality)
+- [การจัดการหน่วยความจำ, Paging และ TLB (OS)](/th/docs/computer_science/systems/os/memory-management)
+- [Anatomy of a Production Request](/th/docs/computer_science/systems/os-network-bridge/anatomy-of-a-request)

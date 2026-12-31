@@ -1,25 +1,54 @@
 ---
-title: "Automata Theory"
-description: "สรุป Automata Theory และ Abstract Machines"
+title: "Automata และ Finite State Machines"
+description: "อธิบายโมเดล DFA, NFA, การแปลง NFA เป็น DFA (Subset Construction) และข้อจำกัดของ Regular Languages ตาม Pumping Lemma"
 ---
 
-# Automata Theory (สรุปด่วน)
+import { Callout } from 'fumadocs-ui/components/callout';
 
-Automata Theory เป็นการศึกษาเกี่ยวกับ **Abstract Machines** และปัญหาที่ Machine เหล่านี้สามารถแก้ได้ ซึ่งเป็นพื้นฐานสำคัญของการสร้าง **Compiler** และ **Programming Languages**
+## แนวคิดหลัก (Core Concepts)
 
-## 1. Finite Automata (FA)
-เป็น Abstract Machine ที่มี **State** จำนวนจำกัด ไม่มี Memory ฝังตัว (ทำงานโดยการเปลี่ยน State ตาม Input)
-- **Deterministic Finite Automaton (DFA):** สำหรับแต่ละ State และแต่ละ Input จะมีทางไปสู่ State ถัดไปเพียง **ทางเดียว** เท่านั้น
-- **Nondeterministic Finite Automaton (NFA):** สามารถไปยัง State ถัดไปได้ **หลายทาง** (หรือไม่มีเลย) ด้วย Input เดียวกัน รวมถึงข้าม State ได้โดยไม่ต้องรับ Input (Epsilon transition)
-- **Fact:** DFA และ NFA มีความสามารถในการประมวลผล (Computational Power) เท่ากัน
+- **DFA (Deterministic Finite Automaton):** มีสถานะจำกัด (`Q`), ชุดตัวอักษร (`Σ`), ฟังก์ชันเปลี่ยนสถานะแบบกำหนดแน่นอน (`δ: Q × Σ -> Q`) และ **ไม่มี ε-transition** ประมวลผลสตริงความยาว `n` ได้ใน **`O(n)`**
+- **NFA (Nondeterministic Finite Automaton):** อนุญาตให้หนึ่งสถานะแยกออกได้หลายเส้นทางหรือมี ε-transition แต่ **มีพลังการยอมรับภาษาเท่ากับ DFA** (แปลงกลับได้ด้วย Subset Construction แม้จำนวนสถานะอาจขยายสูงสุด `2^|Q|`)
+- **Regular Languages:** ภาษาที่ยอมรับได้โดย DFA/NFA และอธิบายได้ด้วย **Regular Expressions** แต่ **ไม่สามารถนับความลึกไม่จำกัดได้** (เช่น วงเล็บซ้อน `a^n b^n`)
+- **Pumping Lemma:** เครื่องมือพิสูจน์ว่าภาษาใด **ไม่ใช่ Regular Language**
 
-## 2. Regular Expressions (RegEx)
-ใช้สำหรับอธิบายรูปแบบของ String (Pattern Matching)
-- มีความสามารถเทียบเท่ากับ Finite Automata (ปัญหาใดที่ FA แก้ได้ RegEx ก็สามารถอธิบายได้ เรียกว่า Regular Languages)
-- **Applications:** Text processing, การหา Pattern ใน Code, Lexical analysis ใน Compiler
+## สถาปัตยกรรมและกลไกการทำงาน
 
-## 3. Context-Free Grammars (CFG)
-เป็นระบบในการสร้าง String โดยมีชุดของ Rules (Productions) เพื่ออธิบายภาษาที่มีโครงสร้างซับซ้อนขึ้น
-- มีความสามารถมากกว่า FA (เช่น สามารถเช็ควงเล็บเปิด/ปิดว่าจับคู่กันครบหรือไม่)
-- เครื่องจักรที่เทียบเท่ากับ CFG คือ **Pushdown Automata (PDA)** ซึ่งก็คือ FA ที่มี Memory แบบ Stack เพิ่มเข้ามา
-- **Applications:** การสร้าง Syntax Parser ใน Compiler (การเช็คว่าเขียน Code ถูกหลัก Syntax หรือไม่)
+```mermaid
+stateDiagram-v2
+  [*] --> Idle
+  Idle --> Authenticating: submit()
+  Authenticating --> Authenticated: token_valid
+  Authenticating --> Locked: max_retries
+  Authenticated --> Idle: logout()
+  Locked --> Idle: cooldown_expired
+```
+
+## ตารางเปรียบเทียบและข้อมูลอ้างอิง
+
+| คุณสมบัติ | DFA | NFA | PDA (Pushdown Automaton) |
+| :--- | :--- | :--- | :--- |
+| **หน่วยความจำเพิ่มเติม** | ไม่มี (เฉพาะสถานะ) | ไม่มี (เฉพาะสถานะ) | **Stack** (1 ชุด) |
+| **Transition ต่ออินพุต** | พอดี 1 ทางเสมอ | 0, 1 หรือหลายทาง (รองรับ ε) | ขึ้นกับสถานะ + ยอด Stack |
+| **ภาษาที่ยอมรับ** | Regular | Regular (เทียบเท่า DFA) | **Context-Free** |
+| **ตัวอย่างการใช้งาน** | Lexer, Protocol FSM, UI state | Regex engine (Thompson NFA) | Parser (JSON, HTML, SQL) |
+
+## ข้อพิจารณาในระบบ Production
+
+<Callout type="warn" title="ReDoS (Regular Expression Denial of Service)">
+  Regex Engine ที่ทำงานแบบ **Backtracking NFA** (เช่นใน JavaScript, Python หรือ Java) อาจใช้เวลา **`O(2^n)`** เมื่อเจอรูปแบบที่ซ้อนกัน เช่น `(a+)+$` ทำให้ CPU พุ่ง 100% จากอินพุตสั้นๆ วิธีป้องกันคือหลีกเลี่ยง nested quantifiers, จำกัดความยาวอินพุต หรือใช้ Linear-time Regex Engine (เช่น **RE2 / Rust `regex`**)
+</Callout>
+
+## คำถามทบทวนความเข้าใจ
+
+1. **คำถาม:** **NFA** สามารถยอมรับภาษาที่ **DFA** ไม่สามารถยอมรับได้หรือไม่
+   - **คำตอบ:** **ไม่ได้** ทั้ง DFA และ NFA มีพลังการคำนวณเทียบเท่ากันและยอมรับได้เฉพาะ **Regular Languages** เท่านั้น
+2. **คำถาม:** เหตุใด Regular Expression มาตรฐานจึงไม่สามารถตรวจสอบวงเล็บซ้อนกันที่มีความลึกไม่จำกัด (เช่น `(((())))`) ได้
+   - **คำตอบ:** เนื่องจาก Finite Automaton ไม่มีหน่วยความจำแบบ **Stack** สำหรับนับจำนวนวงเล็บเปิดที่ยังไม่ถูกปิด
+3. **คำถาม:** **ReDoS** เกิดขึ้นจากกลไกใดของ Regex Engine
+   - **คำตอบ:** เกิดจากภาวะ **Catastrophic Backtracking** ในเอนจินแบบ Backtracking NFA เมื่อเจอกับแพตเทิร์นที่มีการจับคู่กำกวมซ้อนกัน
+
+## หัวข้อที่เกี่ยวข้อง
+
+- [Grammars และ Chomsky Hierarchy](/th/docs/computer_science/foundations/toc/grammars-chomsky)
+- [Computability และ Halting Problem](/th/docs/computer_science/foundations/toc/computability)

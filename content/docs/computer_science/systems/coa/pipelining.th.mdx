@@ -1,21 +1,59 @@
 ---
-title: "Pipelining & Hazards"
-description: "เทคนิค Pipelining และปัญหาที่เกิดขึ้น"
+title: "Pipelining และ Pipeline Hazards"
+description: "อธิบายโครงสร้าง 5-Stage CPU Pipeline ปัญหา Structural, Data และ Control Hazards เทคนิค Data Forwarding และบทบาทของ Branch Prediction"
 ---
 
-# Pipelining & Hazards (สรุปด่วน)
+import { Callout } from 'fumadocs-ui/components/callout';
 
-## 1. Pipelining
-คือเทคนิคที่ทำให้ CPU สามารถทำงานหลายคำสั่งพร้อมกันได้ (Instruction-Level Parallelism) โดยเปรียบเทียบเหมือน "สายพานในโรงงาน"
-- **แบบเดิม (Non-Pipelined):** ต้องรอให้คำสั่งที่ 1 ทำครบ 4 ขั้นตอน (Fetch, Decode, Execute, Store) ถึงจะเริ่มคำสั่งที่ 2 ได้
-- **แบบ Pipelined:** ขณะที่คำสั่งที่ 1 กำลัง Execute คำสั่งที่ 2 สามารถทำ Decode และคำสั่งที่ 3 สามารถทำ Fetch ได้พร้อมกันใน Clock Cycle เดียวกัน ทำให้ Throughput เพิ่มขึ้นมหาศาล
+## แนวคิดหลัก (Core Concepts)
 
-## 2. Pipeline Hazards (ปัญหาที่ทำให้สายพานสะดุด)
-เมื่อคำสั่งทำงานซ้อนทับกัน อาจเกิดปัญหาที่ทำให้ Pipeline ต้องหยุดรอ (Stall / Bubble)
+- **Pipelining** เพิ่มค่า **Throughput** (จำนวนคำสั่งที่แล้วเสร็จต่อวินาที) โดยซ้อนการทำงานของหลายคำสั่งในแต่ละขั้นตอนพร้อมกัน แต่ **ไม่ลด Latency** ของคำสั่งเดี่ยว
+- **Classic 5-Stage RISC Pipeline:** ประกอบด้วย `IF` (Fetch) -> `ID` (Decode) -> `EX` (Execute) -> `MEM` (Memory) -> `WB` (Writeback)
+- **Pipeline Hazards:** อุปสรรคที่ทำให้การประมวลผลแบบสายพานต้องหยุดรอ (**Stall / Bubble**) หรือล้างคำสั่งที่ค้าง (**Flush**) ส่งผลให้ค่า CPI เพิ่มสูงขึ้น
+- **แนวทางการลดผลกระทบของ Hazard:** แยก I-Cache/D-Cache (Structural), ใช้ **Data Forwarding** (Data) และใช้ **Branch Prediction ร่วมกับ Speculative Execution** (Control)
 
-1. **Structural Hazard:** Resource ไม่พอ (เช่น พยายามใช้ Memory ตัวเดียวกันในการอ่าน Instruction และอ่าน Data พร้อมกัน)
-   - *วิธีแก้:* แยก Cache เป็น Instruction Cache และ Data Cache
-2. **Data Hazard:** คำสั่งที่ 2 ต้องใช้ผลลัพธ์จากคำสั่งที่ 1 แต่คำสั่งที่ 1 ยังประมวลผลไม่เสร็จ
-   - *วิธีแก้:* ใช้เทคนิค Data Forwarding (ส่งผลลัพธ์ตรงจากวงจร ALU ข้ามกลับมาให้เลยโดยไม่ต้องรอเขียนลง Register)
-3. **Control Hazard (Branch Hazard):** เกิดจากการเจอคำสั่ง `if-else` หรือ `jump` ทำให้ CPU ไม่รู้ว่าคำสั่งถัดไปที่ต้อง Fetch คือเส้นทางไหน
-   - *วิธีแก้:* ใช้เทคนิค Branch Prediction (เดาทางล่วงหน้า ถ้าเดาผิดค่อย Flush Pipeline ทิ้ง)
+## สถาปัตยกรรมและกลไกการทำงาน
+
+```mermaid
+flowchart LR
+  subgraph C1["5-Stage Pipeline Stages"]
+    direction LR
+    IF["IF\nFetch"] --> ID["ID\nDecode"] --> EX["EX\nExecute (ALU)"] --> MEM["MEM\nLoad/Store"] --> WB["WB\nWriteback"]
+  end
+
+  EX -.->|"Data Forwarding (Bypass)\navoids stall for RAW hazard"| EX
+```
+
+*ในสภาวะอุดมคติ เมื่อ Pipeline บรรจุคำสั่งเต็มทุกขั้นตอน จะมีคำสั่งประมวลผลเสร็จสิ้น **1 คำสั่งในทุก 1 Clock Cycle***
+
+## ตารางเปรียบเทียบและข้อมูลอ้างอิง
+
+| ประเภท Hazard | สาเหตุ | ตัวอย่าง | แนวทางแก้ไขหลัก |
+| :--- | :--- | :--- | :--- |
+| **Structural Hazard** | ทรัพยากรฮาร์ดแวร์เดียวกันถูกใช้งานซ้อนทับในรอบเดียว | Fetch คำสั่งพร้อมกับ Load ข้อมูลผ่านหน่วยความจำเดียว | แยก `L1i` / `L1d` Cache และเพิ่ม Functional Units |
+| **Data Hazard (`RAW`)** | คำสั่งถัดไปต้องใช้ผลลัพธ์จากคำสั่งก่อนหน้าที่ยังไม่เสร็จสมบูรณ์ | `ADD R1, R2, R3` ตามด้วย `SUB R4, R1, R5` | **Data Forwarding (Bypassing)**, Load-use Stall และ Compiler Scheduling |
+| **Control Hazard** | พบคำสั่ง `branch` หรือ `if-else` ทำให้ยังไม่ทราบคำสั่งถัดไปที่ต้องดึง | `if (x > 0) jump L1` | **Branch Prediction**, Speculative Execution และ **Branchless Code** |
+
+### ต้นทุนของ Branch Misprediction
+- ใน CPU สมัยใหม่ที่มี Pipeline ลึกประมาณ **14-20 stages** หาก Branch Predictor คาดการณ์ผิดจะต้อง **Flush** คำสั่งที่ประมวลผลค้างอยู่ทั้งหมด ทำให้สูญเสียเวลาประมาณ **`15-20 clock cycles`**
+
+## ข้อพิจารณาในระบบ Production
+
+<Callout type="warn" title="ผลกระทบของ Branching ต่อข้อมูลที่ไม่ได้จัดเรียง">
+  การวนลูปตรวจสอบเงื่อนไข เช่น `if (arr[i] >= 128)` บนข้อมูลแบบสุ่ม ทำให้ Branch Predictor คาดการณ์ผิดพลาดประมาณ 50% และเกิด Pipeline Flush ต่อเนื่อง การ **จัดเรียงข้อมูล (Sort)** ล่วงหน้าหรือปรับเปลี่ยนโค้ดเป็นรูปแบบ **Branchless** (เช่น ใช้ bitmask หรือ `cmov`) ช่วยเพิ่มความแม่นยำในการคาดการณ์และลดเวลาการทำงานของลูปได้อย่างมีนัยสำคัญ
+</Callout>
+
+## คำถามทบทวนความเข้าใจ
+
+1. **คำถาม:** Pipelining 5 ขั้นตอนช่วยลด **Latency** ของคำสั่งเดี่ยวลง 5 เท่าหรือไม่
+   - **คำตอบ:** **ไม่ใช่** คำสั่งเดี่ยวยังคงต้องผ่านครบทั้ง 5 ขั้นตอน (Latency ใกล้เคียงเดิม) แต่ช่วยเพิ่ม **Throughput** โดยรวมได้สูงสุดใกล้เคียง 5 เท่า
+2. **คำถาม:** เทคนิค **Data Forwarding** ใช้แก้ไขปัญหา Hazard ประเภทใด
+   - **คำตอบ:** ใช้แก้ไข **Data Hazard (RAW — Read After Write)** โดยส่งต่อผลลัพธ์โดยตรงจากเอาต์พุตของ ALU หรือ MEM กลับไปยังคำสั่งถัดไปโดยไม่ต้องรอขั้นตอน `WB`
+3. **คำถาม:** เหตุใดการประมวลผลอาร์เรย์ที่มีการเรียงลำดับแล้วจึงมักเร็วกว่าข้อมูลสุ่มเมื่อมีเงื่อนไข `if-else` ภายในลูป
+   - **คำตอบ:** เนื่องจาก **Branch Predictor** สามารถคาดการณ์ทิศทาง `true/false` ได้แม่นยำกว่ามาก ช่วยลดการเกิด **Pipeline Flush** จาก Control Hazard
+
+## หัวข้อที่เกี่ยวข้อง
+
+- [CPU Architecture และ Instruction Cycle](/th/docs/computer_science/systems/coa/cpu-architecture)
+- [Cache Locality, Cache Lines และ False Sharing](/th/docs/computer_science/systems/coa/cache-locality)
+- [Lab: Pipelining Hazard Crisis](/th/docs/computer_science/systems/coa/labs/pipelining-hazard)

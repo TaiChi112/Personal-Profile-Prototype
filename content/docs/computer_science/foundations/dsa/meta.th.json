@@ -1,10 +1,12 @@
 {
-  "title": "โครงสร้างข้อมูลและอัลกอริทึม",
+  "title": "โครงสร้างข้อมูลและอัลกอริทึม (DSA)",
   "pages": [
     "index",
     "big-o",
     "data-structures",
+    "trees-heaps-graphs",
     "algorithms",
+    "dynamic-programming-greedy",
     "labs"
   ]
 }

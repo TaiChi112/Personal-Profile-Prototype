@@ -1,0 +1,76 @@
+---
+title: "IP, CIDR Subnetting และ NAT"
+description: "อธิบายความแตกต่างระหว่าง IPv4 และ IPv6 การคำนวณ CIDR/Subnet ช่วง Private IP มาตรฐาน และกลไก NAT ในระบบคลาวด์และคอนเทนเนอร์"
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+
+## แนวคิดหลัก (Core Concepts)
+
+- **IP Address (L3)** แบ่งเป็น 2 ส่วนคือ **Network Prefix** และ **Host ID** โดยใช้ **CIDR notation** (`/n`) ระบุจำนวนบิตที่เป็น Network Prefix
+- **IPv4** มีขนาด 32 บิต (ประมาณ 4.3 พันล้านหมายเลข) ซึ่งถูกใช้งานจนเต็ม จึงต้องอาศัย **Private IP ร่วมกับ NAT** เพื่อแชร์ Public IP ขณะที่ **IPv6** มีขนาด 128 บิตเพื่อรองรับจำนวนอุปกรณ์ที่เพิ่มขึ้นโดยตรง
+- **NAT (Network Address Translation)** แปลงคู่ Private IP:Port ภายในเครือข่ายให้เป็น Public IP:Port ขาออก พร้อมจัดเก็บตาราง Mapping สำหรับจับคู่ข้อมูลขากลับ
+- **การออกแบบขนาด VPC:** การกำหนดขนาด Subnet เล็กเกินไปใน Kubernetes หรือระบบคลาวด์จะทำให้ทรัพยากรขาดแคลน IP และต้องปรับโครงสร้างเครือข่ายใหม่ทั้งหมดในภายหลัง
+
+## สถาปัตยกรรมและกลไกการทำงาน
+
+```mermaid
+flowchart LR
+  subgraph Private["Private LAN / VPC (10.0.1.0/24)"]
+    A["App A: 10.0.1.10:51000"]
+    B["App B: 10.0.1.11:51000"]
+  end
+
+  NAT["NAT Gateway / Router\nPublic IP: 203.0.113.5\nMapping Table:\n10.0.1.10:51000 <-> :40001\n10.0.1.11:51000 <-> :40002"]
+  Internet["Target API\n198.51.100.20:443"]
+
+  A --> NAT
+  B --> NAT
+  NAT -->|"src 203.0.113.5:40001 / :40002"| Internet
+```
+
+## ตารางเปรียบเทียบและข้อมูลอ้างอิง
+
+### ตารางอ้างอิง CIDR (IPv4)
+| CIDR | Subnet Mask | จำนวน IP ทั้งหมด (`2^(32-n)`) | Usable Hosts (มาตรฐาน `-2`) | การใช้งานทั่วไป |
+| :--- | :--- | :--- | :--- | :--- |
+| **`/32`** | `255.255.255.255` | `1` | `1` | IP เดี่ยว (Firewall rule / Loopback) |
+| **`/28`** | `255.255.255.240` | `16` | `14` | Subnet ขนาดเล็กเฉพาะกิจ |
+| **`/24`** | `255.255.255.0` | `256` | `254` | Subnet มาตรฐานใน VPC / LAN |
+| **`/20`** | `255.255.240.0` | `4,096` | `4,094` | Kubernetes Node/Pod Subnet |
+| **`/16`** | `255.255.0.0` | `65,536` | `65,534` | VPC หลักหนึ่งคลัสเตอร์ |
+| **`/8`** | `255.0.0.0` | `16,777,216` | `16,777,214` | เครือข่ายองค์กรขนาดใหญ่ |
+
+*หมายเหตุสำหรับระบบคลาวด์:* ผู้ให้บริการเช่น AWS หรือ GCP อาจสงวน IP มากกว่า 2 หมายเลขต่อ Subnet (เช่น AWS สงวน 5 หมายเลขสำหรับ Network, Router, DNS, Reserved และ Broadcast)
+
+### ช่วง Private IPv4 (RFC 1918) และช่วง IP พิเศษ
+| ช่วง IP (CIDR) | ประเภท | ตัวอย่างการใช้งาน |
+| :--- | :--- | :--- |
+| **`10.0.0.0/8`** | Private (Class A) | Cloud VPC, เครือข่ายภายใน Kubernetes |
+| **`172.16.0.0/12`** | Private (Class B) | Docker bridge default (`172.17.0.0/16`) |
+| **`192.168.0.0/16`** | Private (Class C) | เครือข่ายภายในบ้านและสำนักงาน |
+| **`127.0.0.0/8`** | Loopback | `127.0.0.1` (`localhost`) สื่อสารภายในเครื่องเดียวกัน |
+| **`100.64.0.0/10`** | CGNAT (RFC 6598) | ISP NAT, Tailscale Mesh VPN |
+| **`169.254.0.0/16`** | Link-Local | Cloud Instance Metadata (`169.254.169.254`) |
+
+## ข้อพิจารณาในระบบ Production
+
+<Callout type="warn" title="0.0.0.0 vs 127.0.0.1 และความเสี่ยง CIDR Overlap / SSRF">
+  1. **Container Binding:** บริการที่สั่ง `listen("127.0.0.1", 3000)` ภายในคอนเทนเนอร์จะไม่สามารถเข้าถึงได้จากภายนอก เนื่องจากผูกอยู่กับ Loopback namespace ภายในเท่านั้น จึงต้อง bind ที่ `0.0.0.0`  
+  2. **Overlapping CIDR และ SSRF:** หากกำหนดช่วง IP ของ VPC หรือ Docker Network ซ้อนทับกันจะไม่สามารถเชื่อมต่อข้าม Peering หรือ VPN ได้ และระบบที่รับ URL จากผู้ใช้ต้องปิดกั้นช่วง Private IP รวมถึง `169.254.169.254` เพื่อป้องกันช่องโหว่ **SSRF (Server-Side Request Forgery)**
+</Callout>
+
+## คำถามทบทวนความเข้าใจ
+
+1. **คำถาม:** Subnet `10.0.4.0/24` มีจำนวน IP ทั้งหมดกี่หมายเลข และ `10.0.4.0/23` มีขนาดใหญ่กว่ากี่เท่า
+   - **คำตอบ:** `/24` มี `256` หมายเลข ส่วน `/23` ลด Network bit ลง 1 บิต จึงขยายขนาดเป็น **2 เท่า (`512` หมายเลข)**
+2. **คำถาม:** เหตุใดไคลเอนต์ 2 เครื่องที่อยู่หลัง NAT เดียวกันจึงใช้ Source Port `51000` ติดต่อเซิร์ฟเวอร์เดียวกันได้พร้อมกัน
+   - **คำตอบ:** เนื่องจาก **NAPT (PAT)** แปลง Source Port ที่ NAT Gateway ให้ไม่ซ้ำกัน (เช่น `40001` และ `40002`) และใช้ตาราง Mapping จับคู่ข้อมูลขากลับ
+3. **คำถาม:** หมายเลข IP `169.254.169.254` คืออะไร และเหตุใดจึงต้องปิดกั้นจากคำขอภายนอก
+   - **คำตอบ:** เป็น Link-Local Metadata Service บนระบบคลาวด์ที่คืนค่า Credential หรือ IAM Token ของอินสแตนซ์ หากเกิดช่องโหว่ SSRF ผู้โจมตีอาจเข้าถึงสิทธิ์ของระบบคลาวด์ได้
+
+## หัวข้อที่เกี่ยวข้อง
+
+- [Routing, ARP และ Switching (L2-L3)](/th/docs/computer_science/systems/cn/routing-arp)
+- [OSI Model และ TCP/IP Encapsulation](/th/docs/computer_science/systems/cn/osi-model)
+- [OS x Network in Production](/th/docs/computer_science/systems/os-network-bridge)

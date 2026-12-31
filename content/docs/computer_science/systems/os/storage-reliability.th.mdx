@@ -1,0 +1,62 @@
+---
+title: "Disk Scheduling, RAID และ Filesystem Journaling"
+description: "อธิบายอัลกอริทึมจัดลำดับการเข้าถึงดิสก์ เปรียบเทียบระดับ RAID มาตรฐาน และกลไก Journaling กับ Copy-on-Write สำหรับความทนทานของข้อมูล"
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+
+## แนวคิดหลัก (Core Concepts)
+
+- **Disk Scheduling** จัดลำดับคำขออ่าน/เขียนเพื่อลดเวลา Seek Time บนฮาร์ดดิสก์จานหมุน (HDD) เช่น `SCAN (Elevator)` และ `C-SCAN` ส่วน **NVMe SSD** ไม่มีชิ้นส่วนเคลื่อนที่จึงอาศัยคิวคู่ขนานจำนวนมาก (multi-queue เช่น `blk-mq`)
+- **RAID (Redundant Array of Independent Disks)** รวมดิสก์หลายตัวเพื่อเพิ่มประสิทธิภาพ (Striping) หรือความทนทานต่อการชำรุด (Mirroring / Parity) แต่ **RAID ไม่สามารถทดแทนการสำรองข้อมูล (Backup)** ได้
+- **Filesystem Journaling** (เช่น `ext4`, `XFS`) บันทึกความตั้งใจในการแก้ไข Metadata ลงใน Journal ก่อนอัปเดตโครงสร้างจริง เพื่อให้กู้คืนความสอดคล้องของระบบไฟล์ได้อย่างรวดเร็วหลังเกิดไฟดับ
+- **Copy-on-Write (CoW)** (เช่น `ZFS`, `Btrfs`, `APFS`) ไม่เขียนทับบล็อกข้อมูลเดิม แต่เขียนลงบล็อกใหม่แล้วค่อยสลับตัวชี้แบบ Atomic ช่วยป้องกันข้อมูลเสียหายกลางคันและรองรับ Snapshot
+
+## สถาปัตยกรรมและกลไกการทำงาน
+
+```mermaid
+flowchart LR
+  Write["Filesystem Write"] --> J["1. Write Metadata Intent\nto Journal (Sequential)"]
+  J --> Commit["2. Journal Commit"]
+  Commit --> Checkpoint["3. Checkpoint to Actual\nInode / Data Blocks"]
+  Checkpoint -.->|"Power loss before commit"| Replay["On Reboot: Discard or Replay\nCommitted Journal Entries"]
+```
+
+## ตารางเปรียบเทียบและข้อมูลอ้างอิง
+
+### เปรียบเทียบระดับ RAID ที่ใช้งานบ่อย
+| ระดับ RAID | จำนวนดิสก์ขั้นต่ำ | พื้นที่ใช้งานได้จริง | ทนดิสก์เสียได้ | ลักษณะเด่น |
+| :--- | :--- | :--- | :--- | :--- |
+| **RAID 0** | 2 | `100%` | `0` (เสีย 1 พังทั้งชุด) | Striping ความเร็วสูง ไม่มีความทนทาน |
+| **RAID 1** | 2 | `50%` | `1` ต่อคู่ | Mirroring อ่านเร็ว เขียนซ้ำทั้งคู่ |
+| **RAID 5** | 3 | `(N-1)/N` | `1` | Single Parity สมดุลพื้นที่และความปลอดภัย |
+| **RAID 6** | 4 | `(N-2)/N` | `2` | Dual Parity เหมาะกับอาร์เรย์ขนาดใหญ่ |
+| **RAID 10** | 4 | `50%` | `1` ต่อแต่ละคู่ Mirror | Striping + Mirroring ประสิทธิภาพ IOPS สูง |
+
+### เปรียบเทียบอัลกอริทึม Disk Scheduling (HDD)
+| อัลกอริทึม | หลักการ | ข้อดี / ข้อจำกัด |
+| :--- | :--- | :--- |
+| **FCFS** | ให้บริการตามลำดับที่เข้ามา | ยุติธรรม แต่หัวอ่านเคลื่อนที่มาก |
+| **SSTF** | เลือกคำขอที่ใกล้ตำแหน่งหัวอ่านที่สุด | Seek Time ต่ำ แต่เสี่ยง Starvation |
+| **SCAN (Elevator)** | กวาดหัวอ่านไป-กลับตามทิศทาง | ลด Starvation และควบคุมเวลาตอบสนองได้สม่ำเสมอ |
+| **C-SCAN** | กวาดทิศทางเดียวแล้วเริ่มต้นใหม่ | เวลาตอบสนองใกล้เคียงกันมากขึ้นระหว่างขอบดิสก์ |
+
+## ข้อพิจารณาในระบบ Production
+
+<Callout type="warn" title="RAID ไม่ใช่ Backup และผลกระทบของ NVMe Queue">
+  ในระบบ Production การใช้งาน RAID 1 หรือ RAID 10 ป้องกันได้เฉพาะความเสียหายทางกายภาพของดิสก์เท่านั้น แต่ **ไม่สามารถป้องกันการลบข้อมูลโดยไม่ตั้งใจ, Corruption ระดับแอปพลิเคชัน หรือ Ransomware** ได้ จึงยังต้องมี Backup แบบแยกอิสระและทดสอบการกู้คืน (Restore Test) อย่างสม่ำเสมอ
+</Callout>
+
+## คำถามทบทวนความเข้าใจ
+
+1. **คำถาม:** เหตุใดระบบไฟล์ยุคใหม่จึงใช้ **Journaling** แทนการสแกนทั้งดิสก์ด้วย `fsck` หลังระบบดับกะทันหัน
+   - **คำตอบ:** เพราะสามารถตรวจสอบและเล่นซ้ำ (replay) เฉพาะรายการที่บันทึกค้างอยู่ใน Journal ได้โดยใช้เวลาคงที่ แทนการไล่ตรวจทุก Inode และ Block บนดิสก์ทั้งหมด
+2. **คำถาม:** **RAID 10** มีความได้เปรียบเหนือ **RAID 5** อย่างไรสำหรับภาระงานฐานข้อมูลที่มีการเขียนถี่
+   - **คำตอบ:** RAID 10 ไม่ต้องคำนวณและเขียน Parity ซ้ำในทุกการแก้ไขข้อมูล จึงให้ประสิทธิภาพการเขียนสุ่ม (Random Write IOPS) สูงกว่าและสร้างชุดข้อมูลใหม่ (Rebuild) ได้เร็วกว่าเมื่อดิสก์เสีย
+3. **คำถาม:** เหตุใดอัลกอริทึมแบบ `SCAN` จึงมีความสำคัญน้อยลงบน **NVMe SSD**
+   - **คำตอบ:** เนื่องจาก SSD ไม่มีหัวอ่านเชิงกลจึงไม่มี Seek Time การจัดลำดับจึงเปลี่ยนเป็นการจัดการคิวขนาน (Multi-queue) และการกระจายการเขียน (Wear Leveling)
+
+## หัวข้อที่เกี่ยวข้อง
+
+- [Filesystem, Inodes และแบบจำลอง I/O](/th/docs/computer_science/systems/os/filesystem-io)
+- [WAL, MVCC และ Storage Engine](/th/docs/computer_science/systems/db-distributed-bridge/wal-mvcc-storage-engine)

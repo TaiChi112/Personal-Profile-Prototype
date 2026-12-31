@@ -1,39 +1,56 @@
 ---
-title: "Data Structures"
-description: "สรุปโครงสร้างข้อมูลพื้นฐาน ข้อดี ข้อเสีย และ Time Complexity"
+title: "โครงสร้างข้อมูลเชิงเส้นและ Hash Table"
+description: "เปรียบเทียบ Array, Linked List, Stack, Queue, Deque และกลไกภายในของ Hash Table รวมถึง Collision Resolution (Chaining และ Open Addressing)"
 ---
 
-# Data Structures (สรุปด่วน)
+import { Callout } from 'fumadocs-ui/components/callout';
 
-โครงสร้างข้อมูลคือวิธีจัดเก็บและจัดการข้อมูลในคอมพิวเตอร์ให้มีประสิทธิภาพเหมาะสมกับงาน
+## แนวคิดหลัก (Core Concepts)
 
-## 1. Array & String
-- **คืออะไร:** จัดเก็บข้อมูลแบบต่อเนื่องใน Memory
-- **จุดเด่น:** อ่านข้อมูลผ่าน Index ได้เร็ว `O(1)`
-- **จุดด้อย:** แทรก/ลบ ตรงกลางช้า `O(n)`, ขนาดคงที่ (ยกเว้น Dynamic Array)
+- **Array (Contiguous Memory):** เข้าถึงตาม Index ได้ใน **`O(1)`** และมี Cache Locality สูง แต่การแทรกหรือลบกลางอาร์เรย์ต้องเลื่อนข้อมูล **`O(n)`**
+- **Linked List:** โหนดเชื่อมต่อผ่าน Pointer แทรก/ลบที่ตำแหน่งซึ่งมี Pointer อยู่แล้วได้ใน **`O(1)`** แต่เข้าถึงตาม Index เป็น **`O(n)`** และมี Overhead จากการกระจายตัวใน Heap
+- **Stack (LIFO):** ใช้งานกับ Call Stack, DFS และ Undo/Redo ส่วน **Queue (FIFO):** ใช้งานกับ BFS, Task Queue และ Rate Limiting (Buffer)
+- **Hash Table:** แปลง Key ด้วย Hash Function ไปยัง Bucket เพื่อค้นหา/แทรก/ลบใน **`O(1)` เฉลี่ย** แต่ต้องจัดการ **Collision** ด้วย **Separate Chaining** หรือ **Open Addressing** และทำการ **Resize/Rehash** เมื่อ Load Factor สูงเกินกำหนด
 
-## 2. Linked List
-- **คืออะไร:** โหนดเชื่อมต่อกันด้วย Pointer (`[Data|Next] -> [Data|Next]`)
-- **จุดเด่น:** แทรก/ลบ ตรงหัวหรือท้าย (ถ้ามี pointer) ได้เร็ว `O(1)`, ไม่ต้องใช้ Memory ติดเนื่องกัน
-- **จุดด้อย:** ค้นหาช้า ต้องไล่จากหัวเสมอ `O(n)`, เปลือง Memory เก็บ Pointer
+## สถาปัตยกรรมและกลไกการทำงาน
 
-## 3. Stack & Queue
-- **Stack (LIFO):** เข้าหลัง ออกก่อน (เช่น Undo, Back button, Call Stack). 
-  - `Push/Pop` = `O(1)`
-- **Queue (FIFO):** เข้าก่อน ออกก่อน (เช่น คิวพิมพ์งาน, คิวส่งข้อความ). 
-  - `Enqueue/Dequeue` = `O(1)`
+```mermaid
+flowchart LR
+  K["Key: 'user:42'"] --> H["Hash Function\nh(key) % capacity"]
+  H --> B["Bucket[3]"]
+  B --> C1["Chaining: Node1 -> Node2 -> null"]
+  B -.-> C2["Open Addressing: probe next slot (linear/quadratic)"]
+```
 
-## 4. Hash Table (Hash Map)
-- **คืออะไร:** เก็บข้อมูลแบบ Key-Value คู่กัน โดยใช้ Hash Function แปลง Key เป็น Index
-- **จุดเด่น:** ค้นหา, แทรก, ลบ ได้เฉลี่ย `O(1)`
-- **จุดด้อย:** หากเกิด Collision บ่อย (Hash ชนกัน) อาจแย่ถึง `O(n)`
+## ตารางเปรียบเทียบและข้อมูลอ้างอิง
 
-## 5. Tree
-- **คืออะไร:** โครงสร้างแบบลำดับชั้น (Root, Node, Leaf)
-- **Binary Search Tree (BST):** ซ้าย < ตัวเอง < ขวา ค้นหาได้เร็ว `O(log n)` (ถ้า Tree สมดุล)
-- **Heap:** (Min/Max) ตัวบนสุดมีค่าน้อยสุด/มากสุด ใช้ทำ Priority Queue ได้ดี `O(log n)` ตอนแทรก/ดึงออก
+| โครงสร้างข้อมูล | Access | Search | Insert (ต้น/กลาง/ท้าย) | Delete | Cache Locality |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **Static/Dynamic Array** | `O(1)` | `O(n)` | `O(n) / O(n) / O(1)*` | `O(n)` | สูงมาก |
+| **Linked List** | `O(n)` | `O(n)` | `O(1) / O(1)* / O(1)*` | `O(1)*` | ต่ำ (Pointer chasing) |
+| **Stack / Queue (Ring)** | - | `O(n)` | `O(1)` | `O(1)` | สูง (ถ้าใช้ Array) |
+| **Hash Table** | - | `O(1)` avg / `O(n)` worst | `O(1)` avg | `O(1)` avg | ปานกลาง |
 
-## 6. Graph
-- **คืออะไร:** โหนด (Vertex) เชื่อมด้วยเส้น (Edge)
-- **เก็บข้อมูลด้วย:** Adjacency Matrix (`O(V^2)` space) หรือ Adjacency List (`O(V + E)` space)
-- **การใช้:** Social network, แผนที่ GPS, Computer network
+*\*Dynamic Array `push` ท้ายเป็น amortized `O(1)`; Linked List แทรก/ลบ `O(1)` เมื่อถือ pointer ของโหนดนั้นอยู่แล้ว*
+
+## ข้อพิจารณาในระบบ Production
+
+<Callout type="warn" title="Hash Flooding (DoS) และโครงสร้าง Queue ด้วย Array.shift()">
+  1. **Hash Collision DoS:** หาก Hash Table ใช้ Hash Function ที่คาดเดาได้ ผู้โจมตีอาจส่ง Key จำนวนมากที่ตก Bucket เดียวกันจนลดประสิทธิภาพเหลือ **`O(n^2)`** Runtime สมัยใหม่จึงใช้ Randomized Hashing (เช่น SipHash)  
+  2. **Avoid `Array.shift()` ใน Queue ขนาดใหญ่:** ใน JavaScript/Python การลบสมาชิกหัวอาร์เรย์ใช้เวลา `O(n)` ควรใช้ **Ring Buffer / Head-Index Pointer** หรือ `collections.deque` เพื่อรักษาต้นทุน `O(1)`
+</Callout>
+
+## คำถามทบทวนความเข้าใจ
+
+1. **คำถาม:** เหตุใดการเข้าถึง `arr[i]` ใน Array จึงใช้เวลา `O(1)` เสมอ
+   - **คำตอบ:** เพราะคำนวณตำแหน่งหน่วยความจำได้โดยตรงจากสูตร `base_address + (i × element_size)`
+2. **คำถาม:** **Load Factor** ใน Hash Table คืออะไร และเหตุใดจึงต้อง Resize เมื่อค่านี้สูงเกินเกณฑ์ (เช่น `0.75`)
+   - **คำตอบ:** คืออัตราส่วน `จำนวนสมาชิก / จำนวน Bucket` หากสูงเกินไปจะเกิด Collision บ่อยขึ้นและลดความเร็วในการค้นหาจาก `O(1)` เข้าใกล้ `O(n)`
+3. **คำถาม:** หากต้องการออกแบบ **LRU Cache** ที่ทั้ง `get` และ `put` ทำงานใน **`O(1)`** ต้องใช้โครงสร้างข้อมูลใดร่วมกัน
+   - **คำตอบ:** ใช้ **Hash Table** (ค้นหาโหนดใน `O(1)`) คู่กับ **Doubly Linked List** (ย้ายโหนดไปหน้าสุดและลบโหนดท้ายสุดใน `O(1)`)
+
+## หัวข้อที่เกี่ยวข้อง
+
+- [Lab: Hash Map](/th/docs/computer_science/foundations/dsa/labs/hash-map)
+- [Big-O และการวิเคราะห์ความซับซ้อน](/th/docs/computer_science/foundations/dsa/big-o)
+- [Trees, Heaps, Tries และ Union-Find](/th/docs/computer_science/foundations/dsa/trees-heaps-graphs)

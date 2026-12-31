@@ -1,0 +1,66 @@
+---
+title: "ISA, Calling Convention, Stack และ Heap"
+description: "อธิบายบทบาทของ Instruction Set Architecture (ISA) ข้อกำหนด ABI และ Calling Convention รวมถึงแผนภาพโครงสร้าง Stack Frame เปรียบเทียบกับ Heap Allocation"
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+
+## แนวคิดหลัก (Core Concepts)
+
+- **ISA (Instruction Set Architecture)** คือข้อตกลงระดับสถาปัตยกรรมระหว่างซอฟต์แวร์ (Compiler) และฮาร์ดแวร์ (CPU) เช่น `x86_64` หรือ `ARM64`
+- **Stack (LIFO):** พื้นที่หน่วยความจำที่จัดการอัตโนมัติตามลำดับการเรียกฟังก์ชัน (ปรับค่า `SP` Register เพียงคำสั่งเดียวด้วยความซับซ้อน O(1)) ใช้เก็บตัวแปรท้องถิ่น, Return Address และ Saved Registers โดยภาวะ **Stack Overflow** เกิดขึ้นเมื่อมีการเรียกซ้อนกันเกินขนาดที่กำหนด
+- **Heap:** พื้นที่จัดสรรแบบ Dynamic (`malloc`, `new` หรือ Garbage Collector) ข้อมูลมีอายุการใช้งานข้ามขอบเขตฟังก์ชันได้ แต่มีต้นทุนการจัดการสูงกว่าและต้องระวังภาวะ Memory Leak
+- **ABI และ Calling Convention:** กำหนดมาตรฐานการส่งพารามิเตอร์ผ่าน Registers การคืนค่า รวมถึงความรับผิดชอบในการบันทึกค่า Register (Caller-saved และ Callee-saved)
+
+## สถาปัตยกรรมและกลไกการทำงาน
+
+```mermaid
+flowchart TB
+  subgraph Addr["Process Virtual Memory Layout (High -> Low Addr)"]
+    direction TB
+    Stack["Stack (grows DOWN)\n[Main Frame] -> [foo() Frame: args, ret addr, locals]"]
+    Free["... Free Unmapped Gap ..."]
+    Heap["Heap (grows UP)\nDynamic objects (malloc / GC)"]
+    BSS["BSS / Data (globals, statics)"]
+    Text["Text (Read-only machine code)"]
+    Stack --> Free
+    Heap --> Free
+  end
+```
+
+## ตารางเปรียบเทียบและข้อมูลอ้างอิง
+
+| คุณสมบัติ | Stack | Heap |
+| :--- | :--- | :--- |
+| **ความเร็วในการจัดสรร** | สูงมาก (เลื่อนตำแหน่ง `SP` pointer) | ช้ากว่า (ผ่าน Allocator และอาจต้องใช้ Lock/Syscall) |
+| **ขนาดพื้นที่** | จำกัด (ประมาณ 1-8 MB ต่อ OS Thread) | ขนาดใหญ่ (ขยายได้ตาม RAM และ Virtual Memory) |
+| **อายุข้อมูล (Lifetime)** | ผูกกับขอบเขตของฟังก์ชัน (คืนอัตโนมัติเมื่อ `ret`) | คงอยู่จนกว่าจะเรียก `free()` หรือ **Garbage Collector** เก็บกวาด |
+| **Cache Locality** | ดี (จัดเรียงต่อเนื่องและใช้งานล่าสุด) | อาจกระจัดกระจาย (Pointer chasing) |
+| **ข้อผิดพลาดที่พบบ่อย** | **Stack Overflow**, Dangling pointer | **Memory Leak**, Fragmentation และ GC Pause |
+
+### ตัวอย่าง Calling Convention (System V AMD64 ABI — Linux/macOS)
+- **Integer Arguments 1-6:** ส่งผ่าน Register `rdi`, `rsi`, `rdx`, `rcx`, `r8`, `r9` (ตั้งแต่ตัวที่ 7 เป็นต้นไปส่งผ่าน Stack)
+- **Return Value:** คืนค่าผ่าน Register `rax`
+- **Stack Pointer / Frame Pointer:** `rsp` (ตำแหน่งบนสุดของ Stack), `rbp` (ตำแหน่งฐานของ Frame)
+
+## ข้อพิจารณาในระบบ Production
+
+<Callout type="warn" title="ข้อจำกัดของ Recursion และภาระการจอง Heap ใน Hot Loop">
+  1. **Unbounded Recursion:** การประมวลผลโครงสร้าง Tree หรือ JSON แบบเรียกซ้ำโดยไม่กำหนดความลึกสูงสุด (depth limit) อาจทำให้เกิด **Stack Overflow** และยุติการทำงานของ Process เมื่อพบข้อมูลที่ซ้อนลึกผิดปกติ  
+  2. **Excessive Heap Allocation:** การสร้างออบเจ็กต์หรือสตริงใหม่ซ้ำๆ ภายในลูปที่ทำงานถี่ (ในภาษาเช่น Go, Java หรือ Node.js) จะเพิ่มภาระให้กับ **Heap และ Garbage Collector** ส่งผลให้ค่า Tail Latency (`p99`) ผันผวนเป็นระยะ
+</Callout>
+
+## คำถามทบทวนความเข้าใจ
+
+1. **คำถาม:** เหตุใดการจัดสรรตัวแปรท้องถิ่นบน **Stack** จึงรวดเร็วกว่าการจองพื้นที่บน **Heap**
+   - **คำตอบ:** เนื่องจาก Stack เพียงเลื่อน **Stack Pointer (`SP`)** ด้วยคำสั่ง CPU เพียงหนึ่งคำสั่ง โดยไม่ต้องค้นหาพื้นที่ว่างผ่าน Allocator หรือจัดการ Lock
+2. **คำถาม:** ภาวะ **Stack Overflow** เกิดขึ้นได้จากสาเหตุใด
+   - **คำตอบ:** เกิดจาก Recursion ที่ขาด Base Case หรือมีความลึกเกินกำหนด รวมถึงการจองอาร์เรย์ขนาดใหญ่บน Stack จนขยายเกินขอบเขตที่ระบบปฏิบัติการอนุญาต
+3. **คำถาม:** เหตุใดการคืน **Pointer** ของตัวแปรท้องถิ่นบน Stack ออกจากฟังก์ชันในภาษา C/C++ จึงเป็นข้อผิดพลาดร้ายแรง
+   - **คำตอบ:** เนื่องจากเมื่อฟังก์ชันทำงานจบ (`return`) พื้นที่ Stack Frame จะถูกคืนและอาจถูกเขียนทับโดยการเรียกฟังก์ชันถัดไป ทำให้เกิด **Dangling Pointer** และ Undefined Behavior
+
+## หัวข้อที่เกี่ยวข้อง
+
+- [Process, Thread และ Coroutine (OS)](/th/docs/computer_science/systems/os/process-thread)
+- [Memory Hierarchy และ Latency Numbers](/th/docs/computer_science/systems/coa/memory-hierarchy)
+- [Cache Locality และ False Sharing](/th/docs/computer_science/systems/coa/cache-locality)

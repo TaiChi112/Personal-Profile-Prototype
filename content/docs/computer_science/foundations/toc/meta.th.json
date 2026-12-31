@@ -1,8 +1,9 @@
 {
-  "title": "ทฤษฎีการคำนวณ",
+  "title": "ทฤษฎีการคำนวณ (ToC)",
   "pages": [
     "index",
     "automata",
+    "grammars-chomsky",
     "computability",
     "complexity",
     "labs"

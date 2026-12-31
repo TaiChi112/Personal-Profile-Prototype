@@ -1,7 +1,8 @@
 {
-  "title": "ความมั่นคงปลอดภัยทางไซเบอร์",
+  "title": "ความมั่นคงปลอดภัยทางไซเบอร์ (CySec)",
   "pages": [
     "index",
+    "security-principles",
     "cryptography",
     "web-security",
     "iam",

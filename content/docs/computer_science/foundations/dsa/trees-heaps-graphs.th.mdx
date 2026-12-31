@@ -1,0 +1,57 @@
+---
+title: "Trees, Heaps, Tries และ Union-Find"
+description: "สรุปโครงสร้างข้อมูลไม่เชิงเส้นสำคัญ ได้แก่ Binary Tree, Balanced BST, B-Tree/B+Tree, Binary Heap (Priority Queue), Trie และ Disjoint Set Union (Union-Find)"
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+
+## แนวคิดหลัก (Core Concepts)
+
+- **Balanced BST (AVL / Red-Black Tree):** รักษาความสูงที่ `O(log n)` ทำให้ค้นหา แทรก ลบ และ **Range Query** ทำงานใน `O(log n)` ได้สม่ำเสมอ
+- **B-Tree / B+Tree:** ต้นไม้หลายกิ่งที่ออกแบบให้ตรงกับขนาด **Disk Page (4 KB - 16 KB)** ลดความสูงของต้นไม้และจำนวน Disk I/O ซึ่งเป็นโครงสร้าง Index มาตรฐานของ **PostgreSQL, MySQL (InnoDB)** และ Filesystem
+- **Binary Heap (Priority Queue):** จัดเก็บใน Array แบบ Complete Binary Tree ดึงค่ามากสุดหรือน้อยสุดใน `O(1)` และ `push`/`pop` ใน **`O(log n)`** (ใช้ใน Dijkstra, Task Scheduler และ Top-K)
+- **Trie (Prefix Tree):** ค้นหาและจัดเก็บสตริงตาม Prefix ใน **`O(L)`** (ความยาวคำ) และ **Union-Find (DSU):** จัดกลุ่ม Connectivity และตรวจจับ Cycle ในกราฟไม่ระบุทิศทางใน **`O(α(n))` (~O(1))**
+
+## สถาปัตยกรรมและกลไกการทำงาน
+
+```mermaid
+flowchart TB
+  subgraph BP["B+Tree Index (Database Disk Pages)"]
+    Root["Root Node\n[20 | 50]"] --> L1["Leaf: 1,5,12"]
+    Root --> L2["Leaf: 20,33,48"]
+    Root --> L3["Leaf: 50,71,90"]
+    L1 <-->|"Range scan linked list"| L2
+    L2 <--> L3
+  end
+```
+
+## ตารางเปรียบเทียบและข้อมูลอ้างอิง
+
+| โครงสร้างข้อมูล | Search | Insert / Delete | Range Query | ตัวอย่างการใช้งานจริง |
+| :--- | :---: | :---: | :---: | :--- |
+| **Balanced BST (Red-Black)** | `O(log n)` | `O(log n)` | มีประสิทธิภาพ | `std::map` (C++), Linux CFS scheduler |
+| **B+Tree** | `O(log_B n)` | `O(log_B n)` | **ดีเยี่ยม** (Leaf เชื่อมกัน) | Database Index (Postgres, InnoDB) |
+| **Binary Heap** | `O(n)` (top: `O(1)`) | `O(log n)` | ไม่รองรับ | Priority Queue, Dijkstra, Top-K |
+| **Trie** | `O(L)` | `O(L)` | Prefix match | Autocomplete, IP Longest Prefix Match |
+| **Union-Find (Path Comp + Rank)** | `O(α(n))` | `O(α(n))` | - | Kruskal MST, Connected Components |
+
+## ข้อพิจารณาในระบบ Production
+
+<Callout type="warn" title="เหตุใดฐานข้อมูลจึงใช้ B+Tree แทน Hash Index เป็นค่าเริ่มต้น">
+  แม้ Hash Index จะค้นหาแบบ `=` ได้ใน `O(1)` แต่ไม่สามารถรองรับเงื่อนไข **`<`, `>`, `BETWEEN`, `ORDER BY` หรือ Prefix `LIKE 'abc%'`** ได้ ขณะที่ **B+Tree** รองรับทั้ง Exact Match และ Range Scan ได้อย่างรวดเร็วพร้อมความสูงต้นไม้เพียง 3-4 ระดับสำหรับข้อมูลหลายสิบล้านแถว
+</Callout>
+
+## คำถามทบทวนความเข้าใจ
+
+1. **คำถาม:** ในการเก็บ **Min-Heap** ด้วย Array ที่เริ่ม Index `0` ตำแหน่งลูกซ้ายและลูกขวาของโหนดที่ Index `i` คือตำแหน่งใด
+   - **คำตอบ:** ลูกซ้ายอยู่ที่ **`2i + 1`** และลูกขวาอยู่ที่ **`2i + 2`** (โหนดแม่อยู่ที่ `floor((i - 1) / 2)`)
+2. **คำถาม:** จุดเด่นสำคัญของ **B+Tree** ที่เหนือกว่า **B-Tree** ทั่วไปสำหรับการทำ **Range Query** คืออะไร
+   - **คำตอบ:** B+Tree เก็บข้อมูลจริงเฉพาะที่ **Leaf Nodes** และเชื่อม Leaf Nodes ต่อกันเป็น Linked List ทำให้สแกนช่วงข้อมูลต่อเนื่องได้โดยไม่ต้องย้อนกลับขึ้นโหนดแม่
+3. **คำถาม:** เทคนิคสองอย่างใดที่ทำให้ **Union-Find** มีความซับซ้อนเข้าใกล้ `O(1)` (`O(α(n))`)
+   - **คำตอบ:** **Path Compression** และ **Union by Rank / Size**
+
+## หัวข้อที่เกี่ยวข้อง
+
+- [อัลกอริทึมพื้นฐาน (Sorting, Searching, Graph)](/th/docs/computer_science/foundations/dsa/algorithms)
+- [WAL, MVCC และ Storage Engine](/th/docs/computer_science/systems/db-distributed-bridge/wal-mvcc-storage-engine)
+- [ทฤษฎีกราฟ (Graph Theory)](/th/docs/computer_science/foundations/dm/graph-theory)

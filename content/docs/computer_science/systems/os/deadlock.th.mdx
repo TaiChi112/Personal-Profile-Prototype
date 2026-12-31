@@ -1,0 +1,64 @@
+---
+title: "Deadlock และการกู้คืนระบบ"
+description: "อธิบายเงื่อนไข Coffman ทั้ง 4 ประการ แผนภาพ Resource Allocation Graph กลยุทธ์การป้องกันและตรวจจับ Deadlock รวมถึงความแตกต่างระหว่าง Livelock และ Starvation"
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+
+## แนวคิดหลัก (Core Concepts)
+
+- **Deadlock** คือสภาวะที่ Process หรือ Thread ตั้งแต่ 2 รายการขึ้นไปหยุดรอทรัพยากรกันอย่างถาวร เนื่องจากต่างฝ่ายต่างถือครองทรัพยากรที่อีกฝ่ายต้องการ
+- **เงื่อนไข Coffman (4 ประการ):** Deadlock จะเกิดขึ้นได้เมื่อครบ **ทั้ง 4 เงื่อนไขพร้อมกันเท่านั้น** ดังนั้นการขจัดเงื่อนไขใดเงื่อนไขหนึ่งเพียงข้อเดียวจะป้องกันการเกิด Deadlock ได้
+- **แนวทางป้องกันที่นิยมใช้งานจริง:** การทำลายเงื่อนไข **Circular Wait** ด้วย **Strict Lock Ordering** (บังคับลำดับการขอ Lock ให้เหมือนกันทั้งระบบ) ควบคู่กับการกำหนด **Lock Timeout**
+- **การจำแนกสภาวะติดขัด:** **Deadlock** (ทุกฝ่ายหยุดนิ่งถาวร), **Livelock** (แต่ละฝ่ายเปลี่ยนสถานะตอบสนองกันต่อเนื่องแต่ระบบไม่คืบหน้า) และ **Starvation** (งานหนึ่งไม่ได้รับทรัพยากรเป็นเวลานานขณะที่ระบบโดยรวมยังทำงานต่อ)
+
+## สถาปัตยกรรมและกลไกการทำงาน
+
+```mermaid
+flowchart LR
+  P1(["Thread 1"]) -->|"Holds"| R1["Lock A"]
+  P1 -->|"Waits for"| R2["Lock B"]
+  P2(["Thread 2"]) -->|"Holds"| R2
+  P2 -->|"Waits for"| R1
+```
+
+*ในแผนภาพ Resource Allocation Graph: หากทรัพยากรแต่ละประเภทมีเพียง 1 อินสแตนซ์ การพบ **วงรอบ (Cycle)** ยืนยันได้ทันทีว่าเกิดสภาวะ Deadlock*
+
+## ตารางเปรียบเทียบและข้อมูลอ้างอิง
+
+### เงื่อนไข Coffman 4 ประการและแนวทางป้องกัน
+| เงื่อนไข | คำอธิบาย | แนวทางป้องกัน (Prevention) |
+| :--- | :--- | :--- |
+| **1. Mutual Exclusion** | ทรัพยากรสามารถถูกถือครองได้เพียงหนึ่งรายในเวลาเดียวกัน | ใช้โครงสร้างแบบ Lock-free, Immutable Data หรือ Read-only Snapshot |
+| **2. Hold and Wait** | ถือครองทรัพยากรหนึ่งไว้ขณะรอขอทรัพยากรเพิ่มเติม | ขอทรัพยากรที่จำเป็นทั้งหมดพร้อมกันตั้งแต่เริ่มต้น |
+| **3. No Preemption** | ไม่สามารถเรียกคืนทรัพยากรจากผู้ถือครองกลางคันได้ | ใช้ `tryLock(timeout)` และปล่อยทรัพยากรเดิมเมื่อไม่สามารถขอเพิ่มได้ |
+| **4. Circular Wait** | เกิดวงรอบการรอระหว่าง Process/Thread | **Lock Ordering** (เรียงลำดับการล็อกตาม ID เช่นจากน้อยไปมากเสมอ) |
+
+### กลยุทธ์การจัดการ Deadlock
+| กลยุทธ์ | หลักการ | ตัวอย่างการใช้งานจริง |
+| :--- | :--- | :--- |
+| **Prevention** | ออกแบบระบบให้ขาดอย่างน้อย 1 เงื่อนไข Coffman | การเรียงลำดับ Account ID ในธุรกรรมโอนเงิน |
+| **Avoidance** | ตรวจสอบสถานะความปลอดภัยก่อนจัดสรรทรัพยากร (Banker's Algorithm) | งานเฉพาะทาง (มี Overhead สูง ไม่นิยมใน Web Application) |
+| **Detection & Recovery** | ตรวจจับวงรอบและยกเลิกบางงานเพื่อให้ระบบเดินต่อ | **PostgreSQL Deadlock Detector** (ยกเลิก Transaction หนึ่งด้วยรหัส `40P01`) |
+| **Ignorance (Ostrich)** | ไม่ป้องกันในระดับระบบปฏิบัติการเนื่องจากต้นทุนสูง | การจัดการ User-space Lock ของระบบปฏิบัติการทั่วไป |
+
+## ข้อพิจารณาในระบบ Production
+
+<Callout type="warn" title="Database Deadlock ในการอัปเดตหลายแถว">
+  ในฟังก์ชันธุรกรรมที่มีการอัปเดตข้อมูลหลายแถวพร้อมกัน เช่น `transfer(from, to, amount)` การล็อก `from` ก่อน `to` โดยไม่จัดเรียงลำดับจะทำให้เกิด **PostgreSQL Deadlock (`40P01`)** เมื่อมีคำขอทิศทางสวนทางกันพร้อมกัน แนวทางมาตรฐานคือการจัดเรียง ID ก่อนล็อกเสมอ (`ORDER BY id FOR UPDATE`) และกำหนดค่า `lock_timeout` เพื่อป้องกันการค้างสะสมใน Connection Pool
+</Callout>
+
+## คำถามทบทวนความเข้าใจ
+
+1. **คำถาม:** การใช้ `ORDER BY account_id FOR UPDATE` ในทุก Transaction เป็นการทำลายเงื่อนไข Coffman ข้อใด
+   - **คำตอบ:** เป็นการทำลาย **Circular Wait** เนื่องจากทุก Transaction จะล็อกทรัพยากรตามลำดับเดียวกันเสมอ จึงไม่สามารถเกิดวงรอบการรอได้
+2. **คำถาม:** **Deadlock** และ **Livelock** แตกต่างกันอย่างไรในเชิงพฤติกรรมของ CPU
+   - **คำตอบ:** Deadlock จะอยู่ในสถานะ **Blocked** (ไม่ใช้ CPU) ส่วน Livelock จะยังคง **ใช้ CPU อย่างต่อเนื่อง** เพื่อเปลี่ยนสถานะและลองใหม่โดยไม่มีความคืบหน้า (บรรเทาได้ด้วย Random Jitter)
+3. **คำถาม:** เมื่อ PostgreSQL ตรวจพบ Deadlock ระหว่างสอง Transaction ระบบดำเนินการอย่างไร
+   - **คำตอบ:** PostgreSQL จะยกเลิก (abort) Transaction หนึ่งและส่งรหัสข้อผิดพลาด `40P01` เพื่อให้อีก Transaction สามารถทำงานต่อจนเสร็จสมบูรณ์ แอปพลิเคชันควรจับรหัสนี้เพื่อทำ Retry อย่างปลอดภัย
+
+## หัวข้อที่เกี่ยวข้อง
+
+- [Concurrency และ Synchronization](/th/docs/computer_science/systems/os/concurrency)
+- [Lab: The Infinite Freeze (Deadlock Crisis)](/th/docs/computer_science/systems/os/labs/deadlock)
+- [Connection Pooling และ Backpressure](/th/docs/computer_science/systems/db-distributed-bridge/connection-pooling-backpressure)

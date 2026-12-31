@@ -1,47 +1,63 @@
 ---
 title: "Data Structures & Algorithms (DSA)"
-description: "หน้าเริ่มต้นสำหรับทบทวนโครงสร้างข้อมูลและอัลกอริทึมแบบเร่งด่วน"
+description: "เอกสารอ้างอิงพื้นฐานโครงสร้างข้อมูลและอัลกอริทึม ครอบคลุม Big-O, โครงสร้างข้อมูลเชิงเส้น, Hash Table, Trees/Heaps/Tries, Sorting/Graph และ Dynamic Programming"
 ---
 
 import { Callout } from 'fumadocs-ui/components/callout';
+import { Activity, GitBranch, Layers, ListTree, TerminalSquare, TrendingUp } from 'lucide-react';
 
-
-
-
-import { Clock, Database, CodeXml } from 'lucide-react';
-import { TerminalSquare } from 'lucide-react';
-
-<Callout title="Quick Review" type="info">
-  หมวดหมู่นี้ออกแบบมาเพื่อการอ่านทบทวนแบบรวดเร็ว (Cheat Sheet) เน้นใจความสำคัญ ไม่ลงลึกถึงการพิสูจน์ทางคณิตศาสตร์ เหมาะสำหรับเตรียมสอบหรือเตรียมสัมภาษณ์งาน
+<Callout title="เอกสารอ้างอิงพื้นฐาน (Complexity -> Structures -> Algorithms)" type="info">
+  เนื้อหาในหมวดนี้เรียงลำดับตั้งแต่การวิเคราะห์ความซับซ้อน การเลือกใช้โครงสร้างข้อมูลตามลักษณะภาระงาน จนถึงอัลกอริทึมหลักและเทคนิคการแก้ปัญหาเชิงเหมาะสม
 </Callout>
 
-# Data Structures & Algorithms
+## ลำดับการศึกษาที่แนะนำ
 
-เลือกหัวข้อที่ต้องการทบทวน (Bento Grid):
+```mermaid
+flowchart LR
+  A["1. Big-O & Complexity"] --> B["2. Linear & Hash Table"]
+  B --> C["3. Trees, Heaps & Tries"]
+  C --> D["4. Sort, Search & Graph"]
+  D --> E["5. DP & Greedy"]
+  E --> F["Lab: Hash Map"]
+```
+
+## หัวข้อทั้งหมด
 
 <Cards>
-  <Card 
-    href="/en/docs/computer_science/foundations/dsa/big-o" 
-    title="Big-O Notation" 
-    icon={<Clock />}
-    description="Time & Space Complexity, อัตราการเติบโต, และกฎการคำนวณ" 
+  <Card
+    href="/th/docs/computer_science/foundations/dsa/big-o"
+    title="1. Big-O และการวิเคราะห์ความซับซ้อน"
+    icon={<TrendingUp />}
+    description="Asymptotic Notation, Amortized Analysis และ Master Theorem"
   />
-  <Card 
-    href="/en/docs/computer_science/foundations/dsa/data-structures" 
-    title="Data Structures" 
-    icon={<Database />}
-    description="Array, Linked List, Stack, Queue, Tree, Graph, Hash Table" 
+  <Card
+    href="/th/docs/computer_science/foundations/dsa/data-structures"
+    title="2. โครงสร้างข้อมูลเชิงเส้นและ Hash Table"
+    icon={<Layers />}
+    description="Array, Linked List, Stack/Queue และกลไก Collision Resolution"
   />
-  <Card 
-    href="/en/docs/computer_science/foundations/dsa/algorithms" 
-    title="Algorithms" 
-    icon={<CodeXml />}
-    description="Sorting, Searching, BFS/DFS, Dynamic Programming" 
+  <Card
+    href="/th/docs/computer_science/foundations/dsa/trees-heaps-graphs"
+    title="3. Trees, Heaps, Tries และ Union-Find"
+    icon={<ListTree />}
+    description="Balanced BST, B+Tree Index, Priority Queue, Trie และ DSU"
   />
-  <Card 
+  <Card
+    href="/th/docs/computer_science/foundations/dsa/algorithms"
+    title="4. Sorting, Searching และ Graph"
+    icon={<GitBranch />}
+    description="Merge/Quick/Timsort, Binary Search, BFS/DFS, Dijkstra และ Topo Sort"
+  />
+  <Card
+    href="/th/docs/computer_science/foundations/dsa/dynamic-programming-greedy"
+    title="5. Dynamic Programming และ Greedy"
+    icon={<Activity />}
+    description="Memoization, Tabulation, Optimal Substructure และ Exchange Argument"
+  />
+  <Card
     href="/th/docs/computer_science/foundations/dsa/labs/hash-map"
-    title="ห้องทดลอง (Interactive Labs)"
+    title="Lab: Hash Map"
     icon={<TerminalSquare />}
-    description="ฝึกแก้ปัญหาจากสถานการณ์จำลอง (Problem-Based) ด้วย Socratic AI Prompts"
+    description="ฝึกวิเคราะห์และแก้ปัญหา Collision และประสิทธิภาพ Hash Map"
   />
 </Cards>

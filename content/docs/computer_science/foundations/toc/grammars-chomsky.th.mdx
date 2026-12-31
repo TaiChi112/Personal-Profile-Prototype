@@ -1,0 +1,51 @@
+---
+title: "Grammars และ Chomsky Hierarchy"
+description: "อธิบายลำดับชั้นภาษาของ Chomsky (Type 0-3) เปรียบเทียบ Regular Grammar, Context-Free Grammar (CFG) และบทบาทของ Parser ในคอมไพเลอร์และข้อมูลโครงสร้าง"
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+
+## แนวคิดหลัก (Core Concepts)
+
+- **Formal Grammar `G = (V, Σ, R, S)`:** ชุดกฎการแทนที่ (Production Rules) ที่ใช้สร้างสตริงทั้งหมดในภาษาหนึ่ง
+- **Chomsky Hierarchy:** จัดระดับพลังของภาษาและเครื่องจักรคำนวณออกเป็น 4 ชั้นซ้อนกัน: **Regular (Type 3)** ⊂ **Context-Free (Type 2)** ⊂ **Context-Sensitive (Type 1)** ⊂ **Recursively Enumerable (Type 0)**
+- **Context-Free Grammar (CFG):** นิยามไวยากรณ์ของภาษาโปรแกรม, JSON, SQL และนิพจน์คณิตศาสตร์ (เช่น `Expr -> Expr + Term | Term`) โดยมี **Parse Tree (AST)** แสดงโครงสร้าง
+- **Ambiguity:** หากสตริงหนึ่งสามารถสร้าง Parse Tree ได้มากกว่า 1 แบบ ไวยากรณ์นั้นจะกำกวม (ต้องกำหนด Precedence และ Associativity ให้ชัดเจน)
+
+## สถาปัตยกรรมและกลไกการทำงาน
+
+```mermaid
+flowchart TB
+  T0["Type 0: Recursively Enumerable\n(Turing Machine)"] --> T1["Type 1: Context-Sensitive\n(Linear Bounded Automaton)"]
+  T1 --> T2["Type 2: Context-Free (CFG)\n(Pushdown Automaton — JSON/SQL/Code)"]
+  T2 --> T3["Type 3: Regular\n(DFA/NFA — Regex/Lexer)"]
+```
+
+## ตารางเปรียบเทียบและข้อมูลอ้างอิง
+
+| ระดับ (Chomsky) | ประเภทภาษา | เครื่องจักรที่เทียบเท่า | ตัวอย่างการใช้งานจริง |
+| :--- | :--- | :--- | :--- |
+| **Type 3** | Regular | Finite Automaton (DFA/NFA) | Tokenizer / Lexer, Validation pattern |
+| **Type 2** | Context-Free (CFG) | Pushdown Automaton (PDA) | Parser สำหรับ JSON, XML, SQL, TypeScript |
+| **Type 1** | Context-Sensitive | Linear Bounded Automaton | การตรวจชนิดตัวแปร/ขอบเขต (มักทำใน Semantic phase) |
+| **Type 0** | Recursively Enumerable | Turing Machine | การคำนวณทั่วไป (General-purpose languages) |
+
+## ข้อพิจารณาในระบบ Production
+
+<Callout type="info" title="แยก Lexer (Regex) ออกจาก Parser (CFG/AST)">
+  ข้อผิดพลาดที่พบบ่อยคือการพยายามใช้ **Regular Expression** แยกโครงสร้างข้อมูลที่ซ้อนกันได้ เช่น HTML, XML, SQL หรือ JSON การแยกหน้าที่เป็น 2 ขั้นตอน — ใช้ **Lexer (DFA)** แบ่ง Token แล้วส่งให้ **Parser (CFG)** สร้าง AST — ทำให้โค้ดถูกต้อง ปลอดภัยจาก ReDoS และดูแลรักษาง่ายกว่ามาก
+</Callout>
+
+## คำถามทบทวนความเข้าใจ
+
+1. **คำถาม:** ภาษา JSON และ HTML อยู่ในระดับใดของ **Chomsky Hierarchy**
+   - **คำตอบ:** อยู่ในระดับ **Type 2: Context-Free Language (CFG)** เนื่องจากมีโครงสร้างวงเล็บและแท็กที่ซ้อนกันได้
+2. **คำถาม:** ในการออกแบบภาษาโปรแกรม ขั้นตอน **Lexing** และ **Parsing** ใช้โมเดลใดต่างกัน
+   - **คำตอบ:** Lexing ใช้ **Regular / Finite Automaton** เพื่อสร้าง Token ส่วน Parsing ใช้ **Context-Free Grammar / Pushdown Automaton** เพื่อสร้าง Parse Tree หรือ AST
+3. **คำถาม:** ไวยากรณ์ที่ **กำกวม (Ambiguous Grammar)** ก่อให้เกิดปัญหาอะไรในการประมวลผลนิพจน์เช่น `1 + 2 * 3`
+   - **คำตอบ:** อาจสร้าง Parse Tree ได้หลายแบบ ทำให้ได้ผลลัพธ์ต่างกัน (`(1+2)*3 = 9` เทียบกับ `1+(2*3) = 7`)
+
+## หัวข้อที่เกี่ยวข้อง
+
+- [Automata และ Finite State Machines](/th/docs/computer_science/foundations/toc/automata)
+- [Computability และ Halting Problem](/th/docs/computer_science/foundations/toc/computability)

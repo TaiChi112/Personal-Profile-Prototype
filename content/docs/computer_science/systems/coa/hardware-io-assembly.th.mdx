@@ -1,0 +1,63 @@
+---
+title: "Hardware I/O, DMA และพื้นฐาน Assembly"
+description: "เปรียบเทียบกลไก I/O แบบ Polling, Interrupt และ DMA อธิบายหลักการ Memory-Mapped I/O รวมถึงรูปแบบการอ่าน Assembly และ Addressing Modes"
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+
+## แนวคิดหลัก (Core Concepts)
+
+- **กลไกสื่อสารระหว่าง CPU กับอุปกรณ์ I/O:**
+  - **Polling (Programmed I/O):** CPU วนตรวจสอบสถานะอุปกรณ์ซ้ำๆ (สิ้นเปลืองรอบประมวลผล)
+  - **Interrupt-Driven I/O:** อุปกรณ์ส่งสัญญาณ Interrupt แจ้ง CPU เมื่อทำงานเสร็จ ทำให้ CPU ไปทำงานอื่นระหว่างรอได้
+  - **DMA (Direct Memory Access):** ชิป DMA Controller โอนถ่ายข้อมูลก้อนใหญ่ระหว่างอุปกรณ์กับ RAM โดยตรง **โดยไม่ใช้รอบ CPU ต่อไบต์** และแจ้ง Interrupt เพียงครั้งเดียวเมื่อเสร็จสิ้น
+- **Memory-Mapped I/O (MMIO):** ระบบแมป Register ของอุปกรณ์ฮาร์ดแวร์เข้าสู่ช่วง Address เดียวกับหน่วยความจำ ทำให้ CPU สื่อสารด้วยคำสั่ง `LOAD`/`STORE` ปกติ
+- **Assembly และ Addressing Modes:** Assembly เป็นตัวแทนข้อความแบบ 1:1 ของ Machine Code (เช่น `MOV`, `ADD`, `LOAD`, `JMP`) โดยระบุตำแหน่งข้อมูลด้วย **Addressing Modes** เช่น Immediate, Register, Direct และ Base+Offset
+
+## สถาปัตยกรรมและกลไกการทำงาน
+
+```mermaid
+flowchart LR
+  CPU["CPU\n(initiates transfer)"] -->|"1. Configure src/dst/len"| DMA["DMA Controller"]
+  Dev["NVMe / NIC"] <-->|"2. Bulk transfer directly\n(bypasses CPU)"| RAM[("Main Memory (RAM)")]
+  DMA -.->|"Controls bus"| RAM
+  DMA -->|"3. Single IRQ when complete"| CPU
+```
+
+## ตารางเปรียบเทียบและข้อมูลอ้างอิง
+
+### เปรียบเทียบกลไก Hardware I/O
+| กลไก | การใช้ CPU ระหว่างโอนข้อมูล | เหมาะกับงานประเภทใด |
+| :--- | :--- | :--- |
+| **Polling** | สูง (วนตรวจสอบตลอดเวลา) | อุปกรณ์ความหน่วงต่ำมากที่ตอบสนองทันที (เช่น busy-poll network driver) |
+| **Interrupt-Driven** | ปานกลาง (Interrupt ทุก byte/word) | อุปกรณ์ความเร็วต่ำ เช่น Keyboard, Mouse, Serial Port |
+| **DMA** | **ต่ำมาก** (เฉพาะตอนเริ่มและจบ) | ข้อมูลปริมาณสูง เช่น NVMe SSD, Network Card (NIC), GPU |
+
+### รูปแบบ Addressing Modes มาตรฐาน
+| รูปแบบ | ตัวอย่างแนวคิด (Pseudocode Assembly) | ความหมาย |
+| :--- | :--- | :--- |
+| **Immediate** | `ADD R1, R1, #5` | ค่าคงที่ถูกบรรจุอยู่ในคำสั่งโดยตรง |
+| **Register** | `ADD R1, R2, R3` | อ่านและเขียนค่าผ่าน Register โดยตรง |
+| **Direct** | `LOAD R1, [0x2000]` | อ่านค่าจาก Memory Address ที่ระบุคงที่ |
+| **Base + Offset** | `LOAD R1, [R2 + 8]` | นิยมใช้สำหรับเข้าถึงฟิลด์ของ `struct` หรือตัวแปรใน Stack Frame |
+
+## ข้อพิจารณาในระบบ Production
+
+<Callout type="info" title="DMA และ Zero-Copy Networking">
+  เทคโนโลยีอย่าง **`sendfile()`**, **`splice()`** และ **`io_uring`** ในระบบ Linux อาศัยการทำงานร่วมกับ DMA เพื่อลดการคัดลอกข้อมูลซ้ำซ้อนระหว่าง Kernel Buffer กับ User Buffer (Zero-Copy) ซึ่งเป็นเหตุผลสำคัญที่ Web Server อย่าง Nginx และระบบ Message Queue อย่าง Kafka สามารถส่งข้อมูลปริมาณสูงได้โดยใช้ CPU ต่ำ
+</Callout>
+
+## คำถามทบทวนความเข้าใจ
+
+1. **คำถาม:** เหตุใด **DMA** จึงมีประสิทธิภาพสูงกว่า **Interrupt-Driven I/O** สำหรับการอ่านข้อมูลขนาด 10 MB จาก NVMe SSD
+   - **คำตอบ:** เพราะ DMA โอนถ่ายข้อมูลตรงเข้า RAM ทั้งก้อนแล้วแจ้ง CPU ด้วย Interrupt เพียงครั้งเดียว แทนที่จะขัดจังหวะ CPU ในทุกไบต์หรือทุกบล็อกเล็กๆ
+2. **คำถาม:** **Base + Offset Addressing** มีประโยชน์อย่างไรต่อการรันโค้ดภาษา C, Go หรือ Rust
+   - **คำตอบ:** ใช้เข้าถึงตัวแปรท้องถิ่นบน Stack Frame (`[rbp - offset]`) และเข้าถึงฟิลด์ภายใน `struct` หรือสมาชิกอาร์เรย์ได้อย่างรวดเร็วด้วยคำสั่งเดียว
+3. **คำถาม:** **MMIO (Memory-Mapped I/O)** ช่วยให้ CPU สื่อสารกับอุปกรณ์ภายนอกง่ายขึ้นอย่างไร
+   - **คำตอบ:** ทำให้ CPU สามารถใช้คำสั่งอ่าน/เขียนหน่วยความจำมาตรฐาน (`LOAD`/`STORE`) ควบคุมอุปกรณ์ได้โดยตรงแทนชุดคำสั่ง I/O แยกเฉพาะ
+
+## หัวข้อที่เกี่ยวข้อง
+
+- [ISA, Calling Convention, Stack และ Heap](/th/docs/computer_science/systems/coa/isa-stack-heap)
+- [CPU Architecture และ Instruction Cycle](/th/docs/computer_science/systems/coa/cpu-architecture)
+- [Filesystem, Inodes และแบบจำลอง I/O (OS)](/th/docs/computer_science/systems/os/filesystem-io)

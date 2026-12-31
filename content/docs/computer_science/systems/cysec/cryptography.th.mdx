@@ -1,24 +1,56 @@
-# สรุปย่อวิทยาการรหัสลับ (Cryptography)
+---
+title: "วิทยาการเข้ารหัสลับ (Cryptography)"
+description: "เปรียบเทียบ Symmetric กับ Asymmetric Encryption ฟังก์ชัน Cryptographic Hash (SHA-256), Digital Signatures, Password Hashing (Argon2/bcrypt) และ AEAD"
+---
 
-## หลักการ CIA Triad
-* Confidentiality (การรักษาความลับ): ทำให้มั่นใจว่าข้อมูลเข้าถึงได้เฉพาะผู้ที่ได้รับอนุญาตเท่านั้น
-* Integrity (ความสมบูรณ์ของข้อมูล): ทำให้มั่นใจว่าข้อมูลไม่ถูกเปลี่ยนแปลงหรือแก้ไขโดยไม่ได้รับอนุญาต
-* Availability (ความพร้อมใช้งาน): ทำให้มั่นใจว่าระบบและข้อมูลพร้อมใช้งานสำหรับผู้ที่ได้รับอนุญาตเมื่อต้องการ
+import { Callout } from 'fumadocs-ui/components/callout';
 
-## Symmetric Cryptography (การเข้ารหัสแบบสมมาตร)
-* ใช้กุญแจ (Key) เดียวกันทั้งในการเข้ารหัสและถอดรหัส
-* ทำงานได้เร็วและมีประสิทธิภาพสำหรับข้อมูลขนาดใหญ่
-* ข้อท้าทาย: การแจกจ่ายกุญแจอย่างปลอดภัย
-* ตัวอย่าง: AES, DES, 3DES, ChaCha20
+## แนวคิดหลัก (Core Concepts)
 
-## Asymmetric Cryptography (การเข้ารหัสแบบอสมมาตร)
-* ใช้กุญแจคู่: กุญแจสาธารณะ (Public Key) สำหรับเข้ารหัส/ตรวจสอบ และกุญแจส่วนตัว (Private Key) สำหรับถอดรหัส/เซ็นชื่อ
-* แก้ปัญหาเรื่องการแจกจ่ายกุญแจ
-* ทำงานช้ากว่าและใช้ทรัพยากรมากกว่าแบบสมมาตร
-* ตัวอย่าง: RSA, ECC, Diffie-Hellman
+- **Symmetric Encryption (`AES-256-GCM`, `ChaCha20-Poly1305`):** ใช้กุญแจเดียวกันในการเข้ารหัสและถอดรหัส ความเร็วสูงมาก แต่ต้องมีช่องทางแลกกุญแจอย่างปลอดภัย (ใช้โหมด **AEAD** เพื่อรับประกันทั้งความลับและความถูกต้อง)
+- **Asymmetric Encryption (`RSA`, `ECDSA`, `Ed25519`):** ใช้คู่ **Public Key / Private Key** แก้ปัญหาการแลกกุญแจและใช้สร้าง **Digital Signature** (ลงนามด้วย Private Key, ตรวจสอบด้วย Public Key)
+- **Cryptographic Hash (`SHA-256`, `SHA-3`):** ฟังก์ชันทางเดียว (One-way) สำหรับตรวจความถูกต้องของข้อมูล (**ไม่สามารถถอดกลับได้**) และ **`HMAC`** สำหรับยืนยันความถูกต้องร่วมกับ Secret Key
+- **Password Hashing (`Argon2id`, `bcrypt`, `scrypt`):** ออกแบบให้ **ช้าและใช้หน่วยความจำสูงโดยตั้งใจ** พร้อม **Random Salt ต่อผู้ใช้** เพื่อต่อต้านการโจมตีแบบ Brute-force และ Rainbow Table
 
-## Hashing (การแฮช)
-* ฟังก์ชันทางคณิตศาสตร์แบบทิศทางเดียวที่แปลงข้อมูลให้เป็นสตริงที่มีขนาดคงที่ (Hash/Digest)
-* ใช้สำหรับตรวจสอบความสมบูรณ์ของข้อมูลและการจัดเก็บรหัสผ่านอย่างปลอดภัย
-* คุณสมบัติ: ให้ผลลัพธ์เดิมเสมอ, ทำงานเร็ว, ไม่สามารถแปลงกลับได้, ป้องกันการชนกันของข้อมูล (Collision resistance)
-* ตัวอย่าง: SHA-256, SHA-3, MD5 (ยกเลิกการใช้งานแล้ว)
+## สถาปัตยกรรมและกลไกการทำงาน
+
+```mermaid
+flowchart LR
+  subgraph Sig["Digital Signature (Authenticity + Integrity)"]
+    M["Message"] --> H["SHA-256 Hash"]
+    H --> Sign["Sign with Private Key"]
+    Sign --> V["Verify with Public Key\n+ compare Hash"]
+  end
+```
+
+## ตารางเปรียบเทียบและข้อมูลอ้างอิง
+
+| ประเภท | อัลกอริทึมแนะนำ | อัลกอริทึมที่ควรเลิกใช้ | การใช้งานหลัก |
+| :--- | :--- | :--- | :--- |
+| **Symmetric (AEAD)** | `AES-256-GCM`, `ChaCha20-Poly1305` | `DES`, `RC4`, `AES-ECB` | เข้ารหัสข้อมูลและ TLS payload |
+| **Asymmetric / Key Exchange** | `X25519`, `Ed25519`, `RSA-2048+` | `RSA-1024`, `DSA` | TLS handshake, Digital Signature, SSH |
+| **General Hash / MAC** | `SHA-256`, `HMAC-SHA256` | `MD5`, `SHA-1` | ตรวจ integrity, Webhook signing |
+| **Password Hash** | `Argon2id`, `bcrypt`, `scrypt` | `MD5`, `SHA-256` ตรงๆ | จัดเก็บรหัสผ่านผู้ใช้ (ต้องมี Salt) |
+
+## ข้อพิจารณาในระบบ Production
+
+<Callout type="warn" title="Encoding ไม่ใช่ Encryption และห้ามเก็บ Secret ในโค้ด">
+  1. **Base64 / Hex / JWT Payload ไม่ใช่การเข้ารหัส:** ใครก็ตามสามารถถอดอ่านข้อมูลได้ทันที หากต้องการซ่อนเนื้อหาต้องเข้ารหัสด้วย **AEAD**  
+  2. **Timing Attack:** การเปรียบเทียบ HMAC/Token ด้วย `===` อาจรั่วเวลาที่ใช้เปรียบเทียบ ควรใช้ **`timingSafeEqual`** เสมอ  
+  3. **Key Management:** ห้าม hardcode secret ลงใน repository และหลีกเลี่ยงการใช้ `AES-ECB` (รั่วรูปแบบข้อมูลเดิม)
+</Callout>
+
+## คำถามทบทวนความเข้าใจ
+
+1. **คำถาม:** เหตุใดจึงไม่ควรใช้ **`SHA-256`** เพียงอย่างเดียวในการแฮชรหัสผ่านผู้ใช้
+   - **คำตอบ:** เพราะ `SHA-256` ถูกออกแบบให้ **ทำงานเร็วมาก** ทำให้ผู้โจมตีทดสอบเดารหัสผ่านด้วย GPU ได้หลายพันล้านครั้งต่อวินาที ควรใช้ `Argon2id` หรือ `bcrypt` พร้อม Salt แทน
+2. **คำถาม:** ในการสร้าง **Digital Signature** ผู้ส่งใช้กุญแจใดลงนาม และผู้รับใช้กุญแจใดตรวจสอบ
+   - **คำตอบ:** ผู้ส่งลงนามด้วย **Private Key** ของตนเอง และผู้รับตรวจสอบด้วย **Public Key** ของผู้ส่ง
+3. **คำถาม:** ความแตกต่างระหว่าง **Encryption** กับ **Hashing** คืออะไร
+   - **คำตอบ:** **Encryption** สามารถถอดกลับเป็นข้อมูลเดิมได้ด้วยกุญแจ (Two-way) ส่วน **Hashing** เป็นฟังก์ชันทางเดียว (One-way) สำหรับสร้างลายนิ้วมือข้อมูลขนาดคงที่
+
+## หัวข้อที่เกี่ยวข้อง
+
+- [TLS 1.3, HTTPS และ mTLS](/th/docs/computer_science/systems/cn/tls-https)
+- [ทฤษฎีจำนวนและ Modular Arithmetic (DM)](/th/docs/computer_science/foundations/dm/number-theory-mod)
+- [IAM, OAuth 2.0 และ OIDC](/th/docs/computer_science/systems/cysec/iam)

@@ -1,0 +1,74 @@
+---
+title: "Congestion Control และวิวัฒนาการ HTTP/1.1 ถึง HTTP/3"
+description: "เปรียบเทียบ Flow Control กับ Congestion Control ปัญหา Head-of-Line Blocking และความแตกต่างระหว่าง HTTP/1.1, HTTP/2 และ HTTP/3 (QUIC)"
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+
+## แนวคิดหลัก (Core Concepts)
+
+- **Flow Control (End-to-End):** ป้องกันไม่ให้ผู้ส่งส่งข้อมูลเร็วเกินกว่าที่ **Buffer ของผู้รับ** จะรองรับได้ โดยควบคุมผ่าน Receiver Window (`rwnd`)
+- **Congestion Control (Network-Wide):** ป้องกันไม่ให้ผู้ส่งทำให้ **Router กลางทางเกิดภาวะคอขวด** โดยควบคุมผ่าน Congestion Window (`cwnd`) และอัลกอริทึม เช่น Slow Start, CUBIC หรือ BBR
+- **Head-of-Line (HOL) Blocking:** สถานการณ์ที่แพ็กเก็ตหรือคำขอด้านหน้าสูญหายหรือล่าช้าเพียงรายการเดียว ส่งผลให้รายการที่ตามมาทั้งหมดต้องรอคิว
+- วิวัฒนาการของ HTTP แก้ปัญหา HOL เป็นลำดับขั้น: **HTTP/1.1** (ส่งตามลำดับต่อหนึ่งการเชื่อมต่อ) -> **HTTP/2** (Multiplexing บนหนึ่ง TCP) -> **HTTP/3** (Multiplexing บน UDP/QUIC เพื่อขจัด TCP HOL Blocking)
+
+## สถาปัตยกรรมและกลไกการทำงาน
+
+```mermaid
+flowchart TB
+  subgraph H1["HTTP/1.1 (Serial per TCP conn)"]
+    direction LR
+    A1["Req 1"] --> A2["Req 2 (waits)"] --> A3["Req 3 (waits)"]
+  end
+
+  subgraph H2["HTTP/2 (Multiplexed over 1 TCP)"]
+    direction LR
+    B1["Stream 1 + 2 + 3 interleaved"] -->|"1 packet lost -> ALL streams stall"| B2["TCP HOL Blocking"]
+  end
+
+  subgraph H3["HTTP/3 (QUIC over UDP)"]
+    direction LR
+    C1["Stream 1 (lost pkt -> only S1 waits)"]
+    C2["Stream 2 (flows freely)"]
+    C3["Stream 3 (flows freely)"]
+  end
+```
+
+## ตารางเปรียบเทียบและข้อมูลอ้างอิง
+
+| คุณสมบัติ | HTTP/1.1 | HTTP/2 | HTTP/3 (QUIC) |
+| :--- | :--- | :--- | :--- |
+| **Transport** | `TCP` | `TCP` | **`UDP` (QUIC)** |
+| **รูปแบบข้อมูล** | Text-based | Binary Framing | Binary Framing |
+| **Multiplexing** | ไม่มี (ต้องเปิดหลายการเชื่อมต่อ) | มี (หลาย Stream บนหนึ่ง TCP) | มี (Stream แยกอิสระต่อกัน) |
+| **Header Compression** | ไม่มี | `HPACK` | `QPACK` |
+| **HOL Blocking** | ระดับ HTTP และ TCP | ระดับ TCP (หาย 1 แพ็กเก็ตกระทบทุก Stream) | **ไม่มี** ข้าม Stream |
+| **Connection Setup** | `2 RTT` (TCP + TLS 1.3) | `2 RTT` (TCP + TLS 1.3) | **`1 RTT`** (รองรับ 0-RTT Resume) |
+| **Connection Migration** | ขาดเมื่อเปลี่ยนเครือข่าย | ขาดเมื่อเปลี่ยนเครือข่าย | **ต่อเนื่อง** (อ้างอิง Connection ID) |
+
+### Flow Control เปรียบเทียบกับ Congestion Control
+| กลไก | ขอบเขตการป้องกัน | ตัวแปรควบคุมหลัก | อัตราการส่งข้อมูลสูงสุด |
+| :--- | :--- | :--- | :--- |
+| **Flow Control** | ฝั่งรับ (Receiver Buffer) | `rwnd` (Advertised Window) | `min(cwnd, rwnd)` |
+| **Congestion Control** | เครือข่ายกลางทาง (Routers) | `cwnd` (Slow Start, AIMD/BBR) | `min(cwnd, rwnd)` |
+
+## ข้อพิจารณาในระบบ Production
+
+<Callout type="warn" title="Streaming Response และขีดจำกัดของ Connection Pool">
+  ในระบบที่เปิดการส่งข้อมูลแบบ **SSE หรือ Token Streaming** ต่อเนื่องเป็นเวลานาน การใช้ HTTP/1.1 จะยึดหนึ่ง TCP Connection ต่อหนึ่งคำขอจนทำให้ Pool เต็มได้รวดเร็ว เมื่อเปลี่ยนไปใช้ HTTP/2 ควรตรวจสอบค่าขีดจำกัด `MAX_CONCURRENT_STREAMS` ของ Load Balancer และในเครือข่ายมือถือที่มีอัตรา Packet Loss สูง การเปิดใช้งาน **HTTP/3 (QUIC)** จะช่วยลด Tail Latency ได้อย่างชัดเจน
+</Callout>
+
+## คำถามทบทวนความเข้าใจ
+
+1. **คำถาม:** หาก Router กลางทางทิ้งแพ็กเก็ตเนื่องจากคิวเต็ม ตัวแปรใดจะปรับลดขนาดลงเพื่อชะลออัตราการส่ง
+   - **คำตอบ:** ค่า **`cwnd` (Congestion Window)** ของ Congestion Control จะลดลง ส่วนค่า `rwnd` ยังคงเดิมหากฝั่งรับมีพื้นที่ Buffer เพียงพอ
+2. **คำถาม:** เหตุใด HTTP/2 จึงยังคงพบปัญหา Head-of-Line Blocking ทั้งที่รองรับ Multiplexing แล้ว
+   - **คำตอบ:** เนื่องจาก HTTP/2 ยังทำงานบน **TCP Connection เดียวกัน** ซึ่งบังคับการเรียงลำดับ Byte Stream ในระดับ Kernel หาก TCP Segment หนึ่งสูญหาย Stream อื่นทั้งหมดจะต้องรอการส่งซ้ำด้วย
+3. **คำถาม:** คุณสมบัติใดทำให้ HTTP/3 (QUIC) สามารถสลับเครือข่ายจาก Wi-Fi ไปยัง 5G ได้โดยการเชื่อมต่อไม่ขาด
+   - **คำตอบ:** QUIC ระบุตัวตนของการเชื่อมต่อด้วย **Connection ID (CID)** แทนการผูกกับ 4-tuple `(src IP, src port, dst IP, dst port)` เช่นเดียวกับ TCP
+
+## หัวข้อที่เกี่ยวข้อง
+
+- [TCP และ UDP (Transport Layer)](/th/docs/computer_science/systems/cn/tcp-udp)
+- [TLS 1.3, HTTPS และ mTLS](/th/docs/computer_science/systems/cn/tls-https)
+- [Production Failure Modes](/th/docs/computer_science/systems/os-network-bridge/production-failure-modes)

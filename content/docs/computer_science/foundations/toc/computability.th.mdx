@@ -1,24 +1,52 @@
 ---
-title: "Computability Theory"
-description: "สรุป Computability Theory, Turing Machines และ Halting Problem"
+title: "Computability และ Halting Problem"
+description: "อธิบายโมเดล Turing Machine แนวคิด Church-Turing Thesis ความแตกต่างระหว่าง Decidable กับ Undecidable และบทพิสูจน์ของ Halting Problem รวมถึงทฤษฎีบทของ Rice"
 ---
 
-# Computability Theory (สรุปด่วน)
+import { Callout } from 'fumadocs-ui/components/callout';
 
-Computability Theory มุ่งศึกษาว่า **ปัญหาใดที่สามารถแก้ได้ด้วย Computer และปัญหาใดที่ไม่มีทางแก้ได้ (Decidability)**
+## แนวคิดหลัก (Core Concepts)
 
-## 1. Turing Machine
-Turing Machine คือ Model จำลองของ Computer ที่ออกแบบโดย Alan Turing
-- ประกอบด้วย **Infinite Tape** (Memory ที่ไม่มีวันเต็ม) และ **Read/Write Head** ที่สามารถเดินหน้าถอยหลังได้
-- ถือเป็นโมเดลมาตรฐานที่ใช้นิยามคำว่า "Algorithm" (ปัญหาใดที่ Turing Machine แก้ได้ Computer ทุกเครื่องในโลกนี้ก็แก้ได้)
+- **Turing Machine (TM):** แบบจำลองทางคณิตศาสตร์ของคอมพิวเตอร์ประกอบด้วยเทปความยาวไม่จำกัด หัวอ่าน-เขียน และชุดสถานะจำกัด สามารถจำลองขั้นตอนวิธีใดๆ ที่คำนวณได้
+- **Church-Turing Thesis:** สมมติฐานที่ว่าปัญหาใดก็ตามที่สามารถคำนวณได้ด้วยอัลกอริทึม ย่อมคำนวณได้ด้วย Turing Machine
+- **Decidable vs Undecidable:** ปัญหาแบบ **Decidable** มี TM ที่ **หยุดทำงานเสมอ** และตอบ `YES`/`NO` ได้ถูกต้อง ส่วน **Undecidable** ไม่มีอัลกอริทึมใดที่ตอบได้ถูกต้องสำหรับทุกอินพุต
+- **Halting Problem & Rice's Theorem:** ไม่สามารถเขียนโปรแกรมที่ตรวจสอบได้เสมอว่าโปรแกรมอื่นจะหยุดทำงานหรือติดลูปไม่รู้จบ และ **Rice's Theorem** ขยายผลว่าคุณสมบัติเชิงความหมาย (non-trivial semantic property) ของโปรแกรมล้วนเป็น Undecidable
 
-## 2. Decidability
-ปัญหาใน Computer Science ถูกแบ่งออกเป็นกลุ่มตามความสามารถในการแก้ปัญหา:
-- **Decidable Problem:** ปัญหาที่มี Algorithm ที่สามารถหาคำตอบได้ (Yes หรือ No) และ **หยุดทำงานเสมอ (Halt)** ภายในเวลาที่จำกัด
-- **Undecidable Problem:** ปัญหาที่ไม่มีวันสร้าง Algorithm ที่ครอบคลุมทุกกรณีแล้วการันตีว่าจะหาคำตอบ (Yes/No) และ Halt ได้ 100%
+## สถาปัตยกรรมและกลไกการทำงาน
 
-## 3. Halting Problem
-เป็นหนึ่งใน Undecidable Problem ที่โด่งดังที่สุดใน Computer Science
-- **คำถาม:** "เราสามารถสร้าง Program A ที่สามารถตรวจสอบ Program B ใดๆ ว่าถ้ารันด้วย Input C แล้ว Program B จะหยุดทำงาน (Halt) หรือจะติด Infinite Loop ได้หรือไม่?"
-- **การพิสูจน์:** Alan Turing พิสูจน์ด้วยวิธี Contradiction ว่า **ไม่มีทางสร้าง Program A นี้ได้**
-- **บทสรุป:** สิ่งนี้ตอกย้ำให้ Programmer รู้ว่า **Computer ไม่สามารถแก้ได้ทุกปัญหาบนโลก** (Computational Limit)
+```mermaid
+flowchart LR
+  subgraph Proof["Halting Problem (Proof by Contradiction)"]
+    H["Assume Halt(P, x) exists"] --> D["Build Paradox(P):\nif Halt(P, P) -> loop forever\nelse -> halt"]
+    D --> C["Run Paradox(Paradox)\n-> Halts iff it loops (Contradiction!)"]
+  end
+```
+
+## ตารางเปรียบเทียบและข้อมูลอ้างอิง
+
+| ระดับปัญหา | ความหมาย | ตัวอย่าง |
+| :--- | :--- | :--- |
+| **Decidable (`R`)** | มี TM หยุดทำงานและตอบ `YES`/`NO` เสมอ | โปรแกรมมี Syntax Error หรือไม่, DFA ว่างหรือไม่ |
+| **Recognizable (`RE`, Undecidable)** | หยุดตอบ `YES` ได้ แต่กรณี `NO` อาจรันไม่รู้จบ | **Halting Problem** (จำลองรันดูถ้าหยุดก็รู้) |
+| **Co-RE / Neither** | อยู่นอกทั้ง `RE` หรือตอบ `NO` ได้อย่างเดียว | ตรวจสอบว่าโปรแกรมหยุดบน *ทุก* อินพุตหรือไม่ |
+
+## ข้อพิจารณาในระบบ Production
+
+<Callout type="info" title="ขีดจำกัดของ Static Analysis, Type Checkers และ Linter">
+  จาก **Halting Problem** และ **Rice's Theorem** ไม่มี Static Analyzer หรือ Compiler ใดที่ตรวจสอบความถูกต้องเชิงพฤติกรรมของโปรแกรมทุกตัวได้อย่างสมบูรณ์ 100% โดยไม่เกิด **False Positive** หรือ **False Negative** นี่คือเหตุผลที่ระบบวิศวกรรมต้องใช้หลายชั้นป้องกันร่วมกัน: Type System, Static Analysis, Unit/Integration Tests และ Runtime Timeout/Watchdog
+</Callout>
+
+## คำถามทบทวนความเข้าใจ
+
+1. **คำถาม:** **Halting Problem** เป็นปัญหาประเภทใดในทฤษฎีการคำนวณ
+   - **คำตอบ:** เป็น **Undecidable** (แต่เป็น **Recursively Enumerable / Recognizable** เพราะถ้าโปรแกรมหยุดจริง การจำลองรันจะพบคำตอบ `YES` ได้)
+2. **คำถาม:** การพิสูจน์ว่าปัญหา `B` เป็น Undecidable ด้วย **Reduction** ทำอย่างไร
+   - **คำตอบ:** แสดงให้เห็นว่าหากมีอัลกอริทึมแก้ `B` ได้ จะสามารถนำมาใช้แก้ปัญหาที่รู้แน่ชัดว่า Undecidable (เช่น Halting Problem) ได้ ซึ่งเกิดข้อขัดแย้ง
+3. **คำถาม:** **Rice's Theorem** ส่งผลอย่างไรต่อเครื่องมือ Static Code Analysis
+   - **คำตอบ:** ชี้ให้เห็นว่าไม่มีเครื่องมือใดตรวจจับคุณสมบัติเชิงพฤติกรรม (เช่น "โค้ดนี้ไม่มีบั๊กแบ่งด้วยศูนย์แน่นอน") ได้อย่างสมบูรณ์สำหรับทุกโปรแกรม จึงต้องพึ่งการประมาณค่าแบบ Conservative และการทดสอบจริง
+
+## หัวข้อที่เกี่ยวข้อง
+
+- [Lab: Halting Problem](/th/docs/computer_science/foundations/toc/labs/halting-problem)
+- [คลาสความซับซ้อน P, NP และ NP-Complete](/th/docs/computer_science/foundations/toc/complexity)
+- [เทคนิคการพิสูจน์ (Proof by Contradiction)](/th/docs/computer_science/foundations/dm/proof-techniques)

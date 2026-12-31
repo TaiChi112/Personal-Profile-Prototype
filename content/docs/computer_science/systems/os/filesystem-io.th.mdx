@@ -1,0 +1,66 @@
+---
+title: "Filesystem, Inodes และแบบจำลอง I/O"
+description: "อธิบายสถาปัตยกรรม VFS, dentry, inode, Linux Page Cache, Buffered เทียบกับ Direct I/O และภาพรวมแบบจำลอง I/O ตั้งแต่ Blocking จนถึง epoll"
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+
+## แนวคิดหลัก (Core Concepts)
+
+- **แนวคิด "Everything is a File" บน Unix:** ไฟล์บนดิสก์, Pipe, Terminal และ Network Socket ล้วนเข้าถึงผ่าน **File Descriptor (FD)** ซึ่งเป็นจำนวนเต็มที่อ้างอิงไปยัง Kernel Open File Table
+- **การแยกชื่อไฟล์ออกจากข้อมูล:** **Directory Entry (`dentry`)** ทำหน้าที่จับคู่ `ชื่อไฟล์ -> inode number` ส่วน **`inode`** จัดเก็บ Metadata (สิทธิ์, ขนาด, timestamp และตัวชี้ไปยัง Data Blocks) โดยไม่จัดเก็บชื่อไฟล์
+- **Page Cache:** ระบบปฏิบัติการ Linux นำ RAM ที่ว่างอยู่มาทำหน้าที่เป็นแคชสำหรับข้อมูลดิสก์โดยอัตโนมัติ ดังนั้นคำสั่ง `write()` จะคืนค่าทันทีหลังเขียนลง RAM (ยังไม่รับประกันการบันทึกลงดิสก์จนกว่าจะเรียก `fsync()`)
+- **I/O Multiplexing (`epoll`):** แทนที่จะผูก 1 Thread ต่อ 1 Socket ตัว Kernel จะแจ้งเตือนเฉพาะ File Descriptor ที่พร้อมอ่านหรือเขียน ทำให้รองรับการเชื่อมต่อจำนวนมากได้ด้วย Thread เพียงไม่กี่ตัว
+
+## สถาปัตยกรรมและกลไกการทำงาน
+
+```mermaid
+flowchart LR
+  App["App Process\nFD = 5"] --> VFS["VFS Layer\n(Open File Table)"]
+  VFS --> Dentry["dentry\n(/var/log/app.log -> #4021)"]
+  Dentry --> Inode["inode #4021\n(perms, size, block ptrs)"]
+  Inode --> Cache{"Linux Page Cache (RAM)"}
+  Cache -->|"Buffered I/O"| Dirty["Dirty Page -> flushed later\n(or immediate via fsync)"]
+  Dirty --> Disk["SSD / NVMe Blocks"]
+  VFS -.->|"O_DIRECT (Databases)"| Disk
+```
+
+## ตารางเปรียบเทียบและข้อมูลอ้างอิง
+
+### Buffered I/O เปรียบเทียบกับ Direct I/O
+| คุณสมบัติ | Buffered I/O (ค่าเริ่มต้น) | Direct I/O (`O_DIRECT`) |
+| :--- | :--- | :--- |
+| **การใช้งาน Linux Page Cache** | **ผ่าน** (อาจเกิด Double Caching หากแอปมีแคชเอง) | **ไม่ผ่าน** (DMA ตรงระหว่าง User Buffer และดิสก์) |
+| **ความสม่ำเสมอของ Latency** | เร็วเมื่อ Cache Hit แต่อาจสูงขึ้นช่วง Writeback | คาดเดาได้สม่ำเสมอกว่า |
+| **กรณีใช้งานหลัก** | ไฟล์ทั่วไป และ Static File Server | ฐานข้อมูลประสิทธิภาพสูง (เช่น RocksDB, ScyllaDB) |
+
+### แบบจำลอง I/O (Blocking ถึง Event-Driven)
+| แบบจำลอง | ลักษณะการทำงาน | จุดเด่น / ข้อจำกัด |
+| :--- | :--- | :--- |
+| **Blocking I/O** | Thread หยุดรอจนกว่า Kernel จะดำเนินการเสร็จ | โครงสร้างเข้าใจง่าย แต่ใช้ 1 Thread ต่อ 1 การเชื่อมต่อ |
+| **Non-blocking I/O** | คืนค่า `EAGAIN` ทันทีหากข้อมูลยังไม่พร้อม | ต้องตรวจสอบซ้ำ (Polling) ซึ่งสิ้นเปลือง CPU |
+| **I/O Multiplexing (`epoll`/`kqueue`)** | Kernel แจ้งเตือนเฉพาะ FD ที่พร้อมใช้งาน | มาตรฐานของ Nginx, Node.js, Bun และ Go netpoller |
+| **Async I/O (`io_uring`)** | ส่งและรับผลลัพธ์ผ่าน Ring Buffer เพื่อลด Syscall | ประสิทธิภาพสูงสุดบน Linux รุ่นใหม่ |
+
+## ข้อพิจารณาในระบบ Production
+
+<Callout type="warn" title="Durability Gap, File Descriptor Leak และภาวะ Inode เต็ม">
+  1. **พื้นที่เต็มทั้งที่ `df -h` ยังว่าง:** การมีไฟล์ขนาดเล็กจำนวนมากอาจทำให้เกิดภาวะ **inode exhaustion** (ตรวจสอบได้ด้วยคำสั่ง `df -i`)  
+  2. **ความเสี่ยงข้อมูลสูญหายเมื่อเกิดไฟดับ:** คำสั่ง `write()` บันทึกข้อมูลเพียงระดับ Page Cache สำหรับไฟล์สำคัญอย่าง Log หรือ WAL จำเป็นต้องเรียก **`fsync()`**  
+  3. **`EMFILE` (`Too many open files`):** การไม่ปิด File, Socket หรือ HTTP Response Body จะทำให้จำนวน FD ชนเพดาน `ulimit -n`
+</Callout>
+
+## คำถามทบทวนความเข้าใจ
+
+1. **คำถาม:** หากลบไฟล์ Log ขนาด 20 GB ด้วยคำสั่ง `rm` ขณะที่ Process ยังเปิดไฟล์ดังกล่าวอยู่ พื้นที่ดิสก์จะถูกคืนทันทีหรือไม่
+   - **คำตอบ:** **ไม่ถูกคืนทันที** เนื่องจาก `rm` เพียงลบ `dentry` และลด link count ตราบใดที่ยังมี Process ถือ FD เปิดอยู่ ตัว `inode` และ Data Blocks จะยังไม่ถูกปล่อยจนกว่าจะมีการปิดไฟล์หรือรีสตาร์ต Process
+2. **คำถาม:** **Hard Link** แตกต่างจาก **Symbolic Link (Symlink)** อย่างไรในระดับ `inode`
+   - **คำตอบ:** Hard Link ชี้ไปยังหมายเลข **`inode` เดียวกันโดยตรง** (ลบไฟล์ต้นฉบับแล้วยังเข้าถึงข้อมูลได้) ส่วน Symlink เป็นไฟล์ที่เก็บเส้นทางข้อความของต้นฉบับ (หากต้นฉบับถูกลบจะกลายเป็น broken link)
+3. **คำถาม:** เหตุใดคำสั่ง `write()` ที่ทำงานสำเร็จจึงยังไม่รับประกันว่าข้อมูลถูกจัดเก็บบน SSD อย่างถาวร
+   - **คำตอบ:** เนื่องจากโหมดค่าเริ่มต้นคือ **Buffered I/O** ซึ่งบันทึกข้อมูลลงใน **Page Cache บน RAM** ก่อนและรอการเขียนลงดิสก์ในภายหลัง เว้นแต่จะมีการเรียก `fsync()` หรือเปิดด้วย `O_SYNC`
+
+## หัวข้อที่เกี่ยวข้อง
+
+- [Sockets, epoll และ Event Loop](/th/docs/computer_science/systems/os-network-bridge/sockets-epoll-event-loop)
+- [WAL, MVCC และ Storage Engine](/th/docs/computer_science/systems/db-distributed-bridge/wal-mvcc-storage-engine)
+- [การจัดการหน่วยความจำ, Paging และ TLB](/th/docs/computer_science/systems/os/memory-management)

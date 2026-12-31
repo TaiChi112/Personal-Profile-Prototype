@@ -1,34 +1,55 @@
-# สรุปความปลอดภัยเครือข่าย (Network Security Cheat Sheet)
+---
+title: "ความมั่นคงปลอดภัยเครือข่าย (Network Security)"
+description: "อธิบาย Firewall (Stateless เทียบกับ Stateful), IDS/IPS, WAF, VPN/WireGuard, DDoS Mitigation และสถาปัตยกรรม Zero Trust Networking"
+---
 
-ภาพรวมแนวคิดหลักด้านความปลอดภัยของเครือข่ายอย่างย่อ
+import { Callout } from 'fumadocs-ui/components/callout';
 
-## ไฟร์วอลล์ (Firewalls)
-*   **คำจำกัดความ:** อุปกรณ์รักษาความปลอดภัยเครือข่ายที่ตรวจสอบและกรองทราฟฟิกเครือข่ายขาเข้าและขาออกตามนโยบายความปลอดภัยที่กำหนดไว้
-*   **ประเภท:**
-    *   **Packet Filtering:** ตรวจสอบแพ็กเก็ตและอนุญาต/บล็อกตาม IP, พอร์ต, หรือโปรโตคอล
-    *   **Stateful Inspection:** ติดตามสถานะและลักษณะของการเชื่อมต่อเครือข่าย
-    *   **Proxy Firewalls:** ทำหน้าที่เป็นตัวกลางสำหรับคำขอจากไคลเอนต์ที่ต้องการทรัพยากร
-    *   **Next-Generation Firewall (NGFW):** รวมเทคโนโลยีไฟร์วอลล์แบบดั้งเดิมเข้ากับฟังก์ชันเพิ่มเติม เช่น การตรวจสอบการรับส่งข้อมูลที่เข้ารหัสและระบบป้องกันการบุกรุก (IPS)
+## แนวคิดหลัก (Core Concepts)
 
-## DDoS (Distributed Denial of Service)
-*   **คำจำกัดความ:** ความพยายามที่เป็นอันตรายในการขัดจังหวะทราฟฟิกปกติของเซิร์ฟเวอร์ บริการ หรือเครือข่ายเป้าหมาย โดยการส่งทราฟฟิกอินเทอร์เน็ตจำนวนมหาศาลเพื่อทำให้เป้าหมายหรือโครงสร้างพื้นฐานโดยรอบทำงานไม่ทัน
-*   **ประเภทการโจมตี:**
-    *   **Volumetric:** โจมตีแบนด์วิดท์ (เช่น UDP floods)
-    *   **Protocol:** ใช้ทรัพยากรเซิร์ฟเวอร์จริงหรืออุปกรณ์สื่อสารระดับกลาง (เช่น SYN floods)
-    *   **Application Layer:** กำหนดเป้าหมายแอปพลิเคชันบนเว็บ (เช่น HTTP floods)
-*   **การบรรเทาผลกระทบ:** การจำกัดอัตรา (Rate limiting), การกำหนดเส้นทางเครือข่ายแบบ Anycast, การกรองชื่อเสียงของ IP, และศูนย์คัดกรองข้อมูล (Scrubbing centers)
+- **Firewall:** กรองทราฟฟิกตามกฎ IP/Port/Protocol โดย **Stateless** (เช่น ACL) ตรวจทีละแพ็กเก็ตอิสระ ส่วน **Stateful** (เช่น Security Group / `conntrack`) ติดตามสถานะการเชื่อมต่อ
+- **WAF (Web Application Firewall):** ทำงานในระดับ **L7** กรองรูปแบบการโจมตี HTTP เช่น SQLi, XSS และ Bot Traffic
+- **IDS vs IPS:** **IDS (Detection)** ตรวจจับและแจ้งเตือนโดยไม่ขัดขวางทราฟฟิก ส่วน **IPS (Prevention)** วางขวางเส้นทาง (inline) เพื่อบล็อกแพ็กเก็ตอันตรายทันที
+- **VPN / Mesh Overlay (`WireGuard` / IPsec):** สร้างท่อเข้ารหัสข้ามเครือข่ายสาธารณะ และ **Zero Trust:** เปลี่ยนจากแนวคิด "เชื่อถือทุกอย่างในวง LAN" เป็น **ยืนยันตัวตนและเข้ารหัสทุกการเชื่อมต่อ (เช่น mTLS)**
 
-## MitM (Man-in-the-Middle)
-*   **คำจำกัดความ:** การโจมตีที่ผู้กระทำผิดลักลอบถ่ายทอดและอาจเปลี่ยนแปลงการสื่อสารระหว่างสองฝ่ายที่เชื่อว่ากำลังสื่อสารกันโดยตรง
-*   **วิธีการ:** ARP spoofing, DNS spoofing, การปล้นเซสชัน (Session hijacking), การแอบฟัง Wi-Fi
-*   **การป้องกัน:**
-    *   ใช้การเข้ารหัสที่รัดกุม (TLS/SSL)
-    *   ใช้งาน HTTP Strict Transport Security (HSTS)
-    *   ใช้เครือข่ายส่วนตัวเสมือน (VPN)
-    *   ใช้งาน Certificate pinning ในแอปพลิเคชัน
+## สถาปัตยกรรมและกลไกการทำงาน
 
-## WAF (Web Application Firewall)
-*   **คำจำกัดความ:** ไฟร์วอลล์แอปพลิเคชันรูปแบบเฉพาะที่ทำหน้าที่กรอง ตรวจสอบ และบล็อกทราฟฟิก HTTP ที่เข้าและออกจากบริการเว็บ
-*   **วัตถุประสงค์:** ปกป้องเว็บแอปพลิเคชันจากการเจาะระบบแบบ Zero-day, มัลแวร์, การแอบอ้าง, และช่องโหว่ที่เป็นที่รู้จัก (เช่น OWASP Top 10)
-*   **การป้องกันหลัก:** Cross-Site Scripting (XSS), SQL Injection (SQLi), การรวมไฟล์ผิดกฎหมาย, และ Cross-site forgery
-*   **การทำงาน:** ทำงานที่ Layer 7 ของโมเดล OSI โดยสามารถปรับแต่งนโยบายให้เหมาะกับความต้องการเฉพาะของเว็บแอปพลิเคชันได้
+```mermaid
+flowchart LR
+  Internet["Internet Traffic"] --> DDoS["Anycast DDoS Scrubbing & WAF (L3/L4/L7)"]
+  DDoS --> FW["Stateful Firewall / Security Group"]
+  FW --> Mesh["Private Subnet + Encrypted Tunnel (mTLS / WireGuard)"]
+  Mesh --> DB[("Database\n(No Public IP)")]
+```
+
+## ตารางเปรียบเทียบและข้อมูลอ้างอิง
+
+| กลไก | เลเยอร์ | หน้าที่หลัก | ตัวอย่าง |
+| :--- | :--- | :--- | :--- |
+| **Network ACL** | L3/L4 | กรองแบบ Stateless (ต้องเปิดทั้งขาเข้า-ออก) | Cloud Subnet NACL |
+| **Stateful Firewall** | L3/L4 | กรองและจำสถานะการเชื่อมต่ออัตโนมัติ | AWS SG, `nftables` |
+| **WAF / Rate Limiter** | L7 | กรอง HTTP payload และป้องกัน Abuse | Cloudflare WAF |
+| **IDS / IPS** | L3-L7 | ตรวจจับ / ป้องกัน signature และ anomaly | Suricata, Snort |
+| **VPN (WireGuard/IPsec)** | L3 | เข้ารหัสการสื่อสารระหว่างไซต์/อุปกรณ์ | Tailscale, Site-to-Site VPN |
+| **DDoS Mitigation** | L3/L4/L7 | ซับและกระจายโหลดทราฟฟิกโจมตีขนาดใหญ่ | Anycast Edge Proxy |
+
+## ข้อพิจารณาในระบบ Production
+
+<Callout type="warn" title="แยก Private Data Tier และจำกัด Egress">
+  ฐานข้อมูล, Redis และบริการภายในไม่ควรถูกเปิด Public IP ออกอินเทอร์เน็ตโดยตรง ควรวางไว้ใน **Private Subnet** ที่อนุญาตเฉพาะทราฟฟิกจาก Application Layer พร้อมใช้ SSL/TLS และพิจารณาควบคุม **Egress Traffic** เพื่อลดความเสี่ยงจากการรั่วไหลของข้อมูล (Data Exfiltration)
+</Callout>
+
+## คำถามทบทวนความเข้าใจ
+
+1. **คำถาม:** **Stateless Firewall** และ **Stateful Firewall** แตกต่างกันอย่างไรเมื่อตอบกลับแพ็กเก็ตขาออก
+   - **คำตอบ:** **Stateful** จดจำสถานะการเชื่อมต่อจึงอนุญาตแพ็กเก็ตตอบกลับโดยอัตโนมัติ ส่วน **Stateless** ต้องเขียนกฎอนุญาตทั้งขาเข้าและขาออกแยกกัน (รวมถึง Ephemeral Ports)
+2. **คำถาม:** **IDS** และ **IPS** แตกต่างกันที่การตอบสนองต่อภัยคุกคามอย่างไร
+   - **คำตอบ:** **IDS** ทำหน้าที่เฝ้าระวังและแจ้งเตือนเท่านั้น (out-of-band) ส่วน **IPS** วางขวางเส้นทางข้อมูลเพื่อตัดหรือบล็อกทราฟฟิกอันตรายได้ทันที (inline)
+3. **คำถาม:** เหตุใด Firewall ระดับ L3/L4 จึงไม่สามารถป้องกัน **SQL Injection** ได้
+   - **คำตอบ:** เนื่องจาก L3/L4 ตรวจสอบเพียง IP, Port และโปรโตคอล (เช่น อนุญาตพอร์ต `443`) ไม่ได้อ่านและตีความ HTTP Payload ระดับ L7
+
+## หัวข้อที่เกี่ยวข้อง
+
+- [TLS 1.3, HTTPS และ mTLS](/th/docs/computer_science/systems/cn/tls-https)
+- [IP, CIDR Subnetting และ NAT](/th/docs/computer_science/systems/cn/ip-cidr-nat)
+- [ความมั่นคงปลอดภัยของเว็บ (Web Security)](/th/docs/computer_science/systems/cysec/web-security)

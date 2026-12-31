@@ -1,0 +1,53 @@
+---
+title: "ทฤษฎีจำนวนและ Modular Arithmetic"
+description: "อธิบายการหารลงตัว จำนวนเฉพาะ ตัวหารร่วมมาก (Euclidean Algorithm) เลขคณิตมอดูลาร์ และทฤษฎีบทพื้นฐานที่เป็นรากฐานของ Hash Table และ Cryptography"
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+
+## แนวคิดหลัก (Core Concepts)
+
+- **Modular Arithmetic (`a ≡ b (mod m)`):** สองจำนวนมีเศษจากการหารด้วย `m` เท่ากัน (เป็นรากฐานของ Hash Table Bucketing, Ring Buffer, Consistent Hashing และ Public-Key Cryptography)
+- **Euclidean Algorithm (`gcd(a, b)`):** หาตัวหารร่วมมากในเวลา **`O(log min(a, b))`** โดยใช้ความสัมพันธ์ `gcd(a, b) = gcd(b, a mod b)`
+- **Modular Inverse (`a^-1 mod m`):** มีอยู่ก็ต่อเมื่อ **`gcd(a, m) = 1`** (Coprime) ซึ่งเป็นหัวใจของการถอดรหัสใน **RSA**
+- **Fermat's Little Theorem:** หาก `p` เป็นจำนวนเฉพาะและ `p` ไม่หาร `a` ลงตัว จะได้ `a^(p-1) ≡ 1 (mod p)`
+
+## สถาปัตยกรรมและกลไกการทำงาน
+
+```mermaid
+flowchart LR
+  Start["gcd(48, 18)"] --> S1["gcd(18, 48 mod 18 = 12)"]
+  S1 --> S2["gcd(12, 18 mod 12 = 6)"]
+  S2 --> S3["gcd(6, 12 mod 6 = 0)"]
+  S3 --> Res["Result: 6"]
+```
+
+## ตารางเปรียบเทียบและข้อมูลอ้างอิง
+
+| แนวคิด / อัลกอริทึม | ความซับซ้อน / เงื่อนไข | การประยุกต์ใช้งานจริง |
+| :--- | :--- | :--- |
+| **Euclidean Algorithm (`gcd`)** | `O(log min(a, b))` | ลดทอนเศษส่วน, ตรวจสอบความเป็น Coprime |
+| **Fast Modular Exponentiation** | `O(log exp)` | คำนวณ `a^b mod m` ใน **RSA** และ **Diffie-Hellman** |
+| **Sieve of Eratosthenes** | `O(n log log n)` | ค้นหาจำนวนเฉพาะทั้งหมดในช่วง `1..n` |
+| **Prime Modulus (`h(k) mod p`)** | เลือก `p` เป็นจำนวนเฉพาะ | ลดการกระจายตัวไม่สม่ำเสมอใน Hash Table |
+
+## ข้อพิจารณาในระบบ Production
+
+<Callout type="warn" title="Modulo กับจำนวนลบและการป้องกัน Integer Overflow">
+  ในหลายภาษาโปรแกรม (เช่น JavaScript, C, Java) ตัวดำเนินการ `%` เป็น **Remainder** ไม่ใช่ Mathematical Modulo ทำให้ `-1 % 5` คืนค่า `-1` แทนที่จะเป็น `4` ซึ่งทำให้การอ้างอิง Index ใน Ring Buffer เกิดข้อผิดพลาดได้ จึงควรใช้ **`((x % m) + m) % m`** เสมอ และใช้ `(a % m + b % m) % m` เพื่อป้องกัน Integer Overflow
+</Callout>
+
+## คำถามทบทวนความเข้าใจ
+
+1. **คำถาม:** ผลลัพธ์ของ `gcd(35, 14)` จากอัลกอริทึมของยูคลิดมีค่าเท่าใด
+   - **คำตอบ:** `gcd(35, 14) = gcd(14, 7) = gcd(7, 0) = 7`
+2. **คำถาม:** ภายใต้เงื่อนไขใดที่ `a` จะมี **Modular Inverse** ในระบบ `mod m`
+   - **คำตอบ:** เมื่อ `a` และ `m` เป็นจำนวนเฉพาะสัมพัทธ์กัน (**Coprime** หรือ `gcd(a, m) = 1`)
+3. **คำถาม:** เหตุใดการคำนวณ `(a^b) mod m` ใน Cryptography จึงไม่สามารถคำนวณ `a^b` ให้เสร็จก่อนแล้วค่อย `mod m` ได้
+   - **คำตอบ:** เนื่องจากค่า `b` มีขนาดหลายร้อยถึงหลายพันบิต ค่า `a^b` จะใหญ่เกินหน่วยความจำทั้งหมด จึงต้องใช้ **Fast Modular Exponentiation (Exponentiation by Squaring)** และทำ `mod m` ในทุกขั้นตอน
+
+## หัวข้อที่เกี่ยวข้อง
+
+- [การเข้ารหัส (Cryptography)](/th/docs/computer_science/systems/cysec/cryptography)
+- [การนับ (Combinatorics) และพีชคณิตบูลีน](/th/docs/computer_science/foundations/dm/combinatorics-boolean)
+- [โครงสร้างข้อมูล (Hash Table)](/th/docs/computer_science/foundations/dsa/data-structures)

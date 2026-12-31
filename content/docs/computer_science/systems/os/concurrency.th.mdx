@@ -1,26 +1,65 @@
 ---
-title: "Concurrency & Synchronization"
-description: "สรุปเรื่อง Race Condition, Mutex, Semaphore และ Deadlock"
+title: "Concurrency และ Synchronization"
+description: "อธิบายปัญหา Race Condition และ Critical Section พร้อมเปรียบเทียบกลไก Mutex, RWMutex, Semaphore, Condition Variable และ Atomic Operations"
 ---
 
-# Concurrency & Synchronization (สรุปด่วน)
+import { Callout } from 'fumadocs-ui/components/callout';
 
-## 1. Race Condition
-สถานการณ์ที่ Thread หรือ Process หลายตัวพยายามอ่านและเขียน Shared Data พร้อมกัน ทำให้ผลลัพธ์สุดท้ายผิดเพี้ยนและคาดเดาไม่ได้ (Unpredictable)
-- **Critical Section:** ส่วนของ Code ที่มีการเข้าถึง Shared Resources ซึ่งต้องได้รับการปกป้องไม่ให้ทำงานซ้อนทับกัน
+## แนวคิดหลัก (Core Concepts)
 
-## 2. Synchronization Mechanisms
-กลไกที่ OS หรือ Language Runtime นำมาใช้ควบคุมการเข้าถึง Critical Section
-- **Mutex (Mutual Exclusion):** ตัวล็อก (Lock) แบบ 1:1 อนุญาตให้ Thread เดียวเท่านั้นที่เข้าสู่ Critical Section ได้ (เจ้าของ Lock ต้องเป็นคนปลด Lock เท่านั้น)
-- **Semaphore:** กลไกแบบนับ (Signaling Mechanism) กำหนดจำนวน Thread ที่สามารถเข้าถึง Resource ได้พร้อมกัน 
-  - *Binary Semaphore:* มีค่า 0 กับ 1 (คล้าย Mutex แต่ใครปลด Lock ก็ได้)
-  - *Counting Semaphore:* ยอมให้เข้าถึงได้ N ตัวพร้อมกัน (เช่น การเชื่อมต่อ Database Connection Pool)
+- **Concurrency** คือการออกแบบโครงสร้างโปรแกรมให้จัดการงานหลายรายการสลับกันได้ ส่วน **Parallelism** คือการประมวลผลหลายงาน **พร้อมกันจริง** บนหลาย CPU Cores
+- **Race Condition:** เกิดขึ้นเมื่อหลาย Thread เข้าถึงข้อมูลร่วมกัน (`Critical Section`) โดยอย่างน้อยหนึ่งฝ่ายมีการ **เขียนข้อมูล** และขาดกลไก Synchronization ทำให้ผลลัพธ์ขึ้นกับลำดับเวลาและไม่สามารถคาดเดาได้
+- **รูปแบบ Check-Then-Act ไม่เป็น Atomic:** คำสั่งลักษณะ `if (balance >= amount) { balance -= amount }` มีช่องว่างระหว่างการตรวจสอบและการปรับปรุงค่า (TOCTOU vulnerability)
+- **Locking และ Lock-Free:** ควรเลือกใช้ `Mutex` เป็นมาตรฐานเพื่อรับประกันความถูกต้อง และใช้ `Atomic` (CAS) เฉพาะข้อมูลขนาดเล็กหรือตัวนับที่มีการแข่งขันสูง
 
-## 3. Deadlock
-สภาวะที่ Process/Thread มากกว่า 2 ตัวขึ้นไป ติดล็อกถาวร เพราะต่างฝ่ายต่างรอ Resource ที่อีกฝ่ายถือครองอยู่
-- **4 เงื่อนไขของการเกิด Deadlock (Coffman Conditions):**
-  1. `Mutual Exclusion`: Resource ถูกครอบครองแบบผูกขาด
-  2. `Hold and Wait`: ถือ Resource A ไว้ แล้วไปรอขอ Resource B
-  3. `No Preemption`: OS ไม่สามารถแย่ง Resource คืนจาก Process ได้
-  4. `Circular Wait`: วนลูปการรอเป็นวงกลม
-- **การแก้ปัญหา:** ต้องทำลายเงื่อนไขใดเงื่อนไขหนึ่งทิ้ง (เช่น บังคับให้ขอ Resource ตามลำดับเสมอ เพื่อป้องกัน Circular Wait)
+## สถาปัตยกรรมและกลไกการทำงาน
+
+```mermaid
+sequenceDiagram
+  participant T1 as Thread 1
+  participant M as Shared Balance (=100)
+  participant T2 as Thread 2
+
+  Note over T1,T2: Race Condition (Without Lock)
+  T1->>M: Read balance (100)
+  T2->>M: Read balance (100)
+  T1->>M: Write 100 - 80 = 20
+  T2->>M: Write 100 - 80 = 20 (Lost Update)
+
+  Note over T1,T2: Safe (With Mutex)
+  T1->>M: Lock() -> Read 100 -> Write 20 -> Unlock()
+  T2->>M: Wait Lock() -> Read 20 -> Reject (<80) -> Unlock()
+```
+
+## ตารางเปรียบเทียบและข้อมูลอ้างอิง
+
+| กลไก | ความเป็นเจ้าของ (Ownership) | จำนวนผู้เข้าถึงพร้อมกัน | กรณีใช้งานหลัก |
+| :--- | :--- | :--- | :--- |
+| **Mutex** | **มี** (ผู้ล็อกต้องเป็นผู้ปลด) | `1` | ป้องกัน Critical Section ทั่วไป |
+| **RWMutex (RWLock)** | มี | Readers หลายราย **หรือ** Writer `1` ราย | ข้อมูลที่อ่านบ่อยแต่แก้ไขไม่บ่อย (เช่น Config หรือ Cache) |
+| **Counting Semaphore** | **ไม่มี** (Signaling) | สูงสุด `N` ราย | จำกัด Concurrency เช่น Connection Pool หรือ Rate Limiter |
+| **Spinlock** | มี | `1` (busy-wait) | ระดับ Kernel หรือช่วงถือล็อกสั้นมากระดับนาโนวินาที |
+| **Atomic (`CAS`)** | Lock-free (คำสั่ง CPU) | Hardware-serialized | Counter, Flag หรือ Reference Count |
+| **Condition Variable** | ใช้ร่วมกับ Mutex | รอจนกว่าเงื่อนไขเป็นจริง | โครงสร้าง Producer-Consumer Queue |
+
+## ข้อพิจารณาในระบบ Production
+
+<Callout type="warn" title="Logical Race Condition ในระบบ Asynchronous">
+  แม้ว่าระบบ Single-threaded Event Loop เช่น Node.js หรือ Bun จะไม่เกิด Data Race ในระดับ CPU Cache แต่ยังคงเกิด **Logical Race Condition** ข้ามจุด `await` ได้ เช่น คำขอ 2 รายการอ่านค่า `quota` จากฐานข้อมูลได้ `1` พร้อมกันและผ่านเงื่อนไขทั้งคู่ แนวทางป้องกันที่ถูกต้องคือการใช้ **Atomic Conditional Update** (`WHERE quota > 0`), **SELECT ... FOR UPDATE** หรือ **Optimistic Locking** ด้วยคอลัมน์เวอร์ชัน
+</Callout>
+
+## คำถามทบทวนความเข้าใจ
+
+1. **คำถาม:** **Binary Semaphore** และ **Mutex** แตกต่างกันอย่างไร
+   - **คำตอบ:** **Mutex** มีแนวคิดด้าน **Ownership** (เฉพาะ Thread ที่ทำการ lock จึงมีสิทธิ์ unlock) ส่วน Semaphore เป็นกลไก **Signaling** ที่ Thread อื่นสามารถเรียก `release/post` ได้
+2. **คำถาม:** เหตุใดแคชที่เน้นการอ่านจึงเหมาะกับ `RWMutex` มากกว่า `Mutex` ทั่วไป
+   - **คำตอบ:** เนื่องจาก `RWMutex` อนุญาตให้หลาย Reader อ่านข้อมูลพร้อมกันได้โดยไม่ขัดขวางกัน และจะล็อกแบบผูกขาดเฉพาะเมื่อมีการเขียนข้อมูลเท่านั้น
+3. **คำถาม:** คำสั่ง `count++` ในภาษา C, Go หรือ Java ถือเป็น Atomic Operation หรือไม่
+   - **คำตอบ:** **ไม่ถือเป็น Atomic** เนื่องจากในระดับคำสั่ง CPU ถูกแยกออกเป็น 3 ขั้นตอนคือ `Read`, `Modify (+1)` และ `Write` จึงต้องควบคุมด้วย Mutex หรือคำสั่ง Atomic
+
+## หัวข้อที่เกี่ยวข้อง
+
+- [Deadlock และการกู้คืนระบบ](/th/docs/computer_science/systems/os/deadlock)
+- [Cache Locality และ False Sharing (COA)](/th/docs/computer_science/systems/coa/cache-locality)
+- [WAL, MVCC และ Storage Engine](/th/docs/computer_science/systems/db-distributed-bridge/wal-mvcc-storage-engine)
+- [Lab: The Infinite Freeze (Deadlock)](/th/docs/computer_science/systems/os/labs/deadlock)

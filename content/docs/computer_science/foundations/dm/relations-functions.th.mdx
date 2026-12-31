@@ -1,20 +1,61 @@
 ---
-title: "Relations & Functions"
-description: "สรุปความสัมพันธ์และฟังก์ชัน"
+title: "ความสัมพันธ์และฟังก์ชัน (Relations & Functions)"
+description: "อธิบายสมบัติของ Binary Relations (Reflexive, Symmetric, Antisymmetric, Transitive) Equivalence Relations, Partial Orders และประเภทฟังก์ชัน Injective/Surjective/Bijective"
 ---
 
-# Relations & Functions (สรุปด่วน)
+import { Callout } from 'fumadocs-ui/components/callout';
 
-## 1. Relations (ความสัมพันธ์)
-การเชื่อมโยงข้อมูลจากเซตหนึ่งไปยังอีกเซตหนึ่ง (หรือเซตตัวเอง)
-- **Reflexive:** ทุกตัวมีความสัมพันธ์กับตัวเอง (`aRa`)
-- **Symmetric:** ถ้า `a` สัมพันธ์กับ `b` แล้ว `b` ต้องสัมพันธ์กับ `a` (`aRb -> bRa`)
-- **Transitive:** ถ้า `a` สัมพันธ์กับ `b` และ `b` สัมพันธ์กับ `c` แล้ว `a` ต้องสัมพันธ์กับ `c` (`aRb ∧ bRc -> aRc`)
-- **Equivalence Relation:** เป็นความสัมพันธ์ที่มีครบทั้ง 3 ข้อข้างต้น
+## แนวคิดหลัก (Core Concepts)
 
-## 2. Functions (ฟังก์ชัน)
-ความสัมพันธ์พิเศษที่ข้อมูลต้นทาง (Domain) 1 ตัว ส่งค่าไปยังปลายทาง (Codomain) ได้เพียง 1 ค่าเท่านั้น
-- **Injective (One-to-One):** ปลายทางไม่รับลูกศรซ้ำซ้อนจากต้นทาง
-- **Surjective (Onto):** ปลายทางทุกตัวถูกจับคู่หมด ไม่มีตัวว่าง
-- **Bijective (One-to-One and Onto):** เป็นทั้ง Injective และ Surjective (จับคู่แบบ 1:1 เป๊ะๆ สามารถหา Inverse Function ได้)
-- **ประยุกต์ใช้:** Cryptography (การเข้ารหัส, Hash function) และการแปลงข้อมูลภาพ
+- **Binary Relation `R ⊆ A × B`:** ความสัมพันธ์ระหว่างสมาชิกของเซต (เป็นรากฐานของ Table ใน Relational Database และ Directed Graph)
+- **Equivalence Relation:** ต้องมีครบ 3 สมบัติ คือ **Reflexive**, **Symmetric** และ **Transitive** ซึ่งจะแบ่งเซตออกเป็น **Equivalence Classes** ที่ไม่ซ้อนทับกัน (Partition)
+- **Partial Order (Poset):** ต้องมีครบ **Reflexive**, **Antisymmetric** และ **Transitive** (เช่น `<=`, ความสัมพันธ์ Dependency ใน DAG และ Topological Sort)
+- **Bijective Function (1-to-1 and Onto):** เป็นฟังก์ชันทั้ง Injective และ Surjective จึงรับประกันได้ว่ามี **Inverse Function (`f^-1`)** (เป็นฐานของ Encoding ที่ถอดกลับได้และการจับคู่ฐานข้อมูล 1:1)
+
+## สถาปัตยกรรมและกลไกการทำงาน
+
+```mermaid
+flowchart LR
+  subgraph Map["Function Classification (f: A -> B)"]
+    I["Injective (One-to-One)\nNo two inputs share output"] --> Bij["Bijective\n(Invertible!)"]
+    S["Surjective (Onto)\nEvery output in B is hit"] --> Bij
+  end
+```
+
+## ตารางเปรียบเทียบและข้อมูลอ้างอิง
+
+### สมบัติของ Binary Relation บนเซต `A`
+| สมบัติ | นิยาม | ตัวอย่าง |
+| :--- | :--- | :--- |
+| **Reflexive** | `∀a, (a, a) ∈ R` | `a <= a`, `a == a` |
+| **Symmetric** | `(a, b) ∈ R => (b, a) ∈ R` | Undirected graph edge, `a == b` |
+| **Antisymmetric** | `(a, b) ∈ R && (b, a) ∈ R => a = b` | `a <= b`, DAG dependency |
+| **Transitive** | `(a, b) ∈ R && (b, c) ∈ R => (a, c) ∈ R` | Reachability, `a < b`, `a == b` |
+
+### ประเภทของฟังก์ชัน
+| ประเภท | เงื่อนไข | ตัวอย่างในวิศวกรรมซอฟต์แวร์ |
+| :--- | :--- | :--- |
+| **Injective** | `f(x) = f(y) => x = y` | Primary Key lookup, lossless encoding (อาจไม่เต็ม range) |
+| **Surjective** | `∀y ∈ B, ∃x ∈ A, f(x) = y` | Hash function ที่ map ไปยังทุก bucket (เกิด collision ได้) |
+| **Bijective** | Injective + Surjective | Base64 / UTF-8 codec, URL-safe ID bijection |
+
+## ข้อพิจารณาในระบบ Production
+
+<Callout type="info" title="Idempotency และ Partial Order ในระบบ Distributed">
+  ในระบบ Distributed และ Build System (เช่น Makefile, Turborepo, CI/CD DAG) ลำดับการทำงานของ Task คือ **Partial Order** ซึ่งสามารถแปลงเป็นลำดับการทำงานเชิงเส้นได้ด้วย **Topological Sort** เฉพาะเมื่อกราฟไม่มีวงรอบ (acyclic) เท่านั้น
+</Callout>
+
+## คำถามทบทวนความเข้าใจ
+
+1. **คำถาม:** **Equivalence Relation** และ **Partial Order** ต่างกันที่สมบัติข้อใด
+   - **คำตอบ:** Equivalence Relation ใช้ **Symmetric** ส่วน Partial Order ใช้ **Antisymmetric** (ทั้งคู่ต้องเป็น Reflexive และ Transitive)
+2. **คำถาม:** ฟังก์ชัน **Hash** (เช่น SHA-256) จากข้อความขนาดใดก็ได้ไปยัง 256 บิต เป็น Bijective หรือไม่
+   - **คำตอบ:** **ไม่ใช่** เนื่องจาก Domain มีขนาดใหญ่กว่า Codomain อย่างมหาศาล จึงไม่สามารถเป็น Injective ได้ (เกิด Hash Collision ในทางทฤษฎีเสมอตาม Pigeonhole Principle)
+3. **คำถาม:** เงื่อนไขใดรับประกันได้ว่าฟังก์ชัน `f: A -> B` มีฟังก์ชันผกผัน `f^-1`
+   - **คำตอบ:** ฟังก์ชันต้องเป็น **Bijective** (ทั้ง Injective และ Surjective)
+
+## หัวข้อที่เกี่ยวข้อง
+
+- [ตรรกศาสตร์และทฤษฎีเซต](/th/docs/computer_science/foundations/dm/logic-sets)
+- [ทฤษฎีกราฟ (Graph Theory)](/th/docs/computer_science/foundations/dm/graph-theory)
+- [อัลกอริทึมพื้นฐาน (DSA)](/th/docs/computer_science/foundations/dsa/algorithms)

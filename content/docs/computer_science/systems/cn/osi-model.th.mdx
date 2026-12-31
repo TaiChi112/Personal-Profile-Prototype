@@ -1,18 +1,74 @@
 ---
-title: "OSI Model"
-description: "สรุป 7 Layers ของ OSI Model"
+title: "OSI Model และ TCP/IP Encapsulation"
+description: "อธิบายสถาปัตยกรรม 7 เลเยอร์ของ OSI เปรียบเทียบกับ TCP/IP กระบวนการ Encapsulation และ Decapsulation พร้อมตารางเครื่องมือ CLI สำหรับตรวจสอบระบบเครือข่าย"
 ---
 
-# OSI Model (สรุปด่วน)
+import { Callout } from 'fumadocs-ui/components/callout';
 
-**OSI Model (Open Systems Interconnection)** เป็นแบบจำลองแนวคิด (Conceptual Model) ที่แบ่งการทำงานของ Network ออกเป็น 7 ชั้น (Layers) เพื่อให้ Hardware และ Software จากต่างผู้ผลิตสามารถคุยกันรู้เรื่อง
+## แนวคิดหลัก (Core Concepts)
 
-## The 7 Layers (จากบนลงล่าง)
+- **OSI Model (7 Layers)** เป็นแบบจำลองเชิงแนวคิดสำหรับจำแนกหน้าที่ในระบบเครือข่าย ส่วนระบบจริงบนอินเทอร์เน็ตใช้งาน **TCP/IP Model (4 Layers)** ซึ่งรวม L5-L7 เป็น Application Layer และรวม L1-L2 เป็น Link Layer
+- **Encapsulation:** ข้อมูลไหลจากชั้นบนลงสู่ชั้นล่าง (L7 -> L1) โดยแต่ละชั้นจะเพิ่ม Header ของตนเองครอบข้อมูลจากชั้นบน (`Data` -> `Segment` -> `Packet` -> `Frame` -> `Bits`)
+- **Decapsulation:** ฝั่งรับประมวลผลย้อนจากชั้นล่างขึ้นชั้นบน (L1 -> L7) โดยแต่ละชั้นตรวจสอบและถอด Header ของตนเองออกก่อนส่งต่อให้ชั้นถัดไป
+- **การวิเคราะห์ปัญหาจากชั้นล่างขึ้นบน:** อาการขัดข้องที่ L7 (เช่น HTTP `502 Bad Gateway`) มักมีสาเหตุจากชั้นล่างกว่า เช่น DNS, Firewall ระดับ L4 หรือค่า MTU ระดับ L3
 
-1. **L7 - Application Layer:** ชั้นที่ติดต่อกับผู้ใช้งานตรงๆ ผ่าน Application (Protocols: `HTTP`, `HTTPS`, `FTP`, `SMTP`, `DNS`)
-2. **L6 - Presentation Layer:** หน้าที่แปล (Translate), เข้ารหัส (Encrypt), และบีบอัดข้อมูล (Compress) ให้ระบบอื่นอ่านเข้าใจ (Formats: `JSON`, `JPEG`, `SSL/TLS`)
-3. **L5 - Session Layer:** สร้าง, จัดการ, และปิดการเชื่อมต่อ (Session) ระหว่างสอง Application
-4. **L4 - Transport Layer:** รับประกันการส่งมอบข้อมูล (End-to-End Communication) โดยแบ่งข้อมูลเป็นชิ้นเล็กๆ เรียกว่า `Segments` (Protocols: `TCP`, `UDP`)
-5. **L3 - Network Layer:** ทำหน้าที่หาเส้นทางที่เหมาะสมที่สุด (Routing) ในการส่งข้อมูลข้าม Network ด้วย `Packets` (Protocols: `IPv4`, `IPv6`, `ICMP` / อุปกรณ์: Router)
-6. **L2 - Data Link Layer:** ส่งข้อมูลระหว่าง Node ที่เชื่อมต่อกันโดยตรง (Node-to-Node) ด้วย `Frames` และจัดการข้อผิดพลาดระดับ Physical (Addressing: `MAC Address` / อุปกรณ์: Switch)
-7. **L1 - Physical Layer:** ส่งข้อมูลดิบแบบกระแสไฟฟ้า หรือคลื่นแม่เหล็กไฟฟ้า (Bits `0` และ `1`) ผ่านสายเคเบิล หรือคลื่น Wi-Fi
+## สถาปัตยกรรมและกลไกการทำงาน
+
+```mermaid
+flowchart LR
+  subgraph Sender["Sender (Encapsulation)"]
+    direction TB
+    S7["L7-L5: Data (HTTP/JSON)"] --> S4["L4: Segment (TCP Header + Data)"]
+    S4 --> S3["L3: Packet (IP Header + Segment)"]
+    S3 --> S2["L2: Frame (MAC Header + Packet + FCS)"]
+    S2 --> S1["L1: Bits (010110...)"]
+  end
+
+  subgraph Receiver["Receiver (Decapsulation)"]
+    direction TB
+    R1["L1: Bits"] --> R2["L2: Frame (check MAC & FCS)"]
+    R2 --> R3["L3: Packet (check IP & TTL)"]
+    R3 --> R4["L4: Segment (check Port & Seq)"]
+    R4 --> R7["L7-L5: Data to App"]
+  end
+
+  S1 -->|"Wire / Fiber / Wi-Fi"| R1
+```
+
+## ตารางเปรียบเทียบและข้อมูลอ้างอิง
+
+| OSI Layer | TCP/IP Layer | PDU (หน่วยข้อมูล) | ตัวอย่างโปรโตคอล / อุปกรณ์ | เครื่องมือ CLI สำหรับตรวจสอบ |
+| :--- | :--- | :--- | :--- | :--- |
+| **L7 Application** | Application | Data | `HTTP/HTTPS`, `DNS`, `gRPC`, `SSH` | `curl -v`, `dig`, `openssl s_client` |
+| **L6 Presentation** | Application | Data | `TLS`, `JSON`, `Protobuf`, `gzip` | `curl --tlsv1.3 -v`, `jq` |
+| **L5 Session** | Application | Data | Session tokens, `RPC` context | Application logs, trace ID |
+| **L4 Transport** | Transport | Segment / Datagram | `TCP`, `UDP`, Ports, Firewall | `ss -tulpn`, `nc -zv host port`, `tcpdump port 443` |
+| **L3 Network** | Internet | Packet | `IPv4`, `IPv6`, `ICMP`, Router, NAT | `ip addr`, `ip route`, `ping`, `traceroute` / `mtr` |
+| **L2 Data Link** | Link | Frame | Ethernet, Wi-Fi, `MAC`, Switch, `ARP` | `ip link`, `ip neigh` (`arp -a`) |
+| **L1 Physical** | Link | Bits | สาย LAN, Fiber, คลื่นวิทยุ, NIC | `ethtool eth0`, ตรวจสอบสถานะ Link |
+
+### ข้อกำหนด MTU และ Fragmentation
+- **Ethernet MTU มาตรฐาน** มีขนาด `1500 bytes` (หากใช้งานผ่าน VLAN, VPN หรือ WireGuard ขนาดที่ใช้ได้จริงจะลดลง เช่น `1420 bytes`)
+- หากส่ง Packet ขนาดใหญ่กว่า MTU โดยกำหนดแฟล็ก `Don't Fragment` (DF) และกลไก Path MTU Discovery ทำงานไม่สมบูรณ์ การเชื่อมต่อจะหยุดชะงักเมื่อส่ง Payload ขนาดใหญ่ แม้คำสั่ง `ping` ขนาดปกติจะยังตอบกลับได้
+
+## ข้อพิจารณาในระบบ Production
+
+<Callout type="warn" title="การจำแนกข้อผิดพลาดข้ามเลเยอร์และนโยบาย Timeout">
+  ระบบจำนวนมากจัดการเพียงข้อผิดพลาดระดับ HTTP (L7) แต่ไม่แยกแยะระหว่าง **DNS failure (L7)**, **TCP timeout (L4)**, **TLS mismatch (L6)** และ **MTU drop ใน container network (L3)** ส่งผลให้กลไก Retry ส่งคำขอซ้ำไปยังปัญหาเชิงโครงสร้างที่ไม่สามารถหายได้เอง (เช่น Firewall ปิดกั้นพอร์ต) การออกแบบไคลเอนต์ที่ดีจึงควรกำหนด Timeout แยกตามขั้นตอน (`connect` และ `read`) พร้อมบันทึก Error Code ระดับ Socket อย่างชัดเจน
+</Callout>
+
+## คำถามทบทวนความเข้าใจ
+
+1. **คำถาม:** หากคำสั่ง `ping 10.0.1.5` ทำงานได้ปกติ แต่ `curl http://10.0.1.5:8080` เกิด Timeout ปัญหาควรถูกตรวจสอบที่เลเยอร์ใด
+   - **คำตอบ:** L3 เชื่อมต่อได้ปกติ ควรตรวจสอบ **L4** (พอร์ตไม่เปิด, Firewall/Security Group ปิดกั้น หรือ Process ไม่ได้ฟังที่ `0.0.0.0`) และ L7 (บริการปลายทางไม่ตอบสนอง)
+2. **คำถาม:** Switch (L2) และ Router (L3) ใช้ฟิลด์ใดในการตัดสินใจส่งต่อข้อมูล
+   - **คำตอบ:** Switch ตรวจสอบ **Destination MAC Address** ใน L2 Frame ส่วน Router ถอด Frame ออกแล้วตรวจสอบ **Destination IP Address** ใน L3 Packet
+3. **คำถาม:** เหตุใดกระบวนการส่งข้อมูลจาก L7 ลงสู่ L1 จึงเรียกว่า Encapsulation
+   - **คำตอบ:** เนื่องจากแต่ละเลเยอร์จะเพิ่ม Header (และ Trailer ใน L2) ห่อหุ้มข้อมูลของเลเยอร์บนไว้ภายในโดยไม่เปลี่ยนแปลงเนื้อหาเดิมของเลเยอร์บน
+
+## หัวข้อที่เกี่ยวข้อง
+
+- [TCP และ UDP (Transport Layer)](/th/docs/computer_science/systems/cn/tcp-udp)
+- [Routing, ARP และ Switching (L2-L3)](/th/docs/computer_science/systems/cn/routing-arp)
+- [OS x Network in Production (Anatomy of a Request)](/th/docs/computer_science/systems/os-network-bridge/anatomy-of-a-request)
+- [Lab: TCP Handshake และ Network Diagnostics](/th/docs/computer_science/systems/cn/labs/tcp-handshake)

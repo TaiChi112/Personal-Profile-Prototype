@@ -1,0 +1,56 @@
+---
+title: "Boot Process และความปลอดภัยระดับระบบปฏิบัติการ"
+description: "อธิบายลำดับการเริ่มต้นระบบตั้งแต่ UEFI/Bootloader จนถึง Kernel และ PID 1 พร้อมกลไกการแยกสิทธิ์ของ Linux ได้แก่ Capabilities, Namespaces, cgroups และ seccomp"
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+
+## แนวคิดหลัก (Core Concepts)
+
+- **ลำดับการบูต (Linux Boot Flow):** เฟิร์มแวร์ (`UEFI/BIOS`) -> `Bootloader (GRUB/systemd-boot)` -> โหลด `Kernel + initramfs` -> Mount root filesystem -> เริ่มต้น **`PID 1` (`systemd` หรือ entrypoint ของคอนเทนเนอร์)**
+- **บทบาทของ `PID 1`:** เป็นโปรเซสแรกและเป็นแม่ของโปรเซสที่ขาดต้นทาง (Orphan Processes) โดยมีหน้าที่รับสัญญาณ (Signal Forwarding เช่น `SIGTERM`) และเก็บกวาด **Zombie Processes** (`wait()`)
+- **Defense in Depth บน Linux:** ใช้หลักการ **Least Privilege** โดยแยกสิทธิ์ `root` ออกเป็น **Linux Capabilities** ย่อย และจำกัด System Call ที่อนุญาตด้วย **`seccomp`** รวมถึงแยกทรัพยากรผ่าน **`namespaces`** และ **`cgroups`**
+
+## สถาปัตยกรรมและกลไกการทำงาน
+
+```mermaid
+flowchart LR
+  FW["1. UEFI / BIOS\n(Hardware init)"] --> BL["2. Bootloader\n(GRUB)"]
+  BL --> K["3. Linux Kernel\n+ initramfs"]
+  K --> R["4. Mount Root FS"]
+  R --> P1["5. PID 1\n(systemd / tini)"]
+  P1 --> App["6. Services & Worker Processes"]
+```
+
+## ตารางเปรียบเทียบและข้อมูลอ้างอิง
+
+### กลไกการแยกสิทธิ์และจำกัดขอบเขตบน Linux
+| กลไก | หน้าที่หลัก | ตัวอย่างการใช้งาน |
+| :--- | :--- | :--- |
+| **`namespaces`** | แยกมุมมองทรัพยากร (PID, NET, MNT, UTS, IPC, USER) | แยกเครือข่ายและ Process Tree ของแต่ละคอนเทนเนอร์ |
+| **`cgroups v2`** | จำกัดและวัดปริมาณทรัพยากร (CPU, Memory, I/O) | ป้องกันคอนเทนเนอร์หนึ่งใช้ทรัพยากรจนกระทบโฮสต์ |
+| **Linux Capabilities** | แบ่งสิทธิ์ `root` เป็นหน่วยย่อย (เช่น `CAP_NET_BIND_SERVICE`) | อนุญาตให้ bind พอร์ต `80/443` โดยไม่ต้องรันเป็น `root` เต็มสิทธิ์ |
+| **`seccomp-bpf`** | กรองและจำกัด System Call ที่ Process เรียกได้ | ปิดกั้น syscall อันตรายในคอนเทนเนอร์ |
+| **MAC (`SELinux` / `AppArmor`)** | บังคับใช้นโยบายสิทธิ์การเข้าถึงระดับระบบ | จำกัดไม่ให้โปรเซสเว็บเข้าถึงไฟล์ระบบนอกขอบเขต |
+
+## ข้อพิจารณาในระบบ Production
+
+<Callout type="warn" title="การทำงานเป็น PID 1 และความเสี่ยงของการรันคอนเทนเนอร์เป็น root">
+  1. **Graceful Shutdown ในคอนเทนเนอร์:** หากแอปพลิเคชันรันเป็น `PID 1` โดยตรงอาจไม่จัดการ `SIGTERM` อย่างถูกต้องและปล่อยให้เกิด Zombie Process จึงควรใช้ init ตัวเล็กอย่าง `tini` หรือ `--init`  
+  2. **สิทธิ์ขั้นต่ำ (Least Privilege):** ควรรันคอนเทนเนอร์ด้วย non-root user (`USER 1001`), ถอด Capabilities ที่ไม่จำเป็น (`--cap-drop=ALL`) และหลีกเลี่ยง `--privileged` เว้นแต่มีเหตุผลทางสถาปัตยกรรมที่จำเป็นจริงๆ
+</Callout>
+
+## คำถามทบทวนความเข้าใจ
+
+1. **คำถาม:** **Zombie Process** เกิดขึ้นได้อย่างไร และเหตุใดจึงต้องอาศัยโปรเซสแม่หรือ `PID 1` จัดการ
+   - **คำตอบ:** เกิดขึ้นเมื่อโปรเซสลูกสิ้นสุดการทำงานแล้วแต่โปรเซสแม่ยังไม่เรียก `wait()` เพื่ออ่าน Exit Status ทำให้รายการใน Process Table ยังไม่ถูกปลดออก
+2. **คำถาม:** ความแตกต่างระหว่าง **`namespaces`** และ **`cgroups`** ในคอนเทนเนอร์คืออะไร
+   - **คำตอบ:** `namespaces` ควบคุมว่าโปรเซส **"มองเห็นอะไรได้บ้าง"** (Isolation) ส่วน `cgroups` ควบคุมว่าโปรเซส **"ใช้ทรัพยากรได้เท่าไร"** (Resource Metering & Limiting)
+3. **คำถาม:** กลไก **`seccomp`** และ **Linux Capabilities** ช่วยลดผลกระทบหากแอปพลิเคชันถูกโจมตีอย่างไร
+   - **คำตอบ:** จำกัด System Call และสิทธิ์ระดับ Kernel เหลือเฉพาะที่จำเป็นต่อการทำงาน ทำให้ผู้โจมตีไม่สามารถยกระดับสิทธิ์เป็น `root` เต็มรูปแบบได้ง่าย
+
+## หัวข้อที่เกี่ยวข้อง
+
+- [Process, Thread และ Coroutine](/th/docs/computer_science/systems/os/process-thread)
+- [CPU Scheduling และสถานะของ Process](/th/docs/computer_science/systems/os/cpu-scheduling)
+- [Anatomy of a Production Request](/th/docs/computer_science/systems/os-network-bridge/anatomy-of-a-request)

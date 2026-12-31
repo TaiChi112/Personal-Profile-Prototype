@@ -1,0 +1,58 @@
+---
+title: "หลักการความมั่นคงปลอดภัยและ Threat Modeling"
+description: "อธิบาย CIA Triad, Defense in Depth, หลักการ Least Privilege, Zero Trust และกรอบการวิเคราะห์ภัยคุกคามแบบ STRIDE"
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+
+## แนวคิดหลัก (Core Concepts)
+
+- **CIA Triad:** แกนหลักของความมั่นคงปลอดภัย 3 ด้าน ได้แก่ **Confidentiality** (รักษาความลับ), **Integrity** (รักษาความถูกต้องไม่ให้ถูกแก้ไข) และ **Availability** (พร้อมใช้งานเสมอ)
+- **Defense in Depth:** วางมาตรการป้องกันหลายชั้นซ้อนกัน (WAF -> Auth -> Authorization -> Input Validation -> DB Least Privilege -> Encryption) เพื่อไม่ให้จุดผิดพลาดเดียวทำให้ระบบทั้งระบบถูกเจาะ
+- **Principle of Least Privilege:** ผู้ใช้ บริการ และคีย์ทุกตัวต้องได้รับสิทธิ์ **น้อยที่สุดเท่าที่จำเป็น** ต่อการทำงานเท่านั้น
+- **STRIDE Threat Modeling:** กรอบจำแนกภัยคุกคามเชิงระบบ 6 ประเภท ได้แก่ Spoofing, Tampering, Repudiation, Information Disclosure, Denial of Service และ Elevation of Privilege
+
+## สถาปัตยกรรมและกลไกการทำงาน
+
+```mermaid
+flowchart LR
+  Req["External Request"] --> L1["Edge: WAF / Rate Limit"]
+  L1 --> L2["AuthN (TLS + Identity)"]
+  L2 --> L3["AuthZ (RBAC / ABAC)"]
+  L3 --> L4["Input Validation (Zod / Param SQL)"]
+  L4 --> L5["Least-Privilege DB & Secrets"]
+  L5 --> L6["Audit Logging & Monitoring"]
+```
+
+## ตารางเปรียบเทียบและข้อมูลอ้างอิง
+
+### กรอบการวิเคราะห์ภัยคุกคาม STRIDE
+| อักษร | ภัยคุกคาม | เป้าหมายที่กระทบ | ตัวอย่างมาตรการป้องกัน |
+| :---: | :--- | :--- | :--- |
+| **`S`** | **Spoofing** (ปลอมตัวตน) | Authentication | MFA, mTLS, Signed JWT / HMAC |
+| **`T`** | **Tampering** (ดัดแปลงข้อมูล) | Integrity | TLS, HMAC, Hash check, Parameterized SQL |
+| **`R`** | **Repudiation** (ปฏิเสธการกระทำ) | Non-repudiation | Immutable Audit Logs, Digital Signatures |
+| **`I`** | **Information Disclosure** (ข้อมูลรั่ว) | Confidentiality | Encryption at rest/transit, Access Control |
+| **`D`** | **Denial of Service** (ทำให้ล่ม) | Availability | Rate Limiting, Timeouts, Queue/Backpressure |
+| **`E`** | **Elevation of Privilege** (ยกระดับสิทธิ์) | Authorization | Least Privilege, RBAC check ฝั่งเซิร์ฟเวอร์ |
+
+## ข้อพิจารณาในระบบ Production
+
+<Callout type="info" title="Security as an Invariant ไม่ใช่ขั้นตอนสุดท้าย">
+  การตรวจสอบสิทธิ์ (Authorization), การกรองข้อมูลนำเข้า และการเข้ารหัสต้องถูกออกแบบเป็น **Default-Deny** ตั้งแต่ขั้นสถาปัตยกรรม ไม่ใช่เพิ่มทีหลัง และต้องมีระบบบันทึก Audit Log ที่ **ไม่เก็บข้อมูลอ่อนไหวหรือ Raw PII**
+</Callout>
+
+## คำถามทบทวนความเข้าใจ
+
+1. **คำถาม:** **Authentication** และ **Authorization** ตอบคำถามที่แตกต่างกันอย่างไร
+   - **คำตอบ:** Authentication ตอบว่า **"คุณคือใคร"** ส่วน Authorization ตอบว่า **"คุณมีสิทธิ์ทำสิ่งนี้หรือไม่"**
+2. **คำถาม:** เหตุใดการพึ่งพา Perimeter Firewall เพียงอย่างเดียวจึงไม่เพียงพอในสถาปัตยกรรมสมัยใหม่
+   - **คำตอบ:** เพราะหากผู้โจมตีผ่านชั้นขอบนอกเข้ามาได้จะเคลื่อนไหวในเครือข่ายภายในได้อิสระ จึงต้องใช้ **Defense in Depth** และ **Zero Trust** ตรวจสอบสิทธิ์ในทุกชั้นบริการ
+3. **คำถาม:** การใช้ `Audit Log` แบบแก้ไขย้อนหลังไม่ได้ช่วยป้องกันภัยคุกคามข้อใดใน **STRIDE**
+   - **คำตอบ:** ป้องกัน **Repudiation** (การปฏิเสธความรับผิดชอบต่อการกระทำในระบบ)
+
+## หัวข้อที่เกี่ยวข้อง
+
+- [การเข้ารหัส (Cryptography)](/th/docs/computer_science/systems/cysec/cryptography)
+- [ความมั่นคงปลอดภัยของเว็บ (OWASP Top 10)](/th/docs/computer_science/systems/cysec/web-security)
+- [IAM, OAuth 2.0 และ OIDC](/th/docs/computer_science/systems/cysec/iam)

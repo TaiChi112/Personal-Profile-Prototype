@@ -1,0 +1,62 @@
+---
+title: "Cache Locality, Cache Lines และ False Sharing"
+description: "อธิบายหลักการ Spatial และ Temporal Locality โครงสร้าง Cache Line ขนาด 64 Bytes รูปแบบ Cache Mapping และปัญหา False Sharing ในระบบ Multi-Core"
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+
+## แนวคิดหลัก (Core Concepts)
+
+- CPU ไม่ได้ดึงข้อมูลจาก RAM ทีละไบต์ แต่ดึงเป็นบล็อกขนาดคงที่เรียกว่า **Cache Line** (ค่ามาตรฐานบน x86 และ ARM64 คือ **`64 bytes`**)
+- **Spatial Locality:** เมื่อเข้าถึง `arr[0]` ตัว CPU จะดึงข้อมูลที่อยู่ติดกันใน Cache Line เดียวกันเข้ามาล่วงหน้า การเข้าถึงข้อมูลแบบ **Row-major** (เรียงต่อเนื่อง) จึงมีประสิทธิภาพสูงกว่าแบบข้ามแถว
+- **Temporal Locality:** ข้อมูลที่ถูกใช้งานล่าสุด (เช่น ตัวนับในลูปหรือค่าตั้งค่าที่ถูกเรียกบ่อย) จะถูกคงไว้ใน L1/L2 Cache เพื่อลดการอ่านซ้ำจาก RAM
+- **False Sharing:** สถานการณ์ที่หลาย Thread บนต่าง Core แก้ไข **คนละตัวแปร** แต่อยู่ภายใน **Cache Line 64 Bytes เดียวกัน** ทำให้กลไก Cache Coherence (MESI) ต้องส่งสัญญาณ invalidate สลับกันไปมาจนประสิทธิภาพลดลงอย่างมาก
+
+## สถาปัตยกรรมและกลไกการทำงาน
+
+```mermaid
+flowchart TB
+  subgraph CL["Single 64-Byte Cache Line (RAM -> L1)"]
+    direction LR
+    A["counterA (bytes 0..7)"] --- B["counterB (bytes 8..15)"] --- Pad["bytes 16..63"]
+  end
+
+  C1["Core 1 writes counterA"] -->|"Invalidates entire 64B line"| C2["Core 2 reads/writes counterB"]
+  C2 -->|"Cache ping-pong (False Sharing)"| C1
+```
+
+## ตารางเปรียบเทียบและข้อมูลอ้างอิง
+
+### รูปแบบการจับคู่ Cache (Cache Mapping)
+| รูปแบบ | ลักษณะการทำงาน | จุดเด่น / ข้อจำกัด |
+| :--- | :--- | :--- |
+| **Direct-Mapped** | 1 RAM block วางได้เพียง **1 ตำแหน่ง** ใน Cache | ฮาร์ดแวร์เรียบง่ายและรวดเร็ว แต่เกิด Conflict Miss ได้ง่าย |
+| **Fully Associative** | 1 RAM block วางในตำแหน่งใดก็ได้ | อัตรา Miss ต่ำที่สุด แต่ต้นทุนการค้นหาสูง (ใช้กับ TLB ขนาดเล็ก) |
+| **Set-Associative (`N-way`)** | แบ่งเป็น Set โดยแต่ละ Set มี `N` ตำแหน่ง (เช่น 8-way) | **สมดุลที่สุด** นิยมใช้จริงใน L1, L2 และ L3 Cache |
+
+### โครงสร้างข้อมูลและผลต่อ Cache
+| โครงสร้าง / รูปแบบการเข้าถึง | พฤติกรรมของ Cache | ประสิทธิภาพ |
+| :--- | :--- | :--- |
+| **Contiguous Array / Row-Major** | Prefetcher คาดการณ์ได้แม่นยำ ใช้ Cache Line ได้เต็มประสิทธิภาพ | **สูง** (L1 Hit Rate สูง) |
+| **Linked List / Pointer Chasing** | Node กระจายตัวอยู่ในหลายตำแหน่งของ Heap | **ต่ำกว่า** (เกิด L1/L2 Miss บ่อย) |
+
+## ข้อพิจารณาในระบบ Production
+
+<Callout type="warn" title="Data Layout และปัญหา False Sharing ในระบบ Multi-Threaded">
+  ในเชิงทฤษฎี Big-O การวนอ่าน `Array` และ `LinkedList` มีความซับซ้อน `O(n)` เท่ากัน แต่ในระบบจริง `Array` ทำงานเร็วกว่าได้หลายสิบเท่าจาก **Cache Line และ Hardware Prefetcher** นอกจากนี้ สำหรับโค้ด Multi-threaded ที่มีการเก็บ counter ร่วมกันใน struct เดียว ควรระวังปัญหา **False Sharing** โดยแก้ไขด้วยการใช้ thread-local accumulator หรือจัดแนวหน่วยความจำ (padding เช่น `alignas(64)`)
+</Callout>
+
+## คำถามทบทวนความเข้าใจ
+
+1. **คำถาม:** ในการวนอ่านอาร์เรย์ชนิด `int32` (ขนาด 4 bytes ต่อตัว) เมื่อ CPU เข้าถึง `arr[0]` ระบบจะโหลดข้อมูลเข้า Cache จำนวนกี่ไบต์
+   - **คำตอบ:** โหลดเข้ามา **1 Cache Line ขนาด `64 bytes`** ซึ่งครอบคลุมข้อมูล `arr[0]` ถึง `arr[15]` ในคราวเดียว
+2. **คำถาม:** ปัญหา **False Sharing** เกิดขึ้นได้แม้หลาย Thread ไม่ได้เข้าถึงตัวแปรเดียวกันจริงหรือไม่
+   - **คำตอบ:** **เกิดขึ้นได้** เนื่องจากโปรโตคอล Cache Coherence ทำงานในระดับ **Cache Line (64B)** หากสองตัวแปรถูกจัดวางอยู่ใน line เดียวกัน การเขียนโดย Core หนึ่งจะทำให้ Core อื่นต้อง invalidate ทั้ง line
+3. **คำถาม:** **Compulsory, Capacity และ Conflict Miss** (3Cs) แตกต่างกันอย่างไร
+   - **คำตอบ:** **Compulsory** เกิดจากการเข้าถึงครั้งแรก, **Capacity** เกิดจากขนาด Cache เล็กกว่า working set และ **Conflict** เกิดจากหลาย address แย่งตำแหน่ง Set เดียวกัน
+
+## หัวข้อที่เกี่ยวข้อง
+
+- [Memory Hierarchy และ Latency Numbers](/th/docs/computer_science/systems/coa/memory-hierarchy)
+- [Concurrency และ Synchronization (OS)](/th/docs/computer_science/systems/os/concurrency)
+- [ISA, Calling Convention, Stack และ Heap](/th/docs/computer_science/systems/coa/isa-stack-heap)

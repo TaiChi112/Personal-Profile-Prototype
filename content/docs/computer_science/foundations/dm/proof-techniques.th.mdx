@@ -1,0 +1,56 @@
+---
+title: "เทคนิคการพิสูจน์และอุปนัยเชิงคณิตศาสตร์"
+description: "อธิบายรูปแบบการพิสูจน์หลัก ได้แก่ Direct Proof, Contrapositive, Contradiction และ Mathematical Induction (รวมถึง Loop Invariant สำหรับตรวจความถูกต้องของอัลกอริทึม)"
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+
+## แนวคิดหลัก (Core Concepts)
+
+- **Direct Proof:** เริ่มจากสมมติฐาน `p` แล้วอนุมานตามกฎตรรกะทีละขั้นจนได้ข้อสรุป `q`
+- **Proof by Contrapositive:** พิสูจน์ `!q -> !p` แทน `p -> q` เนื่องจากให้ค่าความจริงสมมูลกัน เหมาะเมื่อข้อสรุปปฏิเสธใช้งานได้ง่ายกว่า
+- **Proof by Contradiction:** สมมติให้ `!q` (หรือ `p && !q`) เป็นจริง แล้วแสดงให้เห็นว่านำไปสู่ข้อขัดแย้งทางคณิตศาสตร์
+- **Mathematical Induction:** พิสูจน์ข้อความ `P(n)` สำหรับทุกจำนวนเต็ม `n >= n0` ด้วย **Base Case (`P(n0)`)** และ **Inductive Step (`P(k) -> P(k+1)`)** ซึ่งเป็นรากฐานของ **Loop Invariant** และ **Recursion Correctness**
+
+## สถาปัตยกรรมและกลไกการทำงาน
+
+```mermaid
+flowchart LR
+  subgraph Ind["Mathematical Induction"]
+    B["1. Base Case: prove P(n0)"] --> H["2. Inductive Hypothesis:\nassume P(k) holds"]
+    H --> S["3. Inductive Step:\nprove P(k) => P(k+1)"]
+    S --> C["Conclusion: P(n) true for all n >= n0"]
+  end
+```
+
+## ตารางเปรียบเทียบและข้อมูลอ้างอิง
+
+| รูปแบบการพิสูจน์ | โครงสร้างหลัก | กรณีใช้งานที่เหมาะสม |
+| :--- | :--- | :--- |
+| **Direct Proof** | สมมติ `p` -> แสดง `q` | สมบัติเลขคู่/คี่, การหารลงตัวเบื้องต้น |
+| **Contrapositive** | สมมติ `!q` -> แสดง `!p` | กรณีมีเงื่อนไขปฏิเสธหรือขอบเขตไม่เท่ากับ |
+| **Contradiction** | สมมติ `p && !q` -> พบข้อขัดแย้ง | การพิสูจน์ว่า `sqrt(2)` เป็นอตรรกยะ, Halting Problem |
+| **Weak Induction** | Base `P(0)` + `P(k) -> P(k+1)` | สูตรผลรวม, ความสูงต้นไม้, Loop Invariant |
+| **Strong Induction** | Base + `(P(0)&&...&&P(k)) -> P(k+1)` | Divide-and-Conquer (Merge Sort), การแยกตัวประกอบเฉพาะ |
+| **Counterexample** | ยกตัวอย่าง `x` ที่ `p(x)` จริงแต่ `q(x)` เท็จ | **หักล้างข้อความที่เป็นเท็จ** ด้วยเพียงหนึ่งกรณี |
+
+## ข้อพิจารณาในระบบ Production
+
+<Callout type="warn" title="Loop Invariant กับการลดบั๊ก Off-by-One">
+  ในการเขียนอัลกอริทึมที่มีขอบเขตซับซ้อน เช่น **Binary Search** หรือ **Sliding Window** การระบุ **Loop Invariant** (เงื่อนไขที่เป็นจริงก่อนเริ่มรอบแรก คงอยู่หลังจบรอบ และทำให้ได้คำตอบที่ถูกต้องเมื่อลูปจบ) จะช่วยป้องกันบั๊ก off-by-one และลูปไม่รู้จบได้ดีกว่าการสุ่มปรับ `<` กับ `<=`
+</Callout>
+
+## คำถามทบทวนความเข้าใจ
+
+1. **คำถาม:** หากต้องการพิสูจน์ว่า "ข้อความ `∀n ∈ ℕ, P(n)` เป็นเท็จ" ต้องใช้วิธีใดที่สั้นและสมบูรณ์ที่สุด
+   - **คำตอบ:** ใช้ **Counterexample** โดยยกตัวอย่างค่า `n` เพียงหนึ่งค่าที่ทำให้ `P(n)` เป็นเท็จ
+2. **คำถาม:** **Strong Induction** แตกต่างจาก **Weak Induction** ในขั้นตอนใด
+   - **คำตอบ:** ใน **Inductive Hypothesis** โดย Strong Induction อนุญาตให้สมมติว่า `P(i)` เป็นจริงสำหรับ **ทุกค่า `n0 <= i <= k`** ไม่ใช่เฉพาะ `P(k)` เพียงค่าเดียว
+3. **คำถาม:** องค์ประกอบใด 3 ส่วนที่ต้องตรวจสอบเพื่อยืนยันความถูกต้องของ **Loop Invariant**
+   - **คำตอบ:** **Initialization** (จริงก่อนเข้าลูป), **Maintenance** (คงความเป็นจริงหลังจบแต่ละรอบ) และ **Termination** (เมื่อจบลูปแล้วนำไปสู่ผลลัพธ์ที่ต้องการ)
+
+## หัวข้อที่เกี่ยวข้อง
+
+- [ตรรกศาสตร์และทฤษฎีเซต](/th/docs/computer_science/foundations/dm/logic-sets)
+- [Big-O และการวิเคราะห์ความซับซ้อน (DSA)](/th/docs/computer_science/foundations/dsa/big-o)
+- [Computability และ Halting Problem (ToC)](/th/docs/computer_science/foundations/toc/computability)

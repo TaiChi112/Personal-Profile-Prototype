@@ -1,32 +1,62 @@
 ---
-title: "การจัดการข้อมูลระบุตัวตนและการเข้าถึง (IAM)"
-description: "สรุปข้อมูลทางเทคนิคเบื้องต้นเกี่ยวกับแนวคิดหลักของ IAM"
+title: "IAM, OAuth 2.0, OIDC และ JWT"
+description: "อธิบายความแตกต่างระหว่าง OAuth 2.0 (Authorization) กับ OpenID Connect (Authentication) โฟลว์ Authorization Code + PKCE โครงสร้าง JWT และโมเดล RBAC/ABAC"
 ---
 
-# การจัดการข้อมูลระบุตัวตนและการเข้าถึง (IAM)
+import { Callout } from 'fumadocs-ui/components/callout';
 
-สรุปแนวคิดพื้นฐานของการจัดการข้อมูลระบุตัวตนและการเข้าถึง
+## แนวคิดหลัก (Core Concepts)
 
-## การยืนยันตัวตน (Authentication) vs. การอนุญาต (Authorization)
+- **OAuth 2.0 = Authorization (Delegated Access):** ใช้ขอ **Access Token** เพื่อเข้าถึง API แทนผู้ใช้ตามขอบเขต `scope` ส่วน **OpenID Connect (OIDC) = Authentication:** เพิ่มชั้น **ID Token** บน OAuth 2.0 เพื่อยืนยันตัวตนผู้ใช้
+- **Authorization Code Flow + PKCE:** มาตรฐานความปลอดภัยสูงสุดสำหรับเว็บแอปพลิเคชันและ Mobile/SPA (ป้องกันการดักขโมย Authorization Code ด้วย `code_verifier` / `code_challenge`)
+- **JWT (JSON Web Token):** ประกอบด้วย 3 ส่วนคือ `Header.Payload.Signature` (Base64URL) ข้อสำคัญคือ **Payload ถูกเซ็นชื่อแต่ไม่ได้ถูกเข้ารหัส** และต้องตรวจสอบ `iss`, `aud`, `exp` และลายเซ็นเสมอ
+- **RBAC vs ABAC:** **RBAC** กำหนดสิทธิ์ตามบทบาท (`admin`, `editor`, `viewer`) ส่วน **ABAC** ตรวจสอบจากคุณลักษณะเพิ่มเติม (เช่น `workspaceId`, `resource.ownerId`, เวลา หรือ IP)
 
-*   **การยืนยันตัวตน (AuthN):** กระบวนการตรวจสอบว่าผู้ใช้หรือระบบคือ *ใคร* (เช่น การตรวจสอบชื่อผู้ใช้และรหัสผ่าน, ข้อมูลทางชีวมิติ, การยืนยันตัวตนแบบหลายปัจจัย)
-*   **การอนุญาต (AuthZ):** กระบวนการกำหนดว่าผู้ใช้หรือระบบที่ได้รับการยืนยันตัวตนแล้วได้รับอนุญาตให้ทำ *อะไร* (เช่น การตรวจสอบว่าผู้ใช้มีสิทธิ์อ่านหรือเขียนไฟล์เฉพาะเจาะจงหรือไม่)
+## สถาปัตยกรรมและกลไกการทำงาน
 
-## แนวคิดหลัก
+```mermaid
+sequenceDiagram
+  participant U as User / Browser
+  participant App as Client App
+  participant IdP as Identity Provider (OIDC)
+  participant API as Resource Server
 
-### JWT (JSON Web Token)
-*   รูปแบบที่กะทัดรัดและปลอดภัยสำหรับการแสดงสิทธิ์เพื่อส่งผ่านระหว่างสองฝ่าย
-*   ประกอบด้วยสามส่วน: Header, Payload (สิทธิ์), และ Signature
-*   ไร้สถานะ (Stateless): เซิร์ฟเวอร์ไม่จำเป็นต้องเก็บข้อมูลเซสชัน ข้อมูลที่จำเป็นทั้งหมดอยู่ในโทเค็น
-*   มักใช้สำหรับการยืนยันตัวตนแบบ Bearer
+  U->>App: Click Login
+  App->>IdP: /authorize (code_challenge PKCE, state)
+  IdP->>U: Authenticate + Consent
+  IdP-->>App: Redirect with authorization code
+  App->>IdP: POST /token (code + code_verifier + secret)
+  IdP-->>App: ID Token + Access Token (+ Refresh Token)
+  App->>API: GET /api/data (Authorization: Bearer <access>)
+```
 
-### OAuth (Open Authorization)
-*   มาตรฐานเปิดสำหรับการมอบหมายสิทธิ์การเข้าถึง
-*   อนุญาตให้ผู้ใช้ให้สิทธิ์แอปพลิเคชันบุคคลที่สามเข้าถึงทรัพยากรของตนโดยไม่ต้องเปิดเผยข้อมูลประจำตัว (รหัสผ่าน)
-*   ขั้นตอนที่พบบ่อย: Authorization Code Flow, Client Credentials Flow, Implicit Flow
-*   มักใช้ Access Token เพื่อให้สิทธิ์
+## ตารางเปรียบเทียบและข้อมูลอ้างอิง
 
-### RBAC (Role-Based Access Control)
-*   วิธีการอนุญาตที่กำหนดสิทธิ์การเข้าถึงให้กับบทบาทเฉพาะแทนที่จะเป็นผู้ใช้แต่ละราย
-*   ผู้ใช้จะได้รับมอบหมายบทบาท (เช่น ผู้ดูแลระบบ, บรรณาธิการ, ผู้ชม)
-*   ช่วยลดความซับซ้อนในการจัดการในองค์กรขนาดใหญ่ เนื่องจากมีการอัปเดตสิทธิ์ในระดับบทบาท
+| แนวคิด / Token | หน้าที่ | ข้อควรจำ |
+| :--- | :--- | :--- |
+| **ID Token (JWT)** | ยืนยันตัวตน (Authentication) | สำหรับ Client อ่านเพื่อสร้าง Session ไม่ใช้เรียก Backend API แทน Access Token |
+| **Access Token** | ยืนยันสิทธิ์ (Authorization) | ควรมีอายุสั้น (เช่น 5-15 นาที) พร้อม `scope` จำกัด |
+| **Refresh Token** | ขอ Access Token ใหม่โดยไม่ล็อกอินซ้ำ | เก็บอย่างปลอดภัย (HttpOnly Cookie / Secure Store) และใช้ **Rotation** |
+| **Server Session vs JWT** | เก็บสถานะที่ Server / Stateless | Session เพิกถอน (Revoke) ได้ทันที; JWT ยากต่อการ Revoke ก่อนหมดอายุ |
+
+## ข้อพิจารณาในระบบ Production
+
+<Callout type="warn" title="JWT Algorithm Confusion และการเก็บ Token ใน localStorage">
+  1. **ต้อง pin algorithm ฝั่งเซิร์ฟเวอร์:** ห้ามรับ `alg: "none"` หรือเชื่อค่า `alg` จาก header ของ JWT โดยไม่ตรวจกับ allowlist  
+  2. **พื้นที่จัดเก็บ Token:** การเก็บ Access/Refresh Token ใน `localStorage` ทำให้ถูกขโมยได้ทันทีหากเกิด XSS สำหรับเว็บแอปพลิเคชันควรเก็บ Session ใน Cookie แบบ **`HttpOnly; Secure; SameSite=Lax`**
+</Callout>
+
+## คำถามทบทวนความเข้าใจ
+
+1. **คำถาม:** **OAuth 2.0** และ **OpenID Connect (OIDC)** แตกต่างกันที่วัตถุประสงค์ใด
+   - **คำตอบ:** **OAuth 2.0** ออกแบบสำหรับ **Authorization** (มอบสิทธิ์เข้าถึง API) ส่วน **OIDC** เพิ่มชั้น **Authentication** (ยืนยันตัวตนผู้ใช้) ด้วย ID Token
+2. **คำถาม:** เหตุใดจึงต้องใช้ **PKCE** ใน Authorization Code Flow
+   - **คำตอบ:** เพื่อป้องกันการโจมตีแบบ **Authorization Code Interception** โดยบังคับให้ผู้แลก Token ต้องส่ง `code_verifier` ที่ตรงกับ `code_challenge` ตอนเริ่มโฟลว์
+3. **คำถาม:** หากจำเป็นต้อง **Revoke** สิทธิ์ของผู้ใช้ทันที (เช่น บัญชีถูกขโมย) ระหว่าง Stateful Session กับ Stateless JWT แบบใดควบคุมได้ง่ายกว่า
+   - **คำตอบ:** **Stateful Session** ควบคุมได้ทันทีเพราะเพียงลบรายการออกจาก Session Store (Redis/DB) ส่วน Stateless JWT ยังใช้งานได้จนกว่าจะหมดอายุ เว้นแต่จะเพิ่ม Denylist หรือลดอายุ Token ให้สั้นมาก
+
+## หัวข้อที่เกี่ยวข้อง
+
+- [ความมั่นคงปลอดภัยของเว็บ (Web Security)](/th/docs/computer_science/systems/cysec/web-security)
+- [วิทยาการเข้ารหัสลับ (Cryptography)](/th/docs/computer_science/systems/cysec/cryptography)
+- [หลักการความมั่นคงปลอดภัยและ Threat Modeling](/th/docs/computer_science/systems/cysec/security-principles)

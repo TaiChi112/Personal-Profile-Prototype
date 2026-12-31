@@ -1,4 +1,15 @@
 {
   "title": "สถาปัตยกรรมคอมพิวเตอร์ (COA)",
-  "pages": ["index", "labs"]
+  "pages": [
+    "index",
+    "digital-logic",
+    "data-representation",
+    "cpu-architecture",
+    "isa-stack-heap",
+    "hardware-io-assembly",
+    "memory-hierarchy",
+    "cache-locality",
+    "pipelining",
+    "labs"
+  ]
 }

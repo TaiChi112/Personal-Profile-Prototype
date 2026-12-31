@@ -1,26 +1,75 @@
 ---
-title: "TCP & UDP"
-description: "เปรียบเทียบ Transport Protocols TCP และ UDP"
+title: "TCP และ UDP (Transport Layer)"
+description: "เปรียบเทียบคุณสมบัติของ TCP และ UDP กลไก 3-Way Handshake การปิดการเชื่อมต่อแบบ 4-Way และความสำคัญของสถานะ Socket ในระบบ Production"
 ---
 
-# TCP & UDP (สรุปด่วน)
+import { Callout } from 'fumadocs-ui/components/callout';
 
-ทั้งคู่ทำงานอยู่บน **L4 (Transport Layer)** แต่มีจุดประสงค์การใช้งานที่ต่างกันอย่างสิ้นเชิง
+## แนวคิดหลัก (Core Concepts)
 
-## 1. TCP (Transmission Control Protocol)
-เป็น Protocol แบบ **Connection-Oriented** เน้นความน่าเชื่อถือ (Reliability) ของข้อมูลสูงสุด
-- **คุณสมบัติ:**
-  - การันตีว่า Data ถึงปลายทางครบถ้วนและเรียงลำดับอย่างถูกต้อง
-  - มีระบบ Error Recovery (ส่งใหม่เมื่อหาย) และ Flow Control / Congestion Control (ลดความเร็วเมื่อเครือข่ายติดขัด)
-- **Three-way Handshake:** ต้องสร้าง Connection ก่อนส่งข้อมูล
-  1. `SYN` (Client ขอเชื่อมต่อ)
-  2. `SYN-ACK` (Server ตอบรับ)
-  3. `ACK` (Client ยืนยัน)
-- **Use Cases:** Web Browsing (`HTTP/HTTPS`), File Transfer (`FTP`), Email (`SMTP`), SSH
+- ทั้ง **TCP** และ **UDP** ทำงานที่ **L4 (Transport Layer)** เพื่อทำ Multiplexing ข้อมูลระหว่าง Process บนเครื่องเดียวกันผ่าน **Port Numbers** (`0-65535`)
+- **TCP (Transmission Control Protocol):** เป็นโปรโตคอลแบบ Connection-oriented ที่รับประกันว่าข้อมูลถึงปลายทาง **ครบถ้วน เรียงลำดับ และไม่ซ้ำซ้อน** ผ่านกลไก Sequence/ACK, Retransmission รวมถึง Flow และ Congestion Control
+- **UDP (User Datagram Protocol):** เป็นโปรโตคอลแบบ Connectionless ที่ส่ง Datagram โดยไม่มี Handshake และไม่รับประกันการส่งถึง เหมาะกับงานที่ **ความหน่วงต่ำสำคัญกว่าความสมบูรณ์ของทุกแพ็กเก็ต**
+- **ต้นทุนด้านเวลา (Latency):** TCP ต้องใช้ **1 RTT** สำหรับ 3-Way Handshake ก่อนเริ่มส่งข้อมูลไบต์แรก (และเพิ่มอีก 1 RTT เมื่อใช้งานร่วมกับ TLS 1.3)
 
-## 2. UDP (User Datagram Protocol)
-เป็น Protocol แบบ **Connectionless** เน้นความเร็ว (Speed) และประหยัด Bandwidth
-- **คุณสมบัติ:**
-  - ส่งข้อมูลทันทีโดยไม่สนใจว่าปลายทางจะพร้อมรับหรือไม่
-  - ไม่มีการันตีว่า Data จะถึงครบ หรือเรียงลำดับถูก (No Acknowledgement)
-- **Use Cases:** Video Streaming, Online Gaming, VoIP, DNS Resolution (เพราะถ้ารอ TCP Handshake จะช้าเกินไป)
+## สถาปัตยกรรมและกลไกการทำงาน
+
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant S as Server
+
+  Note over C,S: TCP 3-Way Handshake (Establish: 1 RTT)
+  C->>S: SYN (seq=x)
+  S->>C: SYN-ACK (seq=y, ack=x+1)
+  C->>S: ACK (ack=y+1)
+
+  Note over C,S: Bidirectional Data Transfer
+  C->>S: PSH+ACK (Payload bytes)
+  S-->>C: ACK (Next expected byte)
+
+  Note over C,S: TCP 4-Way Teardown (Close)
+  C->>S: FIN
+  S-->>C: ACK
+  S->>C: FIN
+  C-->>S: ACK (Client enters TIME_WAIT ~60s)
+```
+
+## ตารางเปรียบเทียบและข้อมูลอ้างอิง
+
+| คุณสมบัติ | TCP | UDP |
+| :--- | :--- | :--- |
+| **การสร้างการเชื่อมต่อ** | Connection-oriented (ต้องทำ Handshake) | Connectionless (ส่งข้อมูลได้ทันที) |
+| **ความน่าเชื่อถือ** | รับประกันการส่งถึงครบถ้วนและเรียงลำดับ | Best-effort (อาจสูญหายหรือสลับลำดับ) |
+| **ขนาด Header** | อย่างน้อย `20 bytes` (ไม่รวม options) | `8 bytes` คงที่ |
+| **Flow / Congestion Control** | ทำงานภายใน Kernel (Sliding Window, CUBIC/BBR) | ไม่มี (แอปพลิเคชันจัดการเอง เช่น QUIC) |
+| **ขอบเขตข้อมูล** | Byte Stream (ไม่แบ่งขอบเขตข้อความให้อัตโนมัติ) | Message Boundary (1 send เท่ากับ 1 datagram) |
+| **กรณีใช้งานหลัก** | HTTP/1.1, HTTP/2, PostgreSQL, SSH, gRPC | DNS, VoIP, Gaming, HTTP/3 (QUIC), Video Streaming |
+
+### สถานะ TCP ที่พบบ่อยในการตรวจสอบระบบ (`ss -tan`)
+- **`SYN_SENT`:** ส่ง `SYN` แล้วแต่ยังไม่ได้รับ `SYN-ACK` (มักเกิดจาก Firewall ปิดกั้น หรือปลายทางไม่ตอบสนอง)
+- **`ESTABLISHED`:** การเชื่อมต่อสมบูรณ์และพร้อมรับ-ส่งข้อมูล
+- **`CLOSE_WAIT`:** ฝั่งตรงข้ามปิดการเชื่อมต่อแล้ว แต่แอปพลิเคชันฝั่งเรา **ยังไม่เรียก `close()`** (บ่งชี้ภาวะ Socket Leak)
+- **`TIME_WAIT`:** ฝั่งที่เริ่มปิดการเชื่อมต่อรอ `2 * MSL` เพื่อป้องกันแพ็กเก็ตตกค้าง (เป็นพฤติกรรมปกติ แต่หากสะสมจำนวนมากมักเกิดจากการไม่เปิด Keep-Alive)
+
+## ข้อพิจารณาในระบบ Production
+
+<Callout type="warn" title="Ephemeral Port Exhaustion และข้อจำกัดของ Byte Stream">
+  การสร้าง HTTP Client หรือ Database Client ใหม่ในทุกคำขอโดยไม่นำการเชื่อมต่อกลับมาใช้ซ้ำ (ไม่เปิด Keep-Alive) จะทำให้เกิดภาวะ **Ephemeral Port Exhaustion** และสถานะ `TIME_WAIT` สะสมเมื่อปริมาณทราฟฟิกสูงขึ้น นอกจากนี้ TCP เป็น **Byte Stream** ไม่ใช่ Message Stream การเรียก `socket.read()` หนึ่งครั้งอาจได้รับข้อมูลเพียงบางส่วนของข้อความ จึงจำเป็นต้องกำหนด Message Framing (เช่น `Content-Length` หรือตัวคั่นบรรทัด) เสมอ
+</Callout>
+
+## คำถามทบทวนความเข้าใจ
+
+1. **คำถาม:** หากฝั่งเซิร์ฟเวอร์มีสถานะ `CLOSE_WAIT` สะสมเพิ่มขึ้นเรื่อยๆ จน File Descriptor เต็ม สาเหตุอยู่ที่ฝั่งใด
+   - **คำตอบ:** อยู่ที่ **โค้ดฝั่งเซิร์ฟเวอร์เอง** ที่ไม่ได้ปิด Socket, HTTP Response Body หรือ Database Connection หลังใช้งานเสร็จสิ้น
+2. **คำถาม:** เหตุใดคำขอ DNS ทั่วไปจึงเลือกใช้ UDP แทน TCP
+   - **คำตอบ:** เนื่องจากข้อมูล Query/Response มีขนาดเล็ก การใช้ TCP Handshake จะเพิ่มเวลา 1 RTT โดยไม่จำเป็น (DNS จะเปลี่ยนไปใช้ TCP เมื่อขนาดคำตอบเกินขีดจำกัดหรือทำ Zone Transfer)
+3. **คำถาม:** แพ็กเก็ต `RST` แตกต่างจากแพ็กเก็ต `FIN` อย่างไร
+   - **คำตอบ:** `FIN` เป็นการปิดการเชื่อมต่ออย่างเป็นลำดับโดยรอส่งข้อมูลคงค้างให้ครบ ส่วน `RST` เป็นการยุติการเชื่อมต่อทันทีเมื่อพอร์ตไม่เปิดหรือสถานะการเชื่อมต่อไม่สอดคล้องกัน
+
+## หัวข้อที่เกี่ยวข้อง
+
+- [Congestion Control และวิวัฒนาการ HTTP/1.1 ถึง HTTP/3](/th/docs/computer_science/systems/cn/congestion-http-versions)
+- [TLS 1.3, HTTPS และ mTLS](/th/docs/computer_science/systems/cn/tls-https)
+- [Sockets, epoll และ Event Loop](/th/docs/computer_science/systems/os-network-bridge/sockets-epoll-event-loop)
+- [Lab: TCP Handshake Crisis](/th/docs/computer_science/systems/cn/labs/tcp-handshake)

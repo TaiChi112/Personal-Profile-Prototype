@@ -1,22 +1,53 @@
 ---
-title: "Combinatorics & Boolean Algebra"
-description: "สรุปคณิตศาสตร์เชิงการจัดและพีชคณิตบูลีน"
+title: "การนับ (Combinatorics) และพีชคณิตบูลีน"
+description: "อธิบายหลักการบวกและคูณ Permutations, Combinations, Pigeonhole Principle และสมการพีชคณิตบูลีนสำหรับวิเคราะห์จำนวนกรณีและโครงสร้างข้อมูล"
 ---
 
-# Combinatorics & Boolean (สรุปด่วน)
+import { Callout } from 'fumadocs-ui/components/callout';
 
-## 1. Combinatorics (คณิตศาสตร์เชิงการจัด)
-การนับและจัดเรียงรูปแบบต่างๆ เพื่อหาความน่าจะเป็น
-- **Permutation (การเรียงสับเปลี่ยน):** ลำดับ **มีผล** (เช่น รหัสผ่าน, รางวัลที่ 1 2 3) `P(n, r) = n! / (n-r)!`
-- **Combination (การจัดหมู่):** ลำดับ **ไม่มีผล** (เช่น สุ่มหยิบลูกบอล, เลือกทีม 3 คน) `C(n, r) = n! / (r! * (n-r)!)`
-- **Pigeonhole Principle:** ถ้านกพิราบมี $N+1$ ตัว แต่มีรัง $N$ รัง จะต้องมีอย่างน้อย 1 รังที่มีนก 2 ตัว (ใช้พิสูจน์เรื่อง Hash Collision)
+## แนวคิดหลัก (Core Concepts)
 
-## 2. Boolean Algebra (พีชคณิตบูลีน)
-คณิตศาสตร์ของ `0` (False) และ `1` (True) ใช้มากใน Digital Logic
-- **กฎสำคัญ (Laws):**
-  - **De Morgan's Laws:** 
-    - `NOT (A AND B) = (NOT A) OR (NOT B)`
-    - `NOT (A OR B) = (NOT A) AND (NOT B)`
-    - *(ทริค: ดัน NOT เข้าไป แล้วสลับเครื่องหมาย AND/OR)*
-  - **Distributive Law:** กระจายตัวแปรเข้าไปในวงเล็บได้
-- **ประยุกต์ใช้:** การออกแบบ Hardware Logic Gate และการย่อ Code `if-else` ที่ซ้อนกันหลายชั้นให้สั้นลง
+- **Rule of Sum (เลือกอย่างใดอย่างหนึ่ง):** `m + n` กรณี ส่วน **Rule of Product (ทำต่อเนื่องกัน):** `m × n` กรณี
+- **Permutation (`P(n, k)`):** การจัดเรียงที่ **สนใจลำดับ** เท่ากับ `n! / (n - k)!`
+- **Combination (`C(n, k)`):** การเลือกที่ **ไม่สนใจลำดับ** เท่ากับ `n! / (k! (n - k)!)` (สัมประสิทธิ์ทวินาม)
+- **Pigeonhole Principle:** หากวางวัตถุ `n` ชิ้นลงในกล่อง `k` ใบ โดย `n > k` จะมีกล่องอย่างน้อยหนึ่งใบที่มีวัตถุมากกว่า 1 ชิ้น (อธิบายได้ว่าทำไม Lossless Compression จะบีบอัดทุกไฟล์ให้เล็กลงพร้อมกันไม่ได้ และทำไม Hash Collision จึงเกิดขึ้นเสมอ)
+
+## สถาปัตยกรรมและกลไกการทำงาน
+
+```mermaid
+flowchart TB
+  Q["Counting Problem: Choose k from n"] --> Ord{"Order matters?"}
+  Ord -->|"Yes"| P["Permutation\nP(n, k) = n! / (n-k)!"]
+  Ord -->|"No"| C["Combination\nC(n, k) = n! / (k!(n-k)!)"]
+```
+
+## ตารางเปรียบเทียบและข้อมูลอ้างอิง
+
+| สูตร / หลักการ | นิพจน์ | ตัวอย่างการใช้งาน |
+| :--- | :--- | :--- |
+| **Permutation (ไม่ซ้ำ)** | `n! / (n - k)!` | รหัสจัดเรียงอักขระที่ไม่ซ้ำกัน |
+| **Combination (ไม่ซ้ำ)** | `C(n, k)` | เลือก 3 microservices จาก 10 เพื่อทำ canary |
+| **With Repetition** | `n^k` | จำนวนค่าที่เป็นไปได้ของรหัสผ่านยาว `k` ตัว |
+| **Inclusion-Exclusion** | `\|A ∪ B\| = \|A\| + \|B\| - \|A ∩ B\|` | นับผู้ใช้ไม่ซ้ำข้ามหลายเงื่อนไข |
+| **Birthday Paradox** | ชนกัน >50% เมื่อ `k ≈ 1.18 * sqrt(N)` | ประเมินความเสี่ยง Collision ของ UUID/Short ID |
+
+## ข้อพิจารณาในระบบ Production
+
+<Callout type="warn" title="Birthday Paradox กับการเลือกความยาว Short ID / Token">
+  การคำนวณความเสี่ยง Collision มักประเมินต่ำเกินไปหากเทียบแค่ `N` โดยตรง ตาม **Birthday Paradox** หากใช้รหัสสุ่มที่มีความหลากหลาย `N = 2^32` (~4.3 พันล้านค่า) โอกาสเกิด Collision จะสูงถึง 50% เมื่อมีเพียง **~77,000 รายการ** เท่านั้น สำหรับ Distributed ID หรือ Session Token จึงควรใช้ Entropy อย่างน้อย `128 bits` (เช่น UUIDv4 หรือ CSPRNG 16+ bytes)
+</Callout>
+
+## คำถามทบทวนความเข้าใจ
+
+1. **คำถาม:** หากมีชุดอักขระ 2 ตัว (`0`/`1`) ยาว 8 บิต จะสร้างค่าที่แตกต่างกันได้กี่ค่า
+   - **คำตอบ:** **`2^8 = 256`** ค่า (Rule of Product กับการทำซ้ำ)
+2. **คำถาม:** การเลือกคณะกรรมการ 3 คนจากผู้สมัคร 6 คน เป็น **Permutation** หรือ **Combination** และมีกี่วิธี
+   - **คำตอบ:** เป็น **Combination** (ไม่สนใจลำดับ) มี `C(6, 3) = 20` วิธี
+3. **คำถาม:** **Pigeonhole Principle** อธิบายข้อจำกัดของอัลกอริทึมบีบอัดข้อมูลแบบไม่สูญเสีย (Lossless Compression) อย่างไร
+   - **คำตอบ:** เนื่องจากจำนวนไฟล์ขนาดเล็กกว่า `L` บิต มีน้อยกว่าจำนวนไฟล์ขนาด `L` บิต จึงไม่สามารถจับคู่ไฟล์ทุกไฟล์ไปยังขนาดที่สั้นกว่าได้โดยไม่ซ้ำกัน
+
+## หัวข้อที่เกี่ยวข้อง
+
+- [ตรรกศาสตร์และทฤษฎีเซต](/th/docs/computer_science/foundations/dm/logic-sets)
+- [ทฤษฎีจำนวนและ Modular Arithmetic](/th/docs/computer_science/foundations/dm/number-theory-mod)
+- [Digital Logic และ Boolean Algebra (COA)](/th/docs/computer_science/systems/coa/digital-logic)

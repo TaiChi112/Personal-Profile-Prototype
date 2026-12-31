@@ -1,23 +1,63 @@
 ---
-title: "CPU Architecture"
-description: "ส่วนประกอบหลักของ CPU และ Instruction Cycle"
+title: "CPU Architecture และ Instruction Cycle"
+description: "อธิบายส่วนประกอบหลักของ CPU ได้แก่ ALU, CU และ Registers วงจร Fetch-Decode-Execute-Writeback ความแตกต่างระหว่าง Von Neumann กับ Harvard และ CISC กับ RISC"
 ---
 
-# CPU Architecture (สรุปด่วน)
+import { Callout } from 'fumadocs-ui/components/callout';
 
-CPU (Central Processing Unit) คือสมองของคอมพิวเตอร์ ทำหน้าที่ประมวลผลคำสั่งทางตรรกะและคณิตศาสตร์
+## แนวคิดหลัก (Core Concepts)
 
-## 1. Core Components (ส่วนประกอบหลัก)
-- **ALU (Arithmetic Logic Unit):** วงจรที่ทำหน้าที่คำนวณทางคณิตศาสตร์ (บวก, ลบ) และตรรกศาสตร์ (AND, OR, NOT)
-- **CU (Control Unit):** วงจรควบคุมที่คอยสั่งการและดึงคำสั่ง (Fetch) จาก Memory มาถอดรหัส (Decode)
-- **Registers:** หน่วยความจำขนาดเล็กมากๆ แต่อยู่ติดกับ CPU โดยตรง (ทำงานเร็วที่สุดในระบบ)
-  - `PC (Program Counter)`: เก็บ Address ของคำสั่งถัดไปที่ต้องทำ
-  - `IR (Instruction Register)`: เก็บคำสั่งที่กำลังถูกประมวลผลอยู่
-  - `ACC (Accumulator)`: เก็บผลลัพธ์จากการคำนวณของ ALU ชั่วคราว
+- **CPU** ประกอบด้วย 3 ส่วนสำคัญ ได้แก่ **ALU** (คำนวณทางคณิตศาสตร์และตรรกศาสตร์), **CU** (Control Unit: ควบคุมการทำงานและถอดรหัสคำสั่ง) และ **Registers** (หน่วยความจำภายใน CPU ที่มีความเร็วสูงสุด)
+- **Instruction Cycle:** วงจรการทำงานพื้นฐานของ CPU ประกอบด้วย **Fetch -> Decode -> Execute -> (Memory) -> Writeback** ตามจังหวะของสัญญาณ Clock
+- **Von Neumann Bottleneck:** โครงสร้างที่ใช้ Bus เดียวร่วมกันระหว่างคำสั่งและข้อมูลอาจก่อให้เกิดคอขวด CPU สมัยใหม่จึงนำแนวคิด **Modified Harvard Architecture** มาใช้ในระดับ L1 Cache โดยแยก `L1i` (Instruction) และ `L1d` (Data) ออกจากกัน
+- **สมการประสิทธิภาพของ CPU:** `CPU Time = Instructions × CPI × Clock Cycle Time` การลดค่าใดค่าหนึ่งโดยไม่ทำให้ค่าอื่นเพิ่มขึ้นจะช่วยเพิ่มประสิทธิภาพโดยรวม
 
-## 2. Instruction Cycle (รอบการทำงาน)
-วงจรพื้นฐาน (Machine Cycle) ที่ CPU ทำซ้ำไปเรื่อยๆ:
-1. **Fetch:** ดึงคำสั่งจาก Memory (RAM หรือ Cache) มาไว้ที่ `IR`
-2. **Decode:** CU ถอดรหัสคำสั่งว่าเป็นคำสั่งอะไร (บวก, ย้ายข้อมูล, กระโดด)
-3. **Execute:** ส่งให้ ALU หรือส่วนอื่นๆ คำนวณตามคำสั่ง
-4. **Store (Write Back):** เก็บผลลัพธ์กลับลงไปที่ Register หรือ Memory
+## สถาปัตยกรรมและกลไกการทำงาน
+
+```mermaid
+flowchart LR
+  Mem[("Memory\n(L1 I-Cache / RAM)")] -->|"1. Fetch (via PC)"| IR["IR\n(Instruction Register)"]
+  IR -->|"2. Decode"| CU["Control Unit (CU)"]
+  CU -->|"Control signals"| ALU["3. Execute\n(ALU)"]
+  Reg[("Registers\n(R0..Rn, SP, PC)")] <--> ALU
+  ALU -->|"4. Writeback"| Reg
+  ALU -.->|"Load / Store"| DMem[("L1 D-Cache / RAM")]
+```
+
+## ตารางเปรียบเทียบและข้อมูลอ้างอิง
+
+### สถาปัตยกรรม CPU: Von Neumann และ Harvard
+| คุณสมบัติ | Von Neumann | Harvard (Modified ใน L1 Cache) |
+| :--- | :--- | :--- |
+| **Memory / Bus** | แชร์ Instruction และ Data บน Bus เดียวกัน | แยก `I-Cache` และ `D-Cache` ออกจากกัน |
+| **ความซับซ้อน** | โครงสร้างเรียบง่าย | ซับซ้อนกว่า แต่ลดคอขวดเมื่อ Fetch และ Load พร้อมกัน |
+| **การใช้งานจริง** | หน่วยความจำหลัก (RAM) | L1 Cache ของ CPU สมัยใหม่และ Microcontrollers |
+
+### สถาปัตยกรรมชุดคำสั่ง: CISC และ RISC
+| คุณสมบัติ | CISC (`x86_64` — Intel/AMD) | RISC (`ARM64`, `RISC-V`) |
+| :--- | :--- | :--- |
+| **ความยาวคำสั่ง** | แปรผัน (Variable-length, 1-15 bytes) | คงที่ (Fixed-length เช่น 32-bit) |
+| **การเข้าถึงหน่วยความจำ** | คำสั่งจำนวนมากเข้าถึง Memory ได้โดยตรง | **Load-Store Architecture** (คำนวณภายใน Register) |
+| **จุดเด่น** | ความเข้ากันได้ย้อนหลังสูง, Code density ดี | ประหยัดพลังงาน, Decode ง่ายและรองรับการขนานได้ดี |
+| **การใช้งานจริง** | Desktop และเซิร์ฟเวอร์องค์กรทั่วไป | อุปกรณ์พกพา, Apple Silicon, AWS Graviton และ GCP Axion |
+
+## ข้อพิจารณาในระบบ Production
+
+<Callout type="warn" title="Clock Speed กับ Throughput ที่แท้จริง">
+  เนื่องจากข้อจำกัดด้านความร้อนและพลังงาน (Power Wall) การเพิ่มประสิทธิภาพของ CPU สมัยใหม่จึงอาศัย **การเพิ่มจำนวน Core**, **ชุดคำสั่ง SIMD/Vector** (เช่น AVX-512 หรือ NEON สำหรับงานประมวลผลข้อมูลและ AI Inference) และ **การลดค่า CPI ด้วย Cache Locality** ในด้านต้นทุนคลาวด์ การย้ายระบบจาก `x86_64` ไปยัง **`ARM64`** มักให้ความคุ้มค่าต่อประสิทธิภาพสูงขึ้น แต่จำเป็นต้องตรวจสอบความเข้ากันได้ของ native binary ในขั้นตอนการสร้าง Container Image (`linux/arm64` และ `linux/amd64`)
+</Callout>
+
+## คำถามทบทวนความเข้าใจ
+
+1. **คำถาม:** Register **`PC` (Program Counter)** มีหน้าที่จัดเก็บข้อมูลใด
+   - **คำตอบ:** จัดเก็บ **Memory Address ของคำสั่งถัดไป** ที่ CPU จะดำเนินการ Fetch
+2. **คำถาม:** จากสมการ `CPU Time = Instructions × CPI × Clock Cycle Time` เหตุใดการลดจำนวนคำสั่งลงแต่เกิด Cache Miss บ่อยขึ้นจึงอาจทำให้โปรแกรมช้าลง
+   - **คำตอบ:** เนื่องจากค่า **CPI (Cycles Per Instruction)** จะสูงขึ้นจากรอบรอข้อมูลจาก RAM ซึ่งอาจหักล้างประโยชน์จากจำนวนคำสั่งที่ลดลง
+3. **คำถาม:** เหตุใด CPU สถาปัตยกรรม `x86_64` สมัยใหม่จึงแยก L1 Cache เป็น `L1i` และ `L1d`
+   - **คำตอบ:** เพื่อนำหลักการ **Modified Harvard** มาใช้ ทำให้สามารถ Fetch คำสั่งและอ่านเขียนข้อมูลพร้อมกันได้ในรอบ Clock เดียว และลด Structural Hazard
+
+## หัวข้อที่เกี่ยวข้อง
+
+- [ISA, Calling Convention, Stack และ Heap](/th/docs/computer_science/systems/coa/isa-stack-heap)
+- [Pipelining และ Pipeline Hazards](/th/docs/computer_science/systems/coa/pipelining)
+- [Lab: Pipelining Hazard Crisis](/th/docs/computer_science/systems/coa/labs/pipelining-hazard)

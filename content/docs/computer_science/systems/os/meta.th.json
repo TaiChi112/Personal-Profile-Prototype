@@ -1,0 +1,15 @@
+{
+  "title": "ระบบปฏิบัติการ (OS)",
+  "pages": [
+    "index",
+    "process-thread",
+    "cpu-scheduling",
+    "memory-management",
+    "concurrency",
+    "deadlock",
+    "filesystem-io",
+    "storage-reliability",
+    "boot-and-security",
+    "labs"
+  ]
+}

@@ -1,0 +1,65 @@
+---
+title: "DHCP, ICMP และบริการเครือข่ายท้องถิ่น"
+description: "อธิบายกระบวนการแจก IP แบบอัตโนมัติของ DHCP (DORA) การตรวจสอบเส้นทางและข้อผิดพลาดด้วย ICMP รวมถึงพื้นฐาน VLAN และ Spanning Tree Protocol (STP)"
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+
+## แนวคิดหลัก (Core Concepts)
+
+- **DHCP (Dynamic Host Configuration Protocol)** ทำงานบน UDP พอร์ต `67/68` เพื่อแจกจ่ายการตั้งค่าเครือข่ายโดยอัตโนมัติ ได้แก่ IP Address, Subnet Mask, Default Gateway และ DNS Server ผ่านวงจร **DORA** (`Discover` -> `Offer` -> `Request` -> `Acknowledge`)
+- **ICMP (Internet Control Message Protocol)** ทำงานในระดับ L3 เพื่อแจ้งข้อผิดพลาดและตรวจสอบสถานะการเชื่อมต่อเครือข่าย เช่น `Echo Request/Reply` (`ping`), `Time Exceeded` (`traceroute`) และ `Fragmentation Needed` (Path MTU Discovery)
+- **VLAN (802.1Q)** แบ่ง Broadcast Domain เชิงตรรกะบน Switch เดียวกันเพื่อแยกทราฟฟิกของแต่ละส่วนงาน ส่วน **STP (Spanning Tree Protocol)** ป้องกันลูปในระดับ L2 เมื่อมีการต่อสาย Switch แบบสำรอง (redundant links)
+
+## สถาปัตยกรรมและกลไกการทำงาน
+
+```mermaid
+sequenceDiagram
+  participant C as Client (0.0.0.0:68)
+  participant S as DHCP Server (67)
+
+  Note over C,S: DHCP DORA Handshake (Lease Allocation)
+  C->>S: Discover (Broadcast: request IP)
+  S-->>C: Offer (proposed IP, mask, gateway, DNS, lease TTL)
+  C->>S: Request (confirm selected offer)
+  S-->>C: ACK (lease committed)
+```
+
+## ตารางเปรียบเทียบและข้อมูลอ้างอิง
+
+### ประเภทข้อความ ICMP ที่ใช้งานบ่อย
+| Type / Code | ชื่อข้อความ | การใช้งานจริง |
+| :--- | :--- | :--- |
+| **`8 / 0`** และ **`0 / 0`** | Echo Request / Echo Reply | ทดสอบการเชื่อมต่อด้วยคำสั่ง `ping` |
+| **`11 / 0`** | Time Exceeded | แจ้งเมื่อค่า `TTL` ลดเหลือ 0 (ใช้โดย `traceroute` / `mtr`) |
+| **`3 / 4`** | Fragmentation Needed | หัวใจของ **Path MTU Discovery (PMTUD)** |
+| **`3 / 1, 3`** | Host / Port Unreachable | แจ้งเมื่อไม่สามารถส่งต่อแพ็กเก็ตไปยังปลายทางหรือพอร์ตปิด |
+
+### เปรียบเทียบบริการระดับ LAN
+| กลไก | เลเยอร์ | หน้าที่หลัก |
+| :--- | :--- | :--- |
+| **DHCP** | L7 (บน UDP) | แจก IP Address และค่าคอนฟิกเครือข่ายแบบมีอายุ (Lease Time) |
+| **ARP** | L2 / L3 | แปลง IP Address เป็น MAC Address ภายในวง Subnet เดียวกัน |
+| **ICMP** | L3 | ส่งสัญญาณตรวจสอบสถานะและรายงานข้อผิดพลาดของ IP Packet |
+| **VLAN / STP** | L2 | แยกขอบเขต Broadcast และป้องกัน Broadcast Storm จาก L2 Loop |
+
+## ข้อพิจารณาในระบบ Production
+
+<Callout type="warn" title="การปิดกั้น ICMP ทั้งหมดและผลกระทบต่อ MTU">
+  การตั้ง Firewall ปิดกั้น ICMP ทุกประเภทจะทำให้คำสั่ง `ping` และ `traceroute` ใช้งานไม่ได้ รวมถึงทำให้กลไก **Path MTU Discovery** หยุดทำงาน (blackhole MTU) ส่งผลให้การเชื่อมต่อที่ส่งข้อมูลขนาดใหญ่ เช่น TLS handshake หรือการดาวน์โหลดไฟล์ เกิดอาการค้าง แนวทางที่ถูกต้องคืออนุญาตข้อความ ICMP ประเภท `Fragmentation Needed (3/4)` และ `Time Exceeded` ตามความจำเป็น
+</Callout>
+
+## คำถามทบทวนความเข้าใจ
+
+1. **คำถาม:** ขั้นตอน **DORA** ในโปรโตคอล DHCP ประกอบด้วยขั้นตอนใดบ้างตามลำดับ
+   - **คำตอบ:** `Discover` -> `Offer` -> `Request` -> `Acknowledge`
+2. **คำถาม:** คำสั่ง `traceroute` อาศัยกลไกใดของ IP และ ICMP เพื่อค้นหาเส้นทาง Router แต่ละ Hop
+   - **คำตอบ:** ส่งแพ็กเก็ตโดยเพิ่มค่า **`TTL`** ทีละ 1 (1, 2, 3, ...) เพื่อให้ Router แต่ละตัวส่งข้อความ **`ICMP Time Exceeded (11/0)`** กลับมาพร้อม IP ของตนเอง
+3. **คำถาม:** **STP (Spanning Tree Protocol)** มีหน้าที่ป้องกันปัญหาใดบนเครือข่าย L2
+   - **คำตอบ:** ป้องกัน **L2 Switching Loop** และ **Broadcast Storm** เมื่อมีการเชื่อมต่อ Switch เป็นวงรอบเพื่อทำ Redundancy
+
+## หัวข้อที่เกี่ยวข้อง
+
+- [IP, CIDR Subnetting และ NAT](/th/docs/computer_science/systems/cn/ip-cidr-nat)
+- [Routing, ARP และ Switching](/th/docs/computer_science/systems/cn/routing-arp)
+- [OSI Model และ TCP/IP Encapsulation](/th/docs/computer_science/systems/cn/osi-model)

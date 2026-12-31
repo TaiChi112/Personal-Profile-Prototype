@@ -1,53 +1,70 @@
 ---
-title: "Discrete Mathematics (คณิตศาสตร์ไม่ต่อเนื่อง)"
-description: "หน้าเริ่มต้นสำหรับทบทวนพื้นฐานคณิตศาสตร์สำหรับวิทยาการคอมพิวเตอร์"
+title: "Discrete Mathematics (DM)"
+description: "เอกสารอ้างอิงพื้นฐานคณิตศาสตร์ดิสครีต ครอบคลุมตรรกศาสตร์และเซต เทคนิคการพิสูจน์ ความสัมพันธ์และฟังก์ชัน ทฤษฎีกราฟ การนับ และทฤษฎีจำนวน"
 ---
 
 import { Callout } from 'fumadocs-ui/components/callout';
+import { Binary, Calculator, CheckCircle2, GitBranch, Hash, Network, TerminalSquare } from 'lucide-react';
 
-
-
-
-import { Binary, Link, Network, Shuffle } from 'lucide-react';
-import { TerminalSquare } from 'lucide-react';
-
-<Callout title="Quick Review" type="info">
-  หมวดหมู่นี้ออกแบบมาเพื่อการอ่านทบทวนแบบรวดเร็ว (Cheat Sheet) สรุปทฤษฎีและคอนเซปต์หลักของ Discrete Mathematics ที่ใช้บ่อยในการเขียนโปรแกรมและออกแบบอัลกอริทึม
+<Callout title="เอกสารอ้างอิงพื้นฐาน (Discrete Foundations -> CS & Production)" type="info">
+  เนื้อหาในหมวดนี้จัดโครงสร้างรากฐานทางคณิตศาสตร์ที่ใช้โดยตรงในอัลกอริทึม ฐานข้อมูล การตรวจสอบความถูกต้องของระบบ และวิทยาการเข้ารหัสลับ
 </Callout>
 
-# Discrete Mathematics
+## ลำดับการศึกษาที่แนะนำ
 
-เลือกหัวข้อที่ต้องการทบทวน (Bento Grid):
+```mermaid
+flowchart LR
+  A["1. Logic & Sets"] --> B["2. Proof Techniques"]
+  B --> C["3. Relations & Functions"]
+  C --> D["4. Graph Theory"]
+  D --> E["5. Combinatorics"]
+  E --> F["6. Number Theory & Mod"]
+  F --> G["Lab: Graph Theory"]
+```
+
+## หัวข้อทั้งหมด
 
 <Cards>
-  <Card 
-    href="/en/docs/computer_science/foundations/dm/logic-sets" 
-    title="Logic & Sets" 
+  <Card
+    href="/th/docs/computer_science/foundations/dm/logic-sets"
+    title="1. ตรรกศาสตร์และทฤษฎีเซต"
     icon={<Binary />}
-    description="ตรรกศาสตร์ ประพจน์ ทฤษฎีเซต และฐานข้อมูล" 
+    description="Propositional/Predicate Logic, กฎ De Morgan และ Set Operations เทียบกับ SQL"
   />
-  <Card 
-    href="/en/docs/computer_science/foundations/dm/relations-functions" 
-    title="Relations & Functions" 
-    icon={<Link />}
-    description="ความสัมพันธ์ ฟังก์ชันโดเมน เรนจ์ และการเข้ารหัส" 
+  <Card
+    href="/th/docs/computer_science/foundations/dm/proof-techniques"
+    title="2. เทคนิคการพิสูจน์และอุปนัย"
+    icon={<CheckCircle2 />}
+    description="Direct, Contrapositive, Contradiction, Induction และ Loop Invariant"
   />
-  <Card 
-    href="/en/docs/computer_science/foundations/dm/graph-theory" 
-    title="Graph Theory" 
+  <Card
+    href="/th/docs/computer_science/foundations/dm/relations-functions"
+    title="3. ความสัมพันธ์และฟังก์ชัน"
+    icon={<GitBranch />}
+    description="Equivalence Relations, Partial Orders และ Injective/Surjective/Bijective"
+  />
+  <Card
+    href="/th/docs/computer_science/foundations/dm/graph-theory"
+    title="4. ทฤษฎีกราฟ (Graph Theory)"
     icon={<Network />}
-    description="ทฤษฎีกราฟ โหนด เส้นทางต้นไม้ และเน็ตเวิร์ค" 
+    description="Handshaking Lemma, Tree, DAG และโครงสร้าง Adjacency List เทียบกับ Matrix"
   />
-  <Card 
-    href="/en/docs/computer_science/foundations/dm/combinatorics-boolean" 
-    title="Combinatorics & Boolean" 
-    icon={<Shuffle />}
-    description="การเรียงสับเปลี่ยน การจัดหมู่ ความน่าจะเป็น และพีชคณิตบูลีน" 
+  <Card
+    href="/th/docs/computer_science/foundations/dm/combinatorics-boolean"
+    title="5. การนับและพีชคณิตบูลีน"
+    icon={<Calculator />}
+    description="Permutation, Combination, Pigeonhole Principle และ Birthday Paradox"
   />
-  <Card 
+  <Card
+    href="/th/docs/computer_science/foundations/dm/number-theory-mod"
+    title="6. ทฤษฎีจำนวนและ Modular Arithmetic"
+    icon={<Hash />}
+    description="Euclidean GCD, Modular Inverse และ Fast Exponentiation สำหรับ Cryptography"
+  />
+  <Card
     href="/th/docs/computer_science/foundations/dm/labs/graph-theory"
-    title="ห้องทดลอง (Interactive Labs)"
+    title="Lab: Graph Theory"
     icon={<TerminalSquare />}
-    description="ฝึกแก้ปัญหาจากสถานการณ์จำลอง (Problem-Based) ด้วย Socratic AI Prompts"
+    description="ฝึกวิเคราะห์ปัญหาด้วยทฤษฎีกราฟจากสถานการณ์จำลอง"
   />
 </Cards>

@@ -1,24 +1,60 @@
 ---
-title: "Complexity Theory"
-description: "สรุป Complexity Theory และปัญหา P vs NP"
+title: "คลาสความซับซ้อน P, NP และ NP-Complete"
+description: "อธิบายความหมายของ P, NP, NP-Hard และ NP-Complete กลไก Polynomial-Time Reduction และแนวทางรับมือปัญหา NP-Hard ในระบบจริง"
 ---
 
-# Complexity Theory (สรุปด่วน)
+import { Callout } from 'fumadocs-ui/components/callout';
 
-เมื่อเรารู้แล้วว่าปัญหานั้น "แก้ได้" (Computable) ทฤษฎีนี้จะศึกษาต่อว่า **ต้องใช้ Resource (Time และ Space) มากแค่ไหนในการแก้ปัญหา** เมื่อ Input มีขนาดใหญ่มากๆ
+## แนวคิดหลัก (Core Concepts)
 
-## 1. Complexity Classes
-ปัญหาที่แก้ได้ถูกจัดกลุ่มตามความยาก (ความสัมพันธ์กับการใช้เวลา / Time Complexity):
-- **P (Polynomial Time):** ปัญหาที่ Computer สามารถหาคำตอบ (Solve) ได้อย่างรวดเร็ว (เช่น Sorting, Searching, Shortest Path) `O(n^k)`
-- **NP (Nondeterministic Polynomial Time):** ปัญหาที่ยังไม่มีใครรู้ว่าหาคำตอบได้เร็วไหม แต่ถ้า **"มีคนบอกคำตอบมา"** Computer สามารถ **ตรวจสอบ (Verify)** ความถูกต้องได้อย่างรวดเร็ว
+- **`P` (Polynomial Time):** ปัญหาที่สามารถ **หาคำตอบได้** ในเวลา Polynomial (`O(n^k)`) ด้วย Deterministic Turing Machine (เช่น Sorting, Shortest Path, Matching)
+- **`NP` (Nondeterministic Polynomial Time):** ปัญหาที่สามารถ **ตรวจสอบความถูกต้องของคำตอบ (Certificate)** ได้ในเวลา Polynomial
+- **`NP-Hard`:** ปัญหาที่ยากอย่างน้อยเท่ากับทุกปัญหาใน `NP` (อาจไม่อยู่ใน `NP` ด้วยซ้ำ เช่น Halting Problem)
+- **`NP-Complete`:** ปัญหาที่อยู่ **ทั้งใน `NP` และ `NP-Hard`** (หากแก้ปัญหา NP-Complete ใดได้เพียงข้อเดียวในเวลา Polynomial จะสรุปได้ว่า **`P = NP`**)
 
-## 2. P vs NP Problem
-นี่คือหนึ่งในปริศนาคณิตศาสตร์ที่ยิ่งใหญ่ที่สุดของสหัสวรรษ (Millennium Prize Problems)
-- **คำถาม:** "ปัญหาทุกปัญหาที่ตรวจสอบคำตอบได้เร็ว (NP) จะสามารถหาคำตอบได้เร็ว (P) ด้วยหรือไม่?" (P = NP หรือไม่?)
-- ปัจจุบันคนส่วนใหญ่เชื่อว่า **P ≠ NP** (การแก้ปัญหาจริงๆ ยากกว่าการตรวจคำตอบเสมอ)
+## สถาปัตยกรรมและกลไกการทำงาน
 
-## 3. NP-Completeness
-กลุ่มปัญหาที่ "ยากที่สุด" ใน NP Class
-- **คุณสมบัติ:** ถ้ามีคนพบวิธีแก้ปัญหา NP-Complete ตัวใดตัวหนึ่งได้แบบ Polynomial Time (P) ปัญหาที่เหลือในกลุ่ม NP ทั้งหมดจะสามารถถูกแก้ได้ด้วยความเร็วระดับ P ทันที! (ส่งผลให้ P = NP)
-- **ตัวอย่างปัญหา:** Traveling Salesman Problem (TSP), Boolean Satisfiability (SAT), Knapsack Problem
-- **Applications:** ปัญหาเหล่านี้ถูกนำมาใช้ประยุกต์เป็น **Cryptography** (เช่น RSA) เพราะมันเป็นเรื่องที่ "หาคำตอบยากมาก แต่ตรวจคำตอบได้ง่ายมาก" ถ้าระบบสามารถแก้ปัญหาเหล่านี้ได้แบบ P การเข้ารหัสบนโลกปัจจุบันจะพังทลายทั้งหมด
+```mermaid
+flowchart TB
+  NPH["NP-Hard\n(at least as hard as every problem in NP)"]
+  NPC["NP-Complete\n(in NP and NP-Hard: SAT, 3-SAT, TSP decision)"]
+  NP["NP\n(verifiable in polynomial time)"]
+  P["P\n(solvable in polynomial time)"]
+
+  NPH --- NPC
+  NPC --- NP
+  NP --- P
+```
+
+## ตารางเปรียบเทียบและข้อมูลอ้างอิง
+
+| คลาส | นิยามย่อ | ตัวอย่างปัญหา |
+| :--- | :--- | :--- |
+| **`P`** | แก้ได้เร็วใน `O(n^k)` | Binary Search, Merge Sort, Dijkstra, Linear Programming |
+| **`NP`** | **ตรวจคำตอบ** ได้ใน `O(n^k)` | Factoring, Graph Isomorphism, ปัญหาใน `P` ทั้งหมด |
+| **`NP-Complete`** | อยู่ใน `NP` + ยากเท่าทุกปัญหาใน `NP` | `SAT` / `3-SAT`, Vertex Cover, Clique, 0/1 Knapsack (decision) |
+| **`NP-Hard`** | ยากอย่างน้อยเท่า `NP` (อาจไม่เป็น decision) | Optimization TSP, Halting Problem |
+
+## ข้อพิจารณาในระบบ Production
+
+<Callout type="info" title="แนวทางรับมือปัญหา NP-Hard ในงานวิศวกรรม">
+  เมื่อระบบต้องแก้ปัญหาจัดตารางงาน (Scheduling), จัดเส้นทางขนส่ง (Routing/TSP) หรือ Packing เมื่อขนาดอินพุต `n` ใหญ่ จะไม่พยายามหาคำตอบสมบูรณ์แบบด้วย Brute-Force (`O(2^n)`/`O(n!)`) แต่เลือกใช้:
+  1. **Heuristics / Metaheuristics** (เช่น Greedy, Simulated Annealing, Genetic Algorithm)
+  2. **Approximation Algorithms** ที่รับประกันอัตราส่วนความใกล้เคียงคำตอบจริง
+  3. **SAT / SMT / ILP Solvers** (เช่น Z3, OR-Tools) ซึ่งใช้เทคนิค pruning ที่เร็วมากในทางปฏิบัติ
+</Callout>
+
+## คำถามทบทวนความเข้าใจ
+
+1. **คำถาม:** `P` และ `NP` แตกต่างกันที่การกระทำใด
+   - **คำตอบ:** **`P`** คือปัญหาที่ **หาคำตอบ** ได้ในเวลา Polynomial ส่วน **`NP`** คือปัญหาที่ **ตรวจสอบคำตอบ** ที่ได้รับมาได้ในเวลา Polynomial
+2. **คำถาม:** หากนักวิจัยค้นพบอัลกอริทึมเวลา Polynomial สำหรับปัญหา **`3-SAT`** (ซึ่งเป็น NP-Complete) จะเกิดผลสรุปใด
+   - **คำตอบ:** จะพิสูจน์ได้ว่า **`P = NP`** และทุกปัญหาในคลาส `NP` จะสามารถแก้ได้ในเวลา Polynomial ทั้งหมด
+3. **คำถาม:** ปัญหาใดเป็น **`NP-Hard`** แต่ **ไม่เป็น `NP-Complete`**
+   - **คำตอบ:** **Halting Problem** (ไม่อยู่ใน `NP` เพราะไม่สามารถตรวจสอบคำตอบได้ในเวลา Polynomial) หรือ Optimization version ของ TSP
+
+## หัวข้อที่เกี่ยวข้อง
+
+- [Computability และ Halting Problem](/th/docs/computer_science/foundations/toc/computability)
+- [Dynamic Programming และ Greedy (DSA)](/th/docs/computer_science/foundations/dsa/dynamic-programming-greedy)
+- [Big-O และการวิเคราะห์ความซับซ้อน (DSA)](/th/docs/computer_science/foundations/dsa/big-o)

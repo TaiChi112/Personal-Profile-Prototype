@@ -1,28 +1,65 @@
 ---
-title: "Algorithms"
-description: "สรุปอัลกอริทึมพื้นฐาน Sorting, Searching, Graph, Dynamic Programming"
+title: "อัลกอริทึมพื้นฐาน: Sorting, Searching และ Graph"
+description: "เปรียบเทียบอัลกอริทึมการเรียงลำดับ การค้นหา (Binary Search) และการท่องกราฟ (BFS, DFS, Dijkstra, Topological Sort) พร้อมตารางความซับซ้อนและข้อควรระวัง"
 ---
 
-# Algorithms (สรุปด่วน)
+import { Callout } from 'fumadocs-ui/components/callout';
 
-## 1. Searching (การค้นหา)
-- **Linear Search:** ไล่หาทีละตัว `O(n)`
-- **Binary Search:** ข้อมูลต้องเรียงแล้ว หารครึ่งไปเรื่อยๆ `O(log n)`
+## แนวคิดหลัก (Core Concepts)
 
-## 2. Sorting (การจัดเรียง)
-- **Bubble / Insertion / Selection Sort:** เรียงแบบง่ายๆ วนลูปซ้อน `O(n^2)` (ใช้จริงเมื่อข้อมูลน้อยมาก)
-- **Merge Sort:** แบ่งครึ่งแล้วรวม (Divide & Conquer) `O(n log n)` เสมอ แต่กินพื้นที่ `O(n)`
-- **Quick Sort:** สุ่ม Pivot แล้วแบ่งฝั่ง เฉลี่ย `O(n log n)` พื้นที่ `O(log n)` แต่อาจแย่สุด `O(n^2)`
+- **Comparison Sort Lower Bound:** อัลกอริทึมเรียงลำดับที่อาศัยการเปรียบเทียบ (เช่น Merge Sort, Quicksort, Heapsort) ไม่สามารถเร็วกว่า **`Ω(n log n)`** ในกรณีเฉลี่ย/แย่สุดได้
+- **Binary Search:** ค้นหาในข้อมูลที่เรียงลำดับแล้วด้วย **`O(log n)`** โดยอาศัยเงื่อนไข **Monotonicity** (ประยุกต์ใช้กับ "Binary Search on Answer" ได้)
+- **BFS (Queue):** หาเส้นทางที่สั้นที่สุดใน **Unweighted Graph** และสำรวจตามระดับชั้น ส่วน **DFS (Stack/Recursion):** ใช้ตรวจ Cycle, Connected Components และ **Topological Sort**
+- **Dijkstra's Algorithm:** หาเส้นทางที่สั้นที่สุดในกราฟมีน้ำหนัก **ไม่ติดลบ** ด้วย Min-Heap ใน **`O((V + E) log V)`**
 
-## 3. Graph Traversal (การท่องกราฟ/ต้นไม้)
-- **BFS (Breadth-First Search):** ค้นหาแนวกว้าง กระจายออกเป็นชั้นๆ ใช้ Queue เหมาะสำหรับหา Shortest Path บนกราฟน้ำหนักเท่ากัน
-- **DFS (Depth-First Search):** ค้นหาแนวลึก พุ่งไปจนสุดทางแล้วถอยกลับ ใช้ Stack หรือ Recursion เหมาะสำหรับลุยเขาวงกต หรือเช็ค Cycle
+## สถาปัตยกรรมและกลไกการทำงาน
 
-## 4. Shortest Path (เส้นทางสั้นสุด)
-- **Dijkstra:** หาระยะสั้นสุดแบบมีน้ำหนักบวก `O(E log V)` (เมื่อใช้ Priority Queue)
-- **Bellman-Ford:** รองรับกราฟที่มีน้ำหนักติดลบ `O(VE)`
-- **Floyd-Warshall:** หาระยะสั้นสุดทุกคู่โหนด `O(V^3)`
+```mermaid
+flowchart TB
+  G["Graph Traversal Goal"] --> W{"Weighted edges?"}
+  W -->|"No (Unweighted)"| BFS["BFS (Queue)\nO(V+E) shortest path"]
+  W -->|"Yes, non-negative"| Dijk["Dijkstra (Min-Heap)\nO((V+E) log V)"]
+  W -->|"Yes, negative weights"| BF["Bellman-Ford\nO(VE)"]
+```
 
-## 5. Algorithmic Paradigms
-- **Greedy:** เลือกทางที่ดูดีที่สุดในปัจจุบัน (Local Optimum) หวังว่าจะได้ดีที่สุดในตอนจบ (เช่น Coin Change บางสกุล, Dijkstra, Huffman Coding)
-- **Dynamic Programming (DP):** จำผลลัพธ์ของปัญหาย่อย (Memoization/Tabulation) เพื่อไม่ให้ต้องคำนวณซ้ำ ใช้แก้ปัญหาที่มี Overlapping Subproblems (เช่น Fibonacci, Knapsack)
+## ตารางเปรียบเทียบและข้อมูลอ้างอิง
+
+### อัลกอริทึมการเรียงลำดับ (Sorting)
+| อัลกอริทึม | Best | Average | Worst | Space | Stable |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **Merge Sort** | `O(n log n)` | `O(n log n)` | `O(n log n)` | `O(n)` | Yes |
+| **Quicksort** | `O(n log n)` | `O(n log n)` | `O(n^2)` | `O(log n)` | No |
+| **Heapsort** | `O(n log n)` | `O(n log n)` | `O(n log n)` | `O(1)` | No |
+| **Timsort (Python/JS)** | `O(n)` | `O(n log n)` | `O(n log n)` | `O(n)` | Yes |
+| **Counting / Radix** | `O(n + k)` | `O(n + k)` | `O(n + k)` | `O(n + k)` | Yes |
+
+### อัลกอริทึมบนกราฟ (Graph Algorithms)
+| อัลกอริทึม | Time Complexity | เงื่อนไข / จุดประสงค์ |
+| :--- | :---: | :--- |
+| **BFS / DFS** | `O(V + E)` | Unweighted shortest path / Cycle & Connectivity |
+| **Topological Sort (Kahn)** | `O(V + E)` | จัดลำดับงานใน **DAG** |
+| **Dijkstra** | `O((V + E) log V)` | Shortest path เมื่อน้ำหนัก edge **`>= 0`** |
+| **Bellman-Ford** | `O(VE)` | รองรับน้ำหนักติดลบ และตรวจจับ Negative Cycle |
+| **Kruskal / Prim (MST)** | `O(E log V)` | Minimum Spanning Tree |
+
+## ข้อพิจารณาในระบบ Production
+
+<Callout type="warn" title="ข้อจำกัดของ Dijkstra และ Midpoint Overflow ใน Binary Search">
+  1. **Dijkstra ไม่รองรับน้ำหนักติดลบ:** หากกราฟมีค่าน้ำหนักติดลบ Dijkstra อาจคืนคำตอบที่ผิดพลาดโดยไม่แจ้งเตือน ต้องเปลี่ยนไปใช้ Bellman-Ford  
+  2. **Integer Overflow ใน Binary Search:** การคำนวณจุดกึ่งกลางแบบ `(left + right) / 2` อาจ overflow ในภาษาที่มีขนาด `int32` คงที่ ควรเขียนเป็น **`left + Math.floor((right - left) / 2)`**
+</Callout>
+
+## คำถามทบทวนความเข้าใจ
+
+1. **คำถาม:** อัลกอริทึม **Stability** ในการเรียงลำดับมีความสำคัญเมื่อใด
+   - **คำตอบ:** เมื่อต้องการเรียงลำดับข้อมูลตามหลายคีย์ต่อเนื่องกัน (เช่น เรียงตามวันที่ก่อน แล้วเรียงตามหมวดหมู่) โดยรักษาลำดับเดิมของรายการที่มีค่าคีย์เท่ากันไว้
+2. **คำถาม:** ระหว่าง **BFS** และ **DFS** ควรเลือกใช้อัลกอริทึมใดเพื่อหาจำนวน Hop ที่น้อยที่สุดระหว่างสองโหนดใน Unweighted Graph
+   - **คำตอบ:** เลือกใช้ **BFS** เนื่องจากสำรวจทีละระดับชั้น (Layer-by-layer) จึงรับประกันว่าพบเป้าหมายในระยะ Hop ที่สั้นที่สุดเสมอ
+3. **คำถาม:** เหตุใด **Timsort** จึงถูกใช้เป็นมาตรฐานใน Python และ JavaScript Engine สมัยใหม่
+   - **คำตอบ:** เพราะผสมข้อดีของ **Merge Sort** (Worst-case `O(n log n)` และ Stable) เข้ากับ **Insertion Sort** (เร็วมากกับข้อมูลขนาดเล็กหรือข้อมูลที่เกือบเรียงแล้ว `O(n)`)
+
+## หัวข้อที่เกี่ยวข้อง
+
+- [Dynamic Programming และ Greedy Algorithms](/th/docs/computer_science/foundations/dsa/dynamic-programming-greedy)
+- [Trees, Heaps, Tries และ Union-Find](/th/docs/computer_science/foundations/dsa/trees-heaps-graphs)
+- [ทฤษฎีกราฟ (Discrete Math)](/th/docs/computer_science/foundations/dm/graph-theory)

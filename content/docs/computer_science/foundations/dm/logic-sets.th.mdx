@@ -1,25 +1,69 @@
 ---
-title: "Logic & Set Theory"
-description: "สรุปตรรกศาสตร์และทฤษฎีเซตเบื้องต้น"
+title: "ตรรกศาสตร์และทฤษฎีเซต (Logic & Sets)"
+description: "อธิบายตรรกะเชิงประพจน์ ตัวดำเนินการทางตรรกะ ตัวบ่งปริมาณ (Quantifiers) กฎของ De Morgan และการดำเนินการบนเซตที่เป็นรากฐานของการเขียนโปรแกรมและฐานข้อมูล"
 ---
 
-# Logic & Sets (สรุปด่วน)
+import { Callout } from 'fumadocs-ui/components/callout';
 
-## 1. Propositional Logic (ตรรกศาสตร์)
-ตรรกศาสตร์คือการให้เหตุผลเพื่อหาความจริง (True/False) ใช้มากในเงื่อนไข `if-else`
-- **Proposition (ประพจน์):** ประโยคที่บอกได้แน่ชัดว่าเป็นจริงหรือเท็จ (เช่น "1+1=2" เป็นจริง, แต่ "x+1=2" ไม่ใช่ประพจน์เพราะไม่รู้ค่า x)
-- **Operators:**
-  - `AND (∧)`: จริงเมื่อจริงทั้งคู่
-  - `OR (∨)`: จริงเมื่อมีอย่างน้อยหนึ่งจริง
-  - `NOT (¬)`: สลับค่าความจริง
-  - `XOR (⊕)`: จริงเมื่อค่าต่างกัน
-  - `Implies (→)`: "ถ้า...แล้ว..." เป็นเท็จกรณีเดียวคือ "หน้าจริง หลังเท็จ" (T → F = F)
+## แนวคิดหลัก (Core Concepts)
 
-## 2. Set Theory (ทฤษฎีเซต)
-พื้นฐานของการรวมกลุ่มข้อมูล และเป็นรากฐานของ Relational Database (SQL)
-- **Set (เซต):** กลุ่มของข้อมูลที่ไม่ซ้ำกัน (เช่น `A = {1, 2, 3}`)
-- **Operations:**
-  - `Union (A ∪ B)`: รวมทุกตัวของ A และ B
-  - `Intersection (A ∩ B)`: เอาเฉพาะตัวที่ซ้ำกันของ A และ B (หลักการเดียวกับ `INNER JOIN`)
-  - `Difference (A \ B)`: เอาตัวที่อยู่ใน A แต่ไม่อยู่ใน B
-  - `Subset (A ⊆ B)`: ทุกตัวใน A ต้องอยู่ใน B
+- **Propositional Logic** ศึกษาประพจน์ที่มีค่าความจริง (`True`/`False`) และการเชื่อมด้วยตัวดำเนินการ `NOT`, `AND`, `OR`, `XOR`, **Implication (`p -> q`)** และ **Biconditional (`p <-> q`)**
+- **Implication (`p -> q`)** จะเป็นเท็จเฉพาะกรณีเดียวคือ **`p` เป็นจริงแต่ `q` เป็นเท็จ** (สมมูลกับ `!p || q`) และมี **Contrapositive (`!q -> !p`)** ซึ่งให้ค่าความจริงตรงกันเสมอ
+- **Predicate Logic & Quantifiers:** ใช้ `∀` (สำหรับทุกตัว) และ `∃` (มีอย่างน้อยหนึ่งตัว) โดยการปฏิเสธจะสลับตัวบ่งปริมาณ (`!(∀x P(x)) ≡ ∃x !P(x)`)
+- **Set Theory:** โครงสร้างข้อมูลพื้นฐานประกอบด้วย Union (`∪`), Intersection (`∩`), Difference (`-`), Complement และ Cartesian Product (`×`) ซึ่งเป็นฐานคณิตศาสตร์ของ Relational Algebra ใน SQL
+
+## สถาปัตยกรรมและกลไกการทำงาน
+
+```mermaid
+flowchart LR
+  subgraph Imp["Implication Equivalence"]
+    P["p -> q"] --- E1["equiv to: !p || q"]
+    P --- E2["Contrapositive: !q -> !p (same truth value)"]
+  end
+
+  subgraph Sets["Set Operations -> SQL Joins"]
+    U["A ∪ B -> UNION"]
+    I["A ∩ B -> INNER JOIN / INTERSECT"]
+    D["A - B -> LEFT JOIN WHERE B.id IS NULL"]
+  end
+```
+
+## ตารางเปรียบเทียบและข้อมูลอ้างอิง
+
+### ตารางความจริงของตัวดำเนินการหลัก
+| `p` | `q` | `p && q` | `p \|\| q` | `p -> q` | `p <-> q` |
+| :---: | :---: | :---: | :---: | :---: | :---: |
+| `T` | `T` | `T` | `T` | `T` | `T` |
+| `T` | `F` | `F` | `T` | **`F`** | `F` |
+| `F` | `T` | `F` | `T` | `T` | `F` |
+| `F` | `F` | `F` | `F` | `T` | `T` |
+
+### การดำเนินการบนเซตเทียบกับ SQL
+| การดำเนินการ | สัญลักษณ์ | ความหมาย | เทียบเคียงใน SQL |
+| :--- | :--- | :--- | :--- |
+| **Union** | `A ∪ B` | สมาชิกใน A หรือ B | `UNION` (ตัดซ้ำ) |
+| **Intersection** | `A ∩ B` | สมาชิกที่อยู่ทั้งใน A และ B | `INTERSECT` / `INNER JOIN` |
+| **Difference** | `A \ B` | สมาชิกใน A ที่ไม่อยู่ใน B | `EXCEPT` / Anti-join |
+| **Cartesian Product** | `A × B` | คู่ลำดับ `(a, b)` ทั้งหมด | `CROSS JOIN` |
+| **Power Set** | `P(A)` | เซตของสับเซตทั้งหมด (`2^\|A\|`) | Combinatorial search space |
+
+## ข้อพิจารณาในระบบ Production
+
+<Callout type="warn" title="Short-Circuit Evaluation และความคลาดเคลื่อนของ NULL (Three-Valued Logic)">
+  ในการเขียนเงื่อนไข SQL ระบบฐานข้อมูลใช้ **Three-Valued Logic** (`TRUE`, `FALSE`, `UNKNOWN`) หากเปรียบเทียบค่ากับ `NULL` ด้วย `=` หรือ `!=` ผลลัพธ์จะเป็น `UNKNOWN` แทนที่จะเป็น `TRUE`/`FALSE` ส่งผลให้ `NOT IN (subquery)` ที่มี `NULL` เพียงหนึ่งรายการคืนค่าว่างทั้งหมด จึงควรใช้ `IS NULL`, `IS NOT NULL` หรือ `NOT EXISTS` แทน
+</Callout>
+
+## คำถามทบทวนความเข้าใจ
+
+1. **คำถาม:** ประพจน์ `p -> q` สมมูลทางตรรกะกับนิพจน์ใดเมื่อเขียนด้วย `NOT` และ `OR`
+   - **คำตอบ:** สมมูลกับ `!p || q`
+2. **คำถาม:** นิเสธ (Negation) ของข้อความ `∀x (x > 0 -> f(x) > 0)` คือข้อใด
+   - **คำตอบ:** `∃x (x > 0 && f(x) <= 0)`
+3. **คำถาม:** หากเซต `A` มีสมาชิก 4 ตัว Power Set `P(A)` จะมีสมาชิกกี่ตัว
+   - **คำตอบ:** `2^4 = 16` สับเซต
+
+## หัวข้อที่เกี่ยวข้อง
+
+- [เทคนิคการพิสูจน์และอุปนัยเชิงคณิตศาสตร์](/th/docs/computer_science/foundations/dm/proof-techniques)
+- [ความสัมพันธ์และฟังก์ชัน](/th/docs/computer_science/foundations/dm/relations-functions)
+- [Digital Logic และ Boolean Algebra (COA)](/th/docs/computer_science/systems/coa/digital-logic)

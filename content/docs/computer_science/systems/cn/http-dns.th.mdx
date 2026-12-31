@@ -1,30 +1,89 @@
 ---
-title: "HTTP & DNS"
-description: "กลไกการทำงานของ Web Protocols เบื้องต้น"
+title: "พื้นฐาน HTTP และ DNS"
+description: "อธิบายกระบวนการ Recursive DNS Resolution วงจรการทำงานของ HTTP Request-Response คุณสมบัติ Idempotency และตารางอ้างอิง Status Codes"
 ---
 
-# HTTP & DNS (สรุปด่วน)
+import { Callout } from 'fumadocs-ui/components/callout';
 
-## 1. HTTP (HyperText Transfer Protocol)
-ทำงานอยู่บน **L7 (Application Layer)** เป็น Protocol หลักที่ใช้บน World Wide Web แบบ Request-Response
-- **Stateless:** Server ไม่จดจำสถานะของ Client ใน Request ก่อนหน้า (จึงต้องใช้ `Cookies` หรือ `Tokens` เพื่อยืนยันตัวตน)
-- **HTTP Methods:**
-  - `GET`: ขอข้อมูล (Read)
-  - `POST`: ส่งข้อมูลไปสร้างใหม่ (Create)
-  - `PUT/PATCH`: อัปเดตข้อมูล (Update)
-  - `DELETE`: ลบข้อมูล (Delete)
-- **Status Codes หลัก:**
-  - `2xx`: Success (เช่น `200 OK`, `201 Created`)
-  - `3xx`: Redirection (เช่น `301 Moved Permanently`)
-  - `4xx`: Client Error (เช่น `400 Bad Request`, `401 Unauthorized`, `404 Not Found`)
-  - `5xx`: Server Error (เช่น `500 Internal Server Error`, `502 Bad Gateway`)
+## แนวคิดหลัก (Core Concepts)
 
-## 2. DNS (Domain Name System)
-สมุดโทรศัพท์ของ Internet
-- **หน้าที่:** แปลง Human-Readable Domain (เช่น `google.com`) ไปเป็น IP Address (เช่น `142.250.190.46`) ที่ Computer ใช้คุยกันผ่าน L3 (Network Layer)
-- **DNS Resolution Flow:**
-  1. Browser Cache (เช็คเครื่องตัวเองก่อน)
-  2. OS Cache (ไฟล์ `hosts`)
-  3. Router Cache
-  4. ISP Recursive DNS Server
-  5. วิ่งไปถาม Root Server -> TLD Server (`.com`) -> Authoritative Server จนได้ IP กลับมา
+- **DNS (Domain Name System):** ฐานข้อมูลแบบลำดับชั้นและกระจายศูนย์ที่แปลงชื่อโดเมน (`api.example.com`) เป็น IP Address โดยอาศัยกลไก **Caching และ TTL** เพื่อลดภาระของระบบและค่า Latency
+- **HTTP (HyperText Transfer Protocol):** โปรโตคอล Request-Response แบบ **Stateless** ที่ระดับ L7 โดยแต่ละคำขอต้องแนบบริบทที่จำเป็นมาครบถ้วน (เช่น Headers, Auth Token หรือ Cookies)
+- **Idempotency:** ในระบบกระจายศูนย์ที่อาจมีการส่งคำขอซ้ำ (Retry) ต้องจำแนกให้ชัดเจนว่า Method ใดส่งซ้ำแล้วได้ผลลัพธ์เดิม (`GET`, `PUT`, `DELETE`) และ Method ใดอาจก่อให้เกิดข้อมูลซ้ำ (`POST`)
+- **Negative Caching:** แม้การค้นหา DNS จะไม่พบชื่อโดเมน (`NXDOMAIN`) ตัว Resolver ก็จะบันทึกผลลัพธ์ดังกล่าวไว้ชั่วคราวตามค่า TTL เช่นเดียวกัน
+
+## สถาปัตยกรรมและกลไกการทำงาน
+
+```mermaid
+sequenceDiagram
+  participant B as Browser / Client
+  participant R as Recursive Resolver
+  participant Root as Root NS (.)
+  participant TLD as TLD NS (.com)
+  participant Auth as Authoritative NS
+  participant App as Web Server (HTTP)
+
+  B->>R: Query: api.example.com (A/AAAA)
+  R->>Root: Where is .com?
+  Root-->>R: Refer to TLD NS
+  R->>TLD: Where is example.com?
+  TLD-->>R: Refer to Authoritative NS
+  R->>Auth: IP of api.example.com?
+  Auth-->>R: 203.0.113.10 (TTL=300s)
+  R-->>B: Cached Answer (203.0.113.10)
+
+  Note over B,App: After TCP + TLS Handshake
+  B->>App: GET /v1/users HTTP/1.1
+  App-->>B: 200 OK (JSON + Cache-Control)
+```
+
+## ตารางเปรียบเทียบและข้อมูลอ้างอิง
+
+### คุณสมบัติของ HTTP Methods
+| Method | Safe (ไม่แก้ไขสถานะ) | Idempotent (ส่งซ้ำได้ผลเหมือนเดิม) | การใช้งานหลัก |
+| :--- | :--- | :--- | :--- |
+| **`GET`** | Yes | Yes | ดึงข้อมูล (ไม่ควรมี side effect) |
+| **`HEAD`** | Yes | Yes | ดึงเฉพาะ Header (เช่น ตรวจสอบขนาดหรือ ETag) |
+| **`POST`** | No | **No** | สร้าง resource ใหม่ หรือสั่งประมวลผลการกระทำ |
+| **`PUT`** | No | Yes | แทนที่ resource ทั้งหมด |
+| **`PATCH`** | No | Conditional | แก้ไขบางฟิลด์ (ต้องระวังการอัปเดตแบบสัมพัทธ์) |
+| **`DELETE`** | No | Yes | ลบ resource |
+
+### กลุ่ม HTTP Status Codes สำคัญ
+| กลุ่ม | รหัสสำคัญ | ความหมายในระบบ Production |
+| :--- | :--- | :--- |
+| **`2xx`** | `200`, `201`, `204` | สำเร็จ / สร้างข้อมูลใหม่สำเร็จ / สำเร็จโดยไม่มี response body |
+| **`3xx`** | `301`, `302`, `304` | เปลี่ยนเส้นทางถาวร (แคชระยะยาว) / ชั่วคราว / ใช้ข้อมูลจากแคชเดิม |
+| **`4xx`** | `400`, `401`, `403`, `404`, `409`, `429` | ข้อมูลไม่ถูกต้อง / ยังไม่ยืนยันตัวตน / ไม่มีสิทธิ์ / ไม่พบข้อมูล / ข้อมูลขัดแย้ง / เกิน Rate Limit |
+| **`5xx`** | `500`, `502`, `503`, `504` | ข้อผิดพลาดภายในแอปพลิเคชัน / Upstream ตอบกลับผิดพลาด / บริการไม่พร้อม / Upstream Timeout |
+
+### ประเภทของ DNS Record ที่ใช้งานบ่อย
+| Record | หน้าที่ | ตัวอย่าง |
+| :--- | :--- | :--- |
+| **`A` / `AAAA`** | ชี้ชื่อโดเมนไปยัง IPv4 / IPv6 | `example.com -> 203.0.113.10` |
+| **`CNAME`** | ชี้ชื่อโดเมนไปยังโดเมนอื่น (ไม่รองรับที่ Apex/Root) | `www -> example.com` |
+| **`TXT`** | เก็บข้อความสำหรับยืนยันตัวตน / SPF / DKIM | `v=spf1 include:...` |
+| **`MX`** | ระบุ Mail Server ของโดเมน | `10 mail.example.com` |
+
+## ข้อพิจารณาในระบบ Production
+
+<Callout type="warn" title="DNS Caching และนโยบาย Retry">
+  1. **Stale DNS Cache:** Runtime หรือ Reverse Proxy บางตัวอาจเก็บ IP เดิมไว้ตลอดอายุ Process แม้ Load Balancer จะเปลี่ยน IP ปลายทางแล้ว จึงต้องกำหนดค่า TTL และตรวจสอบการ Re-resolve อย่างเหมาะสม  
+  2. **Retry แบบไม่จำแนก Status Code:** การส่งคำขอซ้ำสำหรับ `400/401/403/404` ไม่ช่วยให้คำขอสำเร็จ และคำขอ `POST` ที่ได้รับ `504 Gateway Timeout` อาจถูกบันทึกในฐานข้อมูลสำเร็จไปแล้ว ดังนั้นควรส่งคำขอซ้ำเฉพาะสถานะที่กู้คืนได้ (เช่น `429` หรือ `503` ร่วมกับ Exponential Backoff และ Jitter) และใช้งาน **Idempotency Key** สำหรับ `POST` เสมอ
+</Callout>
+
+## คำถามทบทวนความเข้าใจ
+
+1. **คำถาม:** `401 Unauthorized` และ `403 Forbidden` แตกต่างกันอย่างไร
+   - **คำตอบ:** `401` หมายถึงระบบยังไม่สามารถยืนยันตัวตนของผู้เรียกได้ (Unauthenticated) ส่วน `403` หมายถึงยืนยันตัวตนได้แล้วแต่ไม่มีสิทธิ์เข้าถึงทรัพยากรนั้น (Unauthorized)
+2. **คำถาม:** เหตุใดหลังแก้ไข DNS Record ผู้ใช้บางส่วนจึงยังคงเชื่อมต่อไปยัง IP เดิม
+   - **คำตอบ:** เนื่องจากค่า **TTL (Time To Live)** ของแคชที่ Recursive Resolver, ISP, ระบบปฏิบัติการ และเบราว์เซอร์ยังไม่หมดอายุ จึงควรลดค่า TTL ล่วงหน้าก่อนการย้ายเซิร์ฟเวอร์
+3. **คำถาม:** `502 Bad Gateway` และ `504 Gateway Timeout` แตกต่างกันอย่างไร
+   - **คำตอบ:** `502` เกิดเมื่อ Proxy ติดต่อ Upstream ได้แต่ได้รับคำตอบที่ไม่สมบูรณ์หรือการเชื่อมต่อถูกตัด ส่วน `504` เกิดเมื่อ Proxy รอการตอบกลับจาก Upstream จนเกินเวลาที่กำหนด
+
+## หัวข้อที่เกี่ยวข้อง
+
+- [TLS 1.3, HTTPS และ mTLS](/th/docs/computer_science/systems/cn/tls-https)
+- [Congestion Control และวิวัฒนาการ HTTP/1.1 ถึง HTTP/3](/th/docs/computer_science/systems/cn/congestion-http-versions)
+- [Distributed Consensus และ Idempotency](/th/docs/computer_science/systems/db-distributed-bridge/distributed-consensus-idempotency)
+- [Production Failure Modes](/th/docs/computer_science/systems/os-network-bridge/production-failure-modes)

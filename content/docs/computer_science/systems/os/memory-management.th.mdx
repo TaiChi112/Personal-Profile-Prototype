@@ -1,24 +1,63 @@
 ---
-title: "Memory Management"
-description: "สรุปเรื่อง Virtual Memory, Paging และ Fragmentation"
+title: "การจัดการหน่วยความจำ, Paging และ TLB"
+description: "อธิบายแนวคิด Virtual Memory การแปลงที่อยู่ผ่าน Page Table และ TLB กลไก Page Fault, Thrashing และพฤติกรรมของ OOM Killer บน Linux"
 ---
 
-# Memory Management (สรุปด่วน)
+import { Callout } from 'fumadocs-ui/components/callout';
 
-OS ทำหน้าที่จัดการหน่วยความจำหลัก (RAM) เพื่อให้ Process หลายตัวรันพร้อมกันได้อย่างปลอดภัยและมีประสิทธิภาพ
+## แนวคิดหลัก (Core Concepts)
 
-## 1. Virtual Memory
-เทคนิคที่ทำให้ Process คิดว่าตัวเองมี Memory ต่อเนื่องขนาดใหญ่ (Illusion) โดยที่ในความเป็นจริง Memory นั้นอาจกระจายอยู่บน RAM หรือถูกโยกไปเก็บบน Hard Drive ชั่วคราว (Swap Space)
-- **ข้อดี:** Process ใช้ Memory เกินความจุจริงของ RAM ได้, ป้องกันไม่ให้ Process ก้าวก่าย Memory ของกันและกัน (Security Isolation)
+- **Virtual Memory** จัดสรรพื้นที่หน่วยความจำเสมือนที่ต่อเนื่องให้กับแต่ละ Process โดยมีระบบปฏิบัติการและ **MMU (Memory Management Unit)** แปลง Virtual Address เป็น Physical Frame บน RAM ผ่าน **Page Table**
+- **Paging** แบ่งทั้ง Virtual Memory (`Pages`) และ RAM (`Frames`) เป็นบล็อกขนาดเท่ากัน (ค่ามาตรฐาน **`4 KB`**) ช่วยขจัดปัญหา External Fragmentation
+- **TLB (Translation Lookaside Buffer):** แคชความเร็วสูงภายใน CPU ที่จัดเก็บการจับคู่ `Virtual Page -> Physical Frame` ล่าสุด เพื่อลดจำนวนครั้งในการอ่าน Page Table จาก RAM
+- **Page Fault:** เหตุการณ์ที่เกิดขึ้นเมื่อเข้าถึง Page ที่ยังไม่ได้ถูกโหลดหรือจับคู่ใน RAM (Minor Fault อยู่ใน RAM แล้วแต่ยังไม่ map, Major Fault ต้องอ่านกลับมาจาก Disk หรือ Swap)
 
-## 2. Paging & Segmentation
-กลไกการแบ่ง Memory เพื่อป้องกันการเกิดช่องโหว่ (Fragmentation)
-- **Paging:** แบ่ง Logical Memory ของ Process เป็นบล็อกขนาดเท่าๆ กันเรียกว่า `Pages` และแบ่ง RAM เป็น `Frames` ทำให้ OS สามารถยัด Page ลงใน Frame ไหนก็ได้ที่ว่างอยู่ 
-  - *แก้ปัญหา:* External Fragmentation
-- **Segmentation:** แบ่ง Memory ตามขนาดจริงของ Logical Unit (เช่น Text, Data, Stack)
-  - *ปัญหาที่เกิด:* External Fragmentation (มีช่องว่างระหว่าง Segment)
+## สถาปัตยกรรมและกลไกการทำงาน
 
-## 3. Page Fault
-เหตุการณ์ที่เกิดขึ้นเมื่อ CPU พยายามเข้าถึง Data บน Virtual Memory แต่ Data นั้นยังไม่ได้ถูกโหลดลง RAM จริงๆ
-- **กลไก:** OS จะหยุดการทำงาน (Trap) ไปดึง Data จาก Disk (Swap) มาใส่ RAM และอัปเดต Page Table ก่อนที่จะให้ CPU รันต่อ
-- **Thrashing:** ภาวะที่ระบบมี Page Fault มากเกินไป จน OS เสียเวลาไปกับการสลับ Page เข้าออก Disk มากกว่าการให้ CPU ประมวลผลจริง ทำให้ระบบค้างหรือช้ามาก
+```mermaid
+flowchart LR
+  VA["CPU: Virtual Address\n(VPN + Offset)"] --> TLB{"TLB Lookup"}
+  TLB -->|"TLB Hit (fast)"| PA["Physical Address\n(PFN + Offset)"]
+  TLB -->|"TLB Miss"| PT["Walk Multi-level Page Table (RAM)"]
+  PT --> Valid{"Present Bit = 1?"}
+  Valid -->|"Yes"| Fill["Update TLB"] --> PA
+  Valid -->|"No (Page Fault)"| Trap["Kernel Trap: Load from Disk/Swap\nor Allocate Zero Page"]
+  Trap --> PT
+  PA --> RAM["Access Physical RAM"]
+```
+
+## ตารางเปรียบเทียบและข้อมูลอ้างอิง
+
+| คำศัพท์ | ความหมาย | ผลกระทบต่อประสิทธิภาพ |
+| :--- | :--- | :--- |
+| **`RSS` (Resident Set Size)** | หน่วยความจำจริงที่ Process ใช้งานบน RAM ในขณะนั้น | ตัวชี้วัดหลักสำหรับเฝ้าระวังภาวะ OOM |
+| **`VSS` / `VIRT`** | พื้นที่ Virtual Address ทั้งหมดที่จองไว้ (รวมส่วนที่ยังไม่ใช้งานจริง) | มักสูงกว่า RAM จริง ไม่สามารถใช้วินิจฉัย Memory Leak ได้โดยลำพัง |
+| **Minor Page Fault** | Page มีอยู่ใน RAM แล้ว (เช่น Lazy allocation หรือ Copy-on-Write) | ต้นทุนต่ำ (ระดับไมโครวินาที) |
+| **Major Page Fault** | จำเป็นต้องอ่าน Page กลับมาจาก Disk หรือ Swap | ต้นทุนสูงมาก (ระดับมิลลิวินาที) |
+| **Thrashing** | RAM ไม่เพียงพอจนเกิดการสลับ Page เข้า-ออก Disk ต่อเนื่อง | ระบบใช้เวลารอ I/O จนไม่สามารถประมวลผลได้ปกติ |
+| **Huge Pages (2 MB / 1 GB)** | ลดจำนวนรายการใน Page Table | เพิ่มอัตรา **TLB Hit Rate** (นิยมใช้กับฐานข้อมูลและ JVM) |
+
+### Internal และ External Fragmentation
+- **Internal Fragmentation (Paging):** พื้นที่ส่วนเกินที่เหลืออยู่ภายใน Page ขนาด 4 KB ซึ่งถูกจัดสรรไปแล้วแต่ใช้งานไม่เต็ม
+- **External Fragmentation (Segmentation):** พื้นที่ว่างรวมกันเพียงพอ แต่กระจัดกระจายไม่ต่อเนื่องกันจนไม่สามารถจัดสรรให้บล็อกขนาดใหญ่ได้
+
+## ข้อพิจารณาในระบบ Production
+
+<Callout type="warn" title="OOM Killer (SIGKILL / Exit Code 137)">
+  ในคอนเทนเนอร์ที่ไม่ได้เปิดใช้งาน Swap เมื่อค่า `RSS` และหน่วยความจำที่เกี่ยวข้องเกินเพดาน `cgroup` Memory Limit ตัว Linux **OOM Killer** จะส่งสัญญาณ `SIGKILL` (`Exit Code 137`) เพื่อยุติ Process ทันทีโดยไม่ทำงานใน cleanup handler การอ่านไฟล์หรือดึงข้อมูลขนาดใหญ่จากฐานข้อมูลทั้งหมดเข้าสู่หน่วยความจำในครั้งเดียวควรถูกแทนที่ด้วย **Streaming** หรือ **Pagination** เพื่อควบคุมปริมาณการใช้ RAM
+</Callout>
+
+## คำถามทบทวนความเข้าใจ
+
+1. **คำถาม:** หาก Process แสดงค่า `VIRT` เท่ากับ 4 GB แต่มีค่า `RSS` เท่ากับ 120 MB แสดงว่าใช้งาน RAM จริงประมาณเท่าใด
+   - **คำตอบ:** ใช้งาน RAM จริงประมาณ **120 MB** (`RSS`) เนื่องจาก Linux ใช้กลไก **Demand Paging** ซึ่งจะจัดสรร Physical Frame ต่อเมื่อมีการเข้าถึงจริงเท่านั้น
+2. **คำถาม:** **TLB** ช่วยเพิ่มประสิทธิภาพในขั้นตอนใดของ Virtual Memory
+   - **คำตอบ:** ช่วยแคชผลลัพธ์การแปล **`Virtual Page Number -> Physical Frame Number`** เพื่อลดการเข้าถึง Multi-level Page Table บน RAM ในทุกคำสั่งหน่วยความจำ
+3. **คำถาม:** `Exit Code 137` ในสภาพแวดล้อม Docker หรือ Kubernetes มักบ่งชี้ถึงสาเหตุใด
+   - **คำตอบ:** มาจาก `128 + 9 (SIGKILL)` ซึ่งโดยทั่วไปเกิดจากการที่ **OOM Killer** ยุติการทำงานของคอนเทนเนอร์เนื่องจากใช้หน่วยความจำเกินขีดจำกัด
+
+## หัวข้อที่เกี่ยวข้อง
+
+- [Memory Hierarchy และ Latency Numbers (COA)](/th/docs/computer_science/systems/coa/memory-hierarchy)
+- [Cache Locality และ False Sharing (COA)](/th/docs/computer_science/systems/coa/cache-locality)
+- [Filesystem, Inodes และแบบจำลอง I/O](/th/docs/computer_science/systems/os/filesystem-io)

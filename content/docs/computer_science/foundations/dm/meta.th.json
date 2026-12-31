@@ -1,11 +1,13 @@
 {
-  "title": "คณิตศาสตร์ดิสครีต",
+  "title": "คณิตศาสตร์ดิสครีต (DM)",
   "pages": [
     "index",
     "logic-sets",
+    "proof-techniques",
     "relations-functions",
     "graph-theory",
     "combinatorics-boolean",
+    "number-theory-mod",
     "labs"
   ]
 }
