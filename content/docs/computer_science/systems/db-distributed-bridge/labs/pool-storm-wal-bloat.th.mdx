@@ -88,7 +88,7 @@ FROM pg_replication_slots;
 - `debezium_cdc_staging`: `active = false`, `retained_wal = 64 GB`
 - CDC connector ตัวเก่าที่ปิดใช้งานไปแล้วทิ้ง replication slot แบบ inactive ค้างไว้ ทำให้ Postgres ไม่สามารถลบไฟล์ WAL เก่าระหว่างที่ Flash Sale เขียนข้อมูลหนักได้
 
-### ภาพรวมกรอบความคิด (Unified Mental Model)
+### ภาพรวมกรอบความคิด (แนวคิดหลัก)
 
 ```mermaid
 flowchart TD

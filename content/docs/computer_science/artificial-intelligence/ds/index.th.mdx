@@ -1,29 +1,60 @@
 ---
-title: Data Science Cheat Sheet
-description: สรุปเนื้อหาสำคัญสำหรับ Data Science
+title: "Data Science (DS)"
+description: "เอกสารอ้างอิงพื้นฐานวิทยาการข้อมูล ครอบคลุมกระบวนการ CRISP-DM, การทำความสะอาดข้อมูล, สถิติเชิงอนุมาน, การทดสอบสมมติฐาน (A/B Testing) และกับดักเชิงสาเหตุ"
 ---
 
-## Data Science Pipeline
+import { Callout } from 'fumadocs-ui/components/callout';
+import { TerminalSquare } from 'lucide-react';
 
-กระบวนการพื้นฐานสำหรับการทำโปรเจกต์ Data Science ประกอบด้วยขั้นตอนต่อไปนี้
-1. Data Collection: การรวบรวมข้อมูลดิบจากแหล่งต่างๆ
-2. Data Preprocessing: การทำความสะอาดข้อมูล (Data Cleaning) จัดการ Missing Values และกำจัด Outliers
-3. Exploratory Data Analysis (EDA): การวิเคราะห์ข้อมูลเบื้องต้นเพื่อทำความเข้าใจลักษณะของข้อมูล
-4. Feature Engineering: การสร้างหรือแปลงตัวแปรเพื่อให้เหมาะสมกับการทำ Machine Learning
-5. Modeling: การฝึกสอนโมเดลด้วยอัลกอริทึมที่เหมาะสม
-6. Evaluation: การประเมินประสิทธิภาพของโมเดล
-7. Deployment: การนำโมเดลไปใช้งานจริงบนระบบ Production
+## แนวคิดหลัก (Core Concepts)
 
-## Exploratory Data Analysis (EDA)
+- **วงจรงานวิทยาการข้อมูล:** กำหนดคำถามธุรกิจ -> รวบรวมและทำความสะอาดข้อมูล (EDA & Data Quality) -> สร้างแบบจำลอง/วิเคราะห์ -> ทดสอบนัยสำคัญ -> สื่อสารผลและติดตามผลลัพธ์จริง
+- **Descriptive vs Inferential Statistics:** สรุปลักษณะข้อมูลด้วย `Mean/Median/IQR/Std` (ใช้ **Median/IQR** เมื่อข้อมูลเบ้หรือมี Outliers) และอนุมานสู่ประชากรด้วย **Confidence Interval** และ **Hypothesis Testing (`p-value`)**
+- **A/B Testing:** ใช้ **Randomization** เพื่อเปรียบเทียบการเปลี่ยนแปลง Control (`A`) vs Treatment (`B`) โดยกำหนด **Sample Size** และ **Statistical Power** ล่วงหน้าก่อนเริ่มเก็บข้อมูล
+- **Correlation ≠ Causation:** ความสัมพันธ์เชิงสถิติไม่ได้พิสูจน์ความเป็นเหตุเป็นผล เนื่องจากอาจมี **Confounding Variables** หรือ **Selection Bias**
 
-การทำ EDA เป็นขั้นตอนสำคัญในการค้นหา Insights และแพทเทิร์นในข้อมูล
-- Descriptive Statistics: การใช้ค่าทางสถิติเช่น Mean, Median, Mode, Variance และ Standard Deviation
-- Data Visualization: การสร้างกราฟเช่น Histograms, Scatter Plots, Box Plots และ Correlation Matrices เพื่อดูความสัมพันธ์ระหว่างตัวแปร
+## สถาปัตยกรรมและกลไกการทำงาน
 
-## Feature Engineering
+```mermaid
+flowchart LR
+  Q["1. Define Metric\n& Hypothesis"] --> Collect["2. Data Cleaning\n& EDA"]
+  Collect --> Test["3. Statistical Test /\nA/B Experiment"]
+  Test --> Check{"Significant &\nPractically Meaningful?"}
+  Check -->|"Yes"| Ship["Ship + Monitor Guardrails"]
+  Check -->|"No"| Iter["Iterate / Reject"]
+```
 
-กระบวนการปรับปรุงฟีเจอร์เพื่อเพิ่มประสิทธิภาพของโมเดล
-- Imputation: การเติมค่าที่หายไป (Missing Values) ด้วยค่า Mean, Median หรือวิธีอื่นๆ
-- Encoding: การแปลง Categorical Data เป็น Numerical Data ผ่านเทคนิคเช่น One-Hot Encoding หรือ Label Encoding
-- Scaling: การปรับสเกลข้อมูลเช่น Standardization (Z-score) และ Normalization (Min-Max Scaling)
-- Feature Selection: การเลือกเฉพาะฟีเจอร์ที่มีความสำคัญต่อการทำนาย เพื่อลด Dimensionality
+## ตารางเปรียบเทียบและข้อมูลอ้างอิง
+
+| แนวคิด / ข้อผิดพลาด | ความหมาย | วิธีรับมือ |
+| :--- | :--- | :--- |
+| **Type I Error (`α`)** | False Positive (สรุปว่ามีผลทั้งที่ไม่มีจริง) | ควบคุมด้วย Significance Level (`α = 0.05`) และแก้ Multiple Testing |
+| **Type II Error (`β`)** | False Negative (พลาดผลที่มีจริง) | เพิ่ม Sample Size ให้ได้ Power (`1 - β`) >= 80% |
+| **Simpson's Paradox** | ทิศทางแนวโน้มกลับด้านเมื่อรวมข้อมูลหลายกลุ่ม | วิเคราะห์แยกตาม Segment / Stratification |
+| **Survivorship Bias** | วิเคราะห์เฉพาะข้อมูลที่ยังอยู่รอด | ตรวจสอบประชากรที่หายไป/Churn ออกด้วย |
+
+## ข้อพิจารณาในระบบ Production
+
+<Callout type="warn" title="หลีกเลี่ยง Peeking และ Multiple Testing ใน A/B Test">
+  การหยุด A/B Test ทันทีที่เห็น `p < 0.05` กลางทาง (**p-hacking / peeking**) จะเพิ่มอัตรา False Positive สูงกว่า 5% อย่างมาก ต้องกำหนดระยะเวลาและจำนวนตัวอย่างล่วงหน้า และติดตาม **Guardrail Metrics** (เช่น Latency, Error Rate, Cancellation) คู่กับ Primary Metric เสมอ
+</Callout>
+
+## คำถามทบทวนความเข้าใจ
+
+1. **คำถาม:** เมื่อชุดข้อมูลรายได้มีค่าสุดโต่ง (Outliers) สูงมาก ค่ากลางใดเหมาะกว่ากันระหว่าง **Mean** และ **Median**
+   - **คำตอบ:** **Median** เนื่องจากไม่ถูกดึงให้เบี่ยงเบนจากค่าสุดโต่งเหมือนค่าเฉลี่ยเลขคณิต (Mean)
+2. **คำถาม:** **Statistical Significance** แตกต่างจาก **Practical Significance** อย่างไร
+   - **คำตอบ:** เมื่อ Sample Size ใหญ่มาก ความต่างเพียง `0.01%` อาจมี `p < 0.05` (มีนัยสำคัญทางสถิติ) แต่ไม่คุ้มค่าทางธุรกิจหรือต้นทุนวิศวกรรม (ไม่มีนัยสำคัญในทางปฏิบัติ)
+3. **คำถาม:** **Simpson's Paradox** เตือนให้ระวังเรื่องใดในการอ่านกราฟสรุปผล
+   - **คำตอบ:** การรวมข้อมูลจากกลุ่มย่อยที่มีสัดส่วนต่างกันอาจทำให้แนวโน้มรวมแสดงผล **ตรงกันข้าม** กับแนวโน้มจริงในแต่ละกลุ่มย่อย
+
+## หัวข้อที่เกี่ยวข้อง
+
+<Cards>
+  <Card
+    href="/th/docs/computer_science/artificial-intelligence/ds/labs/biased-sample"
+    title="Lab: Biased Sample"
+    icon={<TerminalSquare />}
+    description="ฝึกวิเคราะห์อคติของกลุ่มตัวอย่างจากสถานการณ์จำลอง"
+  />
+</Cards>

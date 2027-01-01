@@ -1,38 +1,60 @@
 ---
-title: Machine Learning (ML) Cheat Sheet
-description: สรุปหลักการของ Machine Learning
+title: "Machine Learning (ML)"
+description: "เอกสารอ้างอิงพื้นฐานการเรียนรู้ของเครื่อง ครอบคลุม Supervised/Unsupervised/RL, Bias-Variance Tradeoff, Overfitting/Regularization และเมตริกการประเมินผล"
 ---
 
-# Machine Learning (ML) Cheat Sheet
+import { Callout } from 'fumadocs-ui/components/callout';
+import { TerminalSquare } from 'lucide-react';
 
-เอกสารนี้สรุปประเด็นหลักใน Machine Learning สำหรับใช้เป็นแหล่งอ้างอิง
+## แนวคิดหลัก (Core Concepts)
 
-## 1. Learning Paradigms
+- **Supervised Learning:** ฝึกสอนจากข้อมูลที่มีป้ายกำกับ (`X -> y`) ได้แก่ **Regression** (ทำนายค่าต่อเนื่อง) และ **Classification** (จำแนกหมวดหมู่)
+- **Unsupervised Learning:** ค้นหาโครงสร้างแฝงจากข้อมูลที่ไม่มีป้ายกำกับ เช่น **Clustering** (`k-Means`, DBSCAN), **Dimensionality Reduction** (`PCA`) และ Anomaly Detection
+- **Bias-Variance Tradeoff:** โมเดลง่ายเกินไปเกิด **Underfitting (High Bias)** ส่วนโมเดลซับซ้อนเกินไปเกิด **Overfitting (High Variance)** แก้ด้วยการเพิ่มข้อมูล, Cross-Validation หรือ Regularization (`L1`/`L2`/Dropout)
+- **Data Leakage:** การนำข้อมูลจากอนาคตหรือ Test Set รั่วเข้าไปในขั้นตอนฝึกสอนหรือ Preprocessing ทำให้ผลประเมินสูงเกินจริง
 
-Machine Learning สามารถแบ่งออกเป็นประเภทหลักๆ ตามวิธีการเรียนรู้ดังนี้
+## สถาปัตยกรรมและกลไกการทำงาน
 
-### Supervised Learning
-โมเดลเรียนรู้จาก Labeled Data โดย Algorithm พยายามหา Mapping Function จาก Input ไปยัง Output
-*   **Classification:** การทำนาย Categorical Labels (เช่น Spam Detection)
-*   **Regression:** การทำนาย Continuous Values (เช่น House Price Prediction)
+```mermaid
+flowchart LR
+  Raw["Raw Dataset"] --> Split["Train / Val / Test Split\n(prevent leakage)"]
+  Split --> FE["Feature Engineering\n(fit on Train only)"]
+  FE --> Train["Model Training\n(Cross-Validation)"]
+  Train --> Eval["Evaluation Metrics\n(F1 / ROC-AUC / RMSE)"]
+  Eval --> Prod["Serving & Drift Monitoring"]
+```
 
-### Unsupervised Learning
-โมเดลเรียนรู้จาก Unlabeled Data โดย Algorithm พยายามค้นหา Hidden Structure หรือรูปแบบในข้อมูล
-*   **Clustering:** การจัดกลุ่ม Data Points ที่มีลักษณะคล้ายกัน (เช่น K-Means)
-*   **Dimensionality Reduction:** การลดจำนวน Features โดยรักษา Information ให้มากที่สุด (เช่น PCA)
+## ตารางเปรียบเทียบและข้อมูลอ้างอิง
 
-### Reinforcement Learning
-Agent เรียนรู้การตัดสินใจผ่านการกระทำใน Environment โดยรับ Feedback ในรูปของ Rewards หรือ Penalties เพื่อหา Optimal Policy
+| ประเภทงาน | อัลกอริทึมมาตรฐาน | เมตริกหลัก |
+| :--- | :--- | :--- |
+| **Regression** | Linear/Ridge/Lasso, Gradient Boosting (`XGBoost`, `LightGBM`) | `MAE`, `RMSE`, `R^2` |
+| **Classification** | Logistic Regression, Random Forest, `XGBoost`, SVM | `Precision`, `Recall`, `F1`, `ROC-AUC` |
+| **Clustering** | `k-Means`, DBSCAN, Hierarchical | Silhouette Score |
+| **Dimensionality Reduction** | `PCA`, UMAP | Explained Variance Ratio |
 
-## 2. Bias-Variance Tradeoff
+## ข้อพิจารณาในระบบ Production
 
-*   **Bias:** Error ที่เกิดจากการใช้โมเดลที่เรียบง่ายเกินไป ทำให้ไม่สามารถจับความซับซ้อนของข้อมูลได้ นำไปสู่ปัญหา Underfitting
-*   **Variance:** Error ที่เกิดจากการที่โมเดลมีความไวต่อ Fluctuation ใน Training Data มากเกินไป ทำให้จับ Noise ในข้อมูล นำไปสู่ปัญหา Overfitting
-*   **Tradeoff:** การสร้างโมเดลที่มีประสิทธิภาพจำเป็นต้องหาจุดสมดุล (Sweet Spot) ระหว่าง Bias และ Variance เพื่อให้ได้ Minimum Total Error บน Unseen Data
+<Callout type="warn" title="Accuracy เพียงอย่างเดียวหลอกตาได้ในข้อมูลไม่สมดุล (Class Imbalance)">
+  หากข้อมูล Fraud มีเพียง 0.5% โมเดลที่ทำนายว่า "ไม่ Fraud" ทุกครั้งจะได้ Accuracy `99.5%` แต่ไม่มีประโยชน์จริง จึงควรติดตาม **`Precision`**, **`Recall`**, **`PR-AUC`** และกำหนด threshold ตามต้นทุนธุรกิจจริง พร้อมเฝ้าระวัง **Data Drift / Concept Drift** หลังนำโมเดลขึ้นใช้งาน
+</Callout>
 
-## 3. Evaluation Metrics
+## คำถามทบทวนความเข้าใจ
 
-*   **Accuracy:** อัตราส่วนของการทำนายที่ถูกต้องทั้งหมด
-*   **Precision:** สัดส่วนของ True Positives จาก Positive Predictions ทั้งหมด
-*   **Recall (Sensitivity):** สัดส่วนของ True Positives จาก Actual Positives ทั้งหมด
-*   **F1 Score:** ค่า Harmonic Mean ระหว่าง Precision และ Recall
+1. **คำถาม:** **Regularization แบบ `L1` (Lasso)** และ **`L2` (Ridge)** ส่งผลต่อน้ำหนัก (weights) ของโมเดลต่างกันอย่างไร
+   - **คำตอบ:** **`L1`** ผลักค่าน้ำหนักที่ไม่สำคัญให้เป็น **ศูนย์พอดี** (ทำ Feature Selection ได้) ส่วน **`L2`** ลดขนาดน้ำหนักทุกตัวให้เล็กลงเข้าใกล้ศูนย์อย่างนุ่มนวล
+2. **คำถาม:** เหตุใดจึงต้องทำการ Fit ตัว `StandardScaler` หรือ `Imputer` บน **Training Set เท่านั้น**
+   - **คำตอบ:** เพื่อป้องกัน **Data Leakage** ไม่ให้ข้อมูลสถิติ (ค่าเฉลี่ย/ส่วนเบี่ยงเบน) ของ Validation/Test Set รั่วเข้าสู่โมเดล
+3. **คำถาม:** **Precision** และ **Recall** ต่างกันอย่างไร
+   - **คำตอบ:** **Precision** วัดว่าสิ่งที่ทำนายว่าเป็นบวกนั้นถูกจริงกี่ส่วน (ลด False Positive) ส่วน **Recall** วัดว่าจับกรณีที่เป็นบวกจริงได้ครบกี่ส่วน (ลด False Negative)
+
+## หัวข้อที่เกี่ยวข้อง
+
+<Cards>
+  <Card
+    href="/th/docs/computer_science/artificial-intelligence/ml/labs/overconfident-classifier"
+    title="Lab: Overconfident Classifier"
+    icon={<TerminalSquare />}
+    description="ฝึกวิเคราะห์และแก้ปัญหา Overfitting จากสถานการณ์จำลอง"
+  />
+</Cards>

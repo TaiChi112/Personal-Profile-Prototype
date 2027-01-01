@@ -14,7 +14,7 @@ import { ArrowRightLeft, Cpu, Globe, ShieldAlert, TerminalSquare } from 'lucide-
 
 ในตำราเรียน HTTP Request ดูเหมือนลูกศรเส้นเดียวที่พุ่งจาก Client ไปหา Server และ Process ดูเหมือนกล่องแยกอิสระที่รันคำสั่งบน CPU แต่ในระบบ Production จริง การสื่อสารผ่านเครือข่ายทุกครั้งคือ System Call ที่ต้องผ่าน Kernel Memory, ข้อจำกัด File Descriptor ต่อ Process, การจัดตาราง Interrupt และกลไก TCP State Machine
 
-เมื่อระบบ API เริ่มพ่น `502 Bad Gateway` ทั้งที่ CPU ใช้งานอยู่เพียง 15% หรือระบบ AI Control Plane ค้างระหว่างสตรีมข้อมูล ความรู้ด้าน OS เพียงอย่างเดียวหรือแผนภาพโปรโตคอล Network เพียงอย่างเดียวไม่สามารถหาคอขวดได้ วิศวกรระบบจำเป็นต้องมี Mental Model ที่เชื่อมตั้งแต่ User-Space Runtime, Linux/macOS Kernel, Edge Proxy ไปจนถึงฐานข้อมูลบน Cloud
+เมื่อระบบ API เริ่มพ่น `502 Bad Gateway` ทั้งที่ CPU ใช้งานอยู่เพียง 15% หรือระบบ AI Control Plane ค้างระหว่างสตรีมข้อมูล ความรู้ด้าน OS เพียงอย่างเดียวหรือแผนภาพโปรโตคอล Network เพียงอย่างเดียวไม่สามารถหาคอขวดได้ วิศวกรระบบจำเป็นต้องเข้าใจความเชื่อมโยงตั้งแต่ User-Space Runtime, Linux/macOS Kernel, Edge Proxy ไปจนถึงฐานข้อมูลบน Cloud
 
 ## ระบบ Production จริงที่ใช้เป็นกรณีศึกษา
 

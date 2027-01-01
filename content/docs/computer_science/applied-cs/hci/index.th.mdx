@@ -1,29 +1,60 @@
 ---
-title: Human-Computer Interaction
-description: Cheat sheet for Human-Computer Interaction principles
+title: "Human-Computer Interaction (HCI)"
+description: "เอกสารอ้างอิงพื้นฐานปฏิสัมพันธ์ระหว่างมนุษย์กับคอมพิวเตอร์ ครอบคลุมหลักการออกแบบ Affordance/Feedback, Nielsen's 10 Heuristics, กฎของ Fitts/Hick และ WCAG Accessibility"
 ---
 
-## UX/UI Principles
-การออกแบบ User Experience (UX) และ User Interface (UI) มุ่งเน้นการยกระดับ Usability เพื่อให้ User สามารถบรรลุเป้าหมายได้อย่างมีประสิทธิภาพ
-- **Consistency**: การใช้ Design Pattern และ Component ที่สอดคล้องกัน เพื่อลด Cognitive Load
-- **Feedback**: ระบบต้องแสดงสถานะและการตอบสนองต่อ Action ของ User อย่างชัดเจนและทันท่วงที
-- **Affordance**: การออกแบบ Component ให้สื่อถึงวิธีการใช้งานอย่างชัดเจนตามธรรมชาติ
+import { Callout } from 'fumadocs-ui/components/callout';
+import { TerminalSquare } from 'lucide-react';
 
-## Nielsen's Heuristics
-หลักการตรวจสอบ Usability 10 ประการสำหรับการออกแบบ Interaction Design
-1. **Visibility of system status**: ระบบควรแจ้งสถานะปัจจุบันให้ User ทราบตลอดเวลา
-2. **Match between system and the real world**: ใช้คำศัพท์และแนวคิดที่ตรงกับโลกแห่งความเป็นจริง
-3. **User control and freedom**: มีช่องทางให้ User ยกเลิกหรือออกจากสถานะที่ไม่ต้องการได้อย่างรวดเร็ว
-4. **Consistency and standards**: ปฏิบัติตามมาตรฐานและแบบแผนที่ User คุ้นเคย
-5. **Error prevention**: ออกแบบเพื่อป้องกันความผิดพลาดก่อนที่จะเกิดขึ้น
-6. **Recognition rather than recall**: แสดงตัวเลือกหรือข้อมูลให้เห็นชัดเจนเพื่อลดภาระความจำ
-7. **Flexibility and efficiency of use**: มีช่องทางลัด (Shortcuts) สำหรับ Expert User
-8. **Aesthetic and minimalist design**: นำเสนอเฉพาะข้อมูลที่จำเป็นต่อ Task ปัจจุบัน
-9. **Help users recognize, diagnose, and recover from errors**: ข้อความแจ้งข้อผิดพลาดต้องชัดเจนและเสนอวิธีแก้ไข
-10. **Help and documentation**: มีคู่มือช่วยเหลือที่เข้าถึงง่ายและตรงกับสิ่งที่ User กำลังทำ
+## แนวคิดหลัก (Core Concepts)
 
-## Accessibility
-การออกแบบระบบเพื่อให้รองรับ User ทุกกลุ่ม รวมถึงผู้ที่มีความบกพร่อง (Disabilities)
-- **Color Contrast**: ใช้ Contrast Ratio ที่เหมาะสมสำหรับ Text และ Background เพื่อความชัดเจนในการอ่าน
-- **Screen Reader Support**: การใช้ Semantic HTML และ ARIA Attributes สำหรับ User ที่มีความบกพร่องทางสายตา
-- **Keyboard Navigation**: รองรับการใช้งานระบบทุกฟังก์ชันผ่าน Keyboard โดยไม่ต้องพึ่งพาเมาส์
+- **Don Norman's Interaction Principles:** ออกแบบให้ผู้ใช้เข้าใจได้ทันทีโดยไม่ต้องอ่านคู่มือผ่าน **Discoverability**, **Signifiers** (ตัวบ่งชี้การกระทำ), **Affordance**, **Feedback** (การตอบสนองทันที) และ **Constraints** (ป้องกันการกดผิด)
+- **Nielsen's 10 Usability Heuristics:** กรอบมาตรฐานสำหรับประเมิน UX เช่น Visibility of System Status, Error Prevention, Recognition Rather Than Recall และ Consistency
+- **กฎหมายเชิงปริมาณ (UX Laws):** **Fitts's Law** (เป้าใหญ่และใกล้กดเร็วกว่า) และ **Hick's Law** (จำนวนตัวเลือกมากเกินไปเพิ่มเวลาตัดสินใจ)
+- **Accessibility (WCAG 2.2 AA):** รองรับ Keyboard Navigation, Semantic HTML, Focus State ที่ชัดเจน, `alt`/ARIA labels และ **Color Contrast >= `4.5:1`**
+
+## สถาปัตยกรรมและกลไกการทำงาน
+
+```mermaid
+flowchart LR
+  R["1. User Research\n& Task Flows"] --> P["2. Wireframe &\nInteractive Prototype"]
+  P --> U["3. Usability Testing\n& Heuristic Audit"]
+  U --> A["4. Accessibility &\nContrast Check (WCAG)"]
+  A --> Ship["5. Ship & Measure Task Completion"]
+```
+
+## ตารางเปรียบเทียบและข้อมูลอ้างอิง
+
+| กฎ / หลักการ | ใจความสำคัญ | ตัวอย่างการประยุกต์ใช้ใน UI |
+| :--- | :--- | :--- |
+| **Visibility of System Status** | แจ้งสถานะการทำงานเสมอ | Loading spinner, Progress bar, Toast confirm |
+| **Error Prevention** | ป้องกันก่อนเกิดความผิดพลาด | Confirm modal สำหรับการลบถาวร, Inline validation |
+| **Fitts's Law** | ขนาดและระยะทางกำหนดเวลาคลิก | ปุ่มบนมือถือมี touch target >= `44 × 44 px` |
+| **Hick's Law** | ลดภาระการเลือกพร้อมกัน | Progressive disclosure, จัดกลุ่มเมนูให้ชัดเจน |
+| **WCAG Contrast** | อ่านง่ายสำหรับผู้ใช้ทุกกลุ่ม | ข้อความปกติมี contrast ratio >= `4.5:1` |
+
+## ข้อพิจารณาในระบบ Production
+
+<Callout type="info" title="UX ของการรอและสถานะข้อผิดพลาด">
+  ทุกการกระทำแบบ Async ต้องออกแบบ **ครบทั้ง 4 สถานะ** ได้แก่ `Loading`, `Empty`, `Error` (พร้อมทางออกหรือปุ่ม Retry ที่ชัดเจน) และ `Success` การปล่อยหน้าจอว่างหรือเงียบเมื่อเกิดข้อผิดพลาดทำให้ผู้ใช้กดซ้ำจนเกิด Duplicate Request
+</Callout>
+
+## คำถามทบทวนความเข้าใจ
+
+1. **คำถาม:** **Signifier** แตกต่างจาก **Affordance** อย่างไรตามแนวคิดของ Don Norman
+   - **คำตอบ:** **Affordance** คือความสามารถจริงที่วัตถุทำได้ (เช่น ปุ่มกดได้) ส่วน **Signifier** คือสัญญาณที่ทำให้ผู้ใช้มองเห็นและเข้าใจวิธีใช้งาน (เช่น เงา สี หรือข้อความกำกับ)
+2. **คำถาม:** **Hick's Law** อธิบายปัญหาใดของหน้าจอที่มีปุ่มและตัวเลือกจำนวนมากเกินไป
+   - **คำตอบ:** เวลาที่ใช้ในการตัดสินใจเพิ่มขึ้นตามจำนวนและความซับซ้อนของตัวเลือก (ควรใช้ Progressive Disclosure ลดตัวเลือกที่ไม่จำเป็น)
+3. **คำถาม:** เป้าหมายความคมชัดของสี (Color Contrast) ขั้นต่ำตามมาตรฐาน **WCAG 2.2 AA** สำหรับข้อความทั่วไปคือเท่าใด
+   - **คำตอบ:** อย่างน้อย **`4.5:1`** (และ `3:1` สำหรับข้อความขนาดใหญ่หรือ UI components)
+
+## หัวข้อที่เกี่ยวข้อง
+
+<Cards>
+  <Card
+    href="/th/docs/computer_science/applied-cs/hci/labs/confusing-button"
+    title="Lab: Confusing Button"
+    icon={<TerminalSquare />}
+    description="ฝึกวิเคราะห์ปัญหา Affordance และ Signifier จากสถานการณ์จำลอง"
+  />
+</Cards>

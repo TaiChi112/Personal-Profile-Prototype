@@ -1,29 +1,61 @@
 ---
-title: Deep Learning Cheat Sheet
-description: สรุปเนื้อหาสำคัญสำหรับ Deep Learning
+title: "Deep Learning (DL)"
+description: "เอกสารอ้างอิงพื้นฐานโครงข่ายประสาทเทียม ครอบคลุม Forward/Backpropagation, Activation Functions, CNN, RNN และสถาปัตยกรรม Transformer/Attention"
 ---
 
-## Neural Networks
+import { Callout } from 'fumadocs-ui/components/callout';
+import { TerminalSquare } from 'lucide-react';
 
-Neural Networks คือโมเดลพื้นฐานของ Deep Learning ประกอบด้วยเลเยอร์ของโหนดหรือนิวรอน การทำงานแบ่งเป็น Forward Propagation สำหรับการทำนายผล และ Backpropagation สำหรับการปรับปรุงน้ำหนัก (Weights) และอคติ (Biases) เพื่อลดค่า Loss Function
+## แนวคิดหลัก (Core Concepts)
 
-## Activation Functions
+- **Neural Network Training Loop:** `Forward Pass` -> คำนวณ `Loss Function` -> `Backpropagation` (Chain Rule หา Gradient) -> ปรับน้ำหนักด้วย Optimizer (`SGD`, **`AdamW`**)
+- **Non-Linearity (Activation Functions):** หากไม่มี Activation (เช่น `ReLU`, `GELU`, `SiLU`) โครงข่ายหลายชั้นจะยุบรวมเป็นสมการเชิงเส้นเพียงชั้นเดียว
+- **Vanishing / Exploding Gradients:** ปัญหาที่ Gradient เล็กลงจนไม่เรียนรู้หรือใหญ่จนค่าพัง (`NaN`) ในโครงข่ายลึก — แก้ด้วย **Residual Connections (Skip)**, **LayerNorm / BatchNorm** และ Gradient Clipping
+- **Transformer & Self-Attention:** ประมวลผลลำดับข้อมูลแบบขนานได้ดีกว่า RNN โดยคำนวณความสัมพันธ์ระหว่างทุกคู่ Token ผ่าน **`Attention(Q, K, V) = softmax(QK^T / sqrt(d_k)) V`**
 
-ฟังก์ชันกระตุ้นใช้เพิ่มคุณสมบัติ Non-linearity ให้กับโมเดล ทำให้ Neural Networks สามารถเรียนรู้แพทเทิร์นที่ซับซ้อนได้
-- Sigmoid: ให้ค่าลัพธ์ระหว่าง 0 ถึง 1 มักใช้ใน Output Layer สำหรับ Binary Classification
-- Tanh: ให้ผลลัพธ์ระหว่าง -1 ถึง 1
-- ReLU (Rectified Linear Unit): คืนค่า 0 หากค่าน้อยกว่าศูนย์ และคืนค่าเดิมหากค่ามากกว่าศูนย์ นิยมใช้ใน Hidden Layers ส่วนใหญ่
-- Softmax: ใช้ใน Output Layer สำหรับ Multi-class Classification เพื่อแปลงค่าเป็นความน่าจะเป็น
+## สถาปัตยกรรมและกลไกการทำงาน
 
-## Convolutional Neural Networks (CNN)
+```mermaid
+flowchart LR
+  In["Input Tokens"] --> Emb["Embedding +\nPositional Encoding"]
+  Emb --> Attn["Multi-Head\nSelf-Attention"]
+  Attn --> Norm1["Add & LayerNorm"]
+  Norm1 --> FFN["Feed-Forward\nNetwork (MLP)"]
+  FFN --> Norm2["Add & LayerNorm"]
+  Norm2 --> Out["Output Logits / Softmax"]
+```
 
-CNN ถูกออกแบบมาสำหรับงาน Computer Vision มีองค์ประกอบหลักดังนี้
-- Convolutional Layers: ใช้ Filters หรือ Kernels ในการสกัดฟีเจอร์จากภาพ
-- Pooling Layers: ลดขนาดของข้อมูลและพารามิเตอร์ มักใช้ Max Pooling
-- Fully Connected Layers: นำฟีเจอร์ที่สกัดได้มาทำการจำแนกประเภท
+## ตารางเปรียบเทียบและข้อมูลอ้างอิง
 
-## Recurrent Neural Networks (RNN)
+| สถาปัตยกรรม | จุดเด่น | ข้อจำกัด | กรณีใช้งานหลัก |
+| :--- | :--- | :--- | :--- |
+| **MLP (Dense)** | เรียบง่าย | พารามิเตอร์โตเร็วกับภาพ/ลำดับ | Tabular, Classification heads |
+| **CNN** | Translation invariance, แชร์พารามิเตอร์ | Receptive field จำกัดตามขนาด kernel | Computer Vision, Medical Imaging |
+| **RNN / LSTM** | จัดการข้อมูลลำดับแบบ stateful | ฝึกแบบขนานตามเวลายาก | Legacy time-series / streaming |
+| **Transformer** | **ฝึกขนานได้เต็มที่**, จับ long-range context | Self-Attention ใช้ **`O(n^2)`** ตามความยาว context | LLM, Vision (ViT), Multimodal AI |
 
-RNN เหมาะสำหรับ Sequential Data เช่น ข้อมูลอนุกรมเวลาหรือ Natural Language Processing (NLP)
-- Hidden State: อนุญาตให้ข้อมูลก่อนหน้าส่งผลต่อการประมวลผลข้อมูลปัจจุบัน
-- ปัญหา Vanishing Gradient: RNN แบบพื้นฐานมักมีปัญหาในการจำข้อมูลระยะยาว จึงมีการพัฒนา LSTM (Long Short-Term Memory) และ GRU (Gated Recurrent Unit) เพื่อแก้ปัญหานี้
+## ข้อพิจารณาในระบบ Production
+
+<Callout type="warn" title="Inference Memory, KV Cache และ Quantization">
+  สำหรับ LLM ขนาดใหญ่ คอขวดตอนให้บริการมักไม่ใช่แค่การคำนวณ FLOPs แต่คือ **GPU VRAM Bandwidth** และขนาดของ **KV Cache** ซึ่งเติบโตตามความยาว context × batch size เทคนิคมาตรฐานในระบบจริงจึงใช้ **`BF16`/`FP8`/`INT4` Quantization**, Continuous Batching และ FlashAttention
+</Callout>
+
+## คำถามทบทวนความเข้าใจ
+
+1. **คำถาม:** **Residual Connection (`x + F(x)`)** ช่วยแก้ปัญหาใดในการฝึก Deep Neural Networks
+   - **คำตอบ:** ช่วยเปิดทางลัดให้ Gradient ไหลย้อนกลับได้ตรงๆ ลดปัญหา **Vanishing Gradient** และช่วยให้ฝึกโครงข่ายลึกขึ้นได้
+2. **คำถาม:** เหตุใดในสูตร Scaled Dot-Product Attention จึงต้องหารด้วย **`sqrt(d_k)`**
+   - **คำตอบ:** เพื่อไม่ให้ผลคูณ `QK^T` มีขนาดใหญ่เกินไปเมื่อมิติ `d_k` สูง ซึ่งจะดันให้ `softmax` เข้าสู่บริเวณที่ Gradient ใกล้ศูนย์
+3. **คำถาม:** ความซับซ้อนเชิงเวลาและหน่วยความจำของ Standard Self-Attention ต่อความยาวอินพุต `n` คือเท่าใด
+   - **คำตอบ:** **`O(n^2)`** เนื่องจากคำนวณความสัมพันธ์ระหว่างทุกคู่ของ Token ทั้งหมดในลำดับ
+
+## หัวข้อที่เกี่ยวข้อง
+
+<Cards>
+  <Card
+    href="/th/docs/computer_science/artificial-intelligence/dl/labs/vanishing-signal"
+    title="Lab: Vanishing Signal"
+    icon={<TerminalSquare />}
+    description="ฝึกวิเคราะห์ปัญหา Vanishing Gradient ในโครงข่ายลึก"
+  />
+</Cards>
