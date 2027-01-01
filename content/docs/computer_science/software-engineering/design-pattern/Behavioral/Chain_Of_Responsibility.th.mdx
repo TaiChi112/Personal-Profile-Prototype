@@ -1,27 +1,51 @@
 ---
-title: "Chain of Responsibility"
-Description: Chain of Responsibility is a behavioral design pattern that allows passing request along the chain of potential handlers until one of them handles the request.
+title: "Chain of Responsibility Pattern (Behavioral)"
+description: "อธิบายกลไกการส่งต่อคำขอผ่านลำดับ Handler (Middleware Pipeline) และข้อดีในการแยกขั้นตอนการตรวจสอบออกจากกัน"
 ---
 
 import { Callout } from 'fumadocs-ui/components/callout';
 
+## แนวคิดหลัก (Core Concepts)
 
-<Callout title="Warning" type="warning">
-This article is a work in progress and may contain incomplete information or inaccuracies. Please verify details from reliable sources.
-</Callout>
+- **Chain of Responsibility (CoR)** ส่งต่อคำขอ (Request) ไปตามลำดับของ **Handlers** โดยแต่ละ Handler สามารถเลือก **ประมวลผลและหยุดส่งต่อ**, **แก้ไขแล้วส่งต่อให้ตัวถัดไป** หรือ **ปฏิเสธคำขอ** ได้
+- เป็นรากฐานของสถาปัตยกรรม **HTTP Middleware Pipeline** (เช่น Logging -> Rate Limit -> Authentication -> Authorization -> Zod Validation -> Route Handler)
+- ลดการเขียน `if-else` ซ้อนยาวในฟังก์ชันเดียวและทำให้เพิ่ม/สลับลำดับขั้นตอนได้ง่าย
 
-# Definition
-The Chain of Responsibility is a behavioral design pattern that allows passing request along the chain of potential handlers until one of them handles the request.
+## สถาปัตยกรรมและกลไกการทำงาน
 
 ```mermaid
-graph TD
-    A[Customer] --> B{Support Request}
-    B --> C[General Inquiry Handler]
-    C --> D[Technical Issue Handler]
-    D --> E[Billing Issue Handler]
-    E --> F[Fallback Handler]
-    C -- Handles --> G[Resolve General Inquiry]
-    D -- Handles --> H[Resolve Technical Issue]
-    E -- Handles --> I[Resolve Billing Issue]
-    F -- Handles --> J[Escalate to Senior Support]
+flowchart LR
+  Req["Incoming Request"] --> H1["RateLimitHandler"]
+  H1 -->|"pass"| H2["AuthHandler"]
+  H2 -->|"pass"| H3["ValidationHandler"]
+  H3 -->|"pass"| H4["CoreHandler"]
+  H2 -.->|"reject 401"| Err["Short-circuit Response"]
 ```
+
+## ตารางเปรียบเทียบและข้อมูลอ้างอิง
+
+| ข้อดี | ข้อควรระวัง |
+| :--- | :--- |
+| แยกแต่ละความรับผิดชอบชัดเจน (SRP) | หากโซ่ยาวเกินไปอาจติดตามลำดับการทำงานและ Debug ยาก |
+| เพิ่มหรือสลับลำดับ Middleware ได้ง่าย | ลำดับการวาง Handler มีผลโดยตรงต่อความปลอดภัย (เช่น Auth ต้องมาก่อน AuthZ) |
+| หยุดประมวลผลทันทีเมื่อไม่ผ่านเงื่อนไข (Fail-Fast) | ต้องแน่ใจว่ามี Handler ปลายทางหรือ Fallback เสมอ |
+
+## ข้อพิจารณาในระบบ Production
+
+<Callout type="warn" title="ลำดับของ Middleware เป็น Security Invariant">
+  ใน Pipeline การรับคำขอ ควรวางขั้นตอนที่มีต้นทุนต่ำและป้องกันการโจมตีไว้ด้านหน้าเสมอ (เช่น `Request ID / Logging` -> `Rate Limit` -> `Authentication` -> `Authorization` -> `Payload Validation` -> `Business Logic`) และตรวจสอบให้แน่ใจว่า Error Handler ชั้นนอกสุดไม่รั่ว Stack Trace ออกไปยังผู้ใช้
+</Callout>
+
+## คำถามทบทวนความเข้าใจ
+
+1. **คำถาม:** ตัวอย่างการใช้งาน **Chain of Responsibility** ที่พบบ่อยที่สุดในเว็บเฟรมเวิร์กคืออะไร
+   - **คำตอบ:** **HTTP Middleware / Interceptor Pipeline** (เช่น Express, Hono, Next.js middleware)
+2. **คำถาม:** แต่ละ Handler ในโซ่ควรมีทางเลือกในการทำงานอะไรบ้าง
+   - **คำตอบ:** (1) ประมวลผลและส่งต่อ (`next()`), (2) จบการทำงานและคืนคำตอบทันที (short-circuit) หรือ (3) คืนข้อผิดพลาด
+3. **คำถาม:** เหตุใดการวาง **Rate Limiting** ก่อน **Authentication/DB Lookup** จึงสำคัญ
+   - **คำตอบ:** เพื่อตัดทราฟฟิกผิดปกติก่อนที่จะสร้างภาระหนักต่อฐานข้อมูลหรือระบบตรวจสอบสิทธิ์
+
+## หัวข้อที่เกี่ยวข้อง
+
+- [Design Patterns (GoF)](/th/docs/computer_science/software-engineering/design-pattern)
+- [หลักการความมั่นคงปลอดภัยและ STRIDE](/th/docs/computer_science/systems/cysec/security-principles)

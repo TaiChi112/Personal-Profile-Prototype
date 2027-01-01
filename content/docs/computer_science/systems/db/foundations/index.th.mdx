@@ -1,0 +1,52 @@
+---
+title: "รากฐานเชิงสัมพันธ์และ Normalization"
+description: "อธิบายโมเดล Relational, ประเภทของ Keys, Referential Integrity และขั้นตอนการทำ Normalization ตั้งแต่ 1NF, 2NF, 3NF จนถึง BCNF"
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+
+## แนวคิดหลัก (Core Concepts)
+
+- **Relational Model:** จัดเก็บข้อมูลในรูป Relation (ตาราง) ที่ประกอบด้วย Tuple (แถว) และ Attribute (คอลัมน์) โดยอาศัยข้อจำกัด (**Constraints**) รักษาความถูกต้องของข้อมูลในระดับฐานข้อมูล
+- **Keys หลัก:** **Primary Key** (ระบุแถวไม่ซ้ำและไม่เป็น NULL), **Foreign Key** (บังคับ Referential Integrity ข้ามตาราง) และ **Unique Key** (ป้องกันค่าซ้ำ)
+- **Functional Dependency (`X -> Y`):** ค่าของ `X` กำหนดค่าของ `Y` เพียงหนึ่งเดียวเสมอ
+- **Normalization:** กระบวนการลดความซ้ำซ้อนและป้องกันความผิดปกติจากการเพิ่ม/แก้/ลบข้อมูล (**Insertion, Update และ Deletion Anomalies**)
+
+## สถาปัตยกรรมและกลไกการทำงาน
+
+```mermaid
+flowchart LR
+  UNF["Unnormalized\n(Repeating groups)"] --> NF1["1NF\n(Atomic values)"]
+  NF1 --> NF2["2NF\n(No partial dependency)"]
+  NF2 --> NF3["3NF\n(No transitive dependency)"]
+  NF3 --> BCNF["BCNF\n(Every determinant is a superkey)"]
+```
+
+## ตารางเปรียบเทียบและข้อมูลอ้างอิง
+
+| รูปแบบปกติ | เงื่อนไขสำคัญ | ปัญหาที่ขจัดออก |
+| :--- | :--- | :--- |
+| **`1NF`** | ทุกช่องเก็บค่าเดียว (Atomic) ไม่มี repeating array | ป้องกันการเก็บค่าคั่นด้วย comma ที่ query ยาก |
+| **`2NF`** | เป็น `1NF` + ไม่มี **Partial Dependency** (ขึ้นกับบางส่วนของ Composite PK) | ลดข้อมูลซ้ำซ้อนในตารางที่มี Composite Key |
+| **`3NF`** | เป็น `2NF` + ไม่มี **Transitive Dependency** (non-key -> non-key) | ป้องกัน Update Anomaly เมื่อเปลี่ยนข้อมูลอ้างอิง |
+| **`BCNF`** | ทุก Determinant `X` ใน `X -> Y` ต้องเป็น **Superkey** | ขจัดความซ้ำซ้อนที่หลงเหลือจาก Composite Candidate Keys |
+
+## ข้อพิจารณาในระบบ Production
+
+<Callout type="warn" title="Database Constraints คือแนวป้องกันสุดท้าย">
+  ไม่ควรฝากความถูกต้องของข้อมูลไว้ที่การตรวจสอบฝั่งแอปพลิเคชันเพียงอย่างเดียว เมื่อเกิด Concurrent Requests อาจข้ามการตรวจสอบฝั่งแอปได้ จึงต้องกำหนด `NOT NULL`, `UNIQUE`, `CHECK` และ `FOREIGN KEY` ไว้ที่ระดับ Schema เสมอ
+</Callout>
+
+## คำถามทบทวนความเข้าใจ
+
+1. **คำถาม:** **Update Anomaly** คืออะไร
+   - **คำตอบ:** ความไม่สอดคล้องของข้อมูลที่เกิดขึ้นเมื่อข้อมูลเดียวกันถูกเก็บซ้ำหลายแถว และถูกอัปเดตเพียงบางแถว
+2. **คำถาม:** หากตาราง `OrderItem(order_id, product_id, qty, product_name)` มี PK เป็น `(order_id, product_id)` จะละเมิด Normal Form ระดับใด
+   - **คำตอบ:** ละเมิด **`2NF`** เนื่องจาก `product_name` ขึ้นอยู่กับ `product_id` เพียงบางส่วนของ Composite Primary Key (ควรแยกไปเก็บในตาราง `Product`)
+3. **คำถาม:** `Foreign Key` ช่วยรับประกันคุณสมบัติใดในระบบฐานข้อมูล
+   - **คำตอบ:** รับประกัน **Referential Integrity** เพื่อไม่ให้มีรายการที่อ้างอิงไปยังระเบียนแม่ที่ไม่มีอยู่จริง (Orphan Records)
+
+## หัวข้อที่เกี่ยวข้อง
+
+- [การออกแบบ Schema และ Migration](/th/docs/computer_science/systems/db/schema-design)
+- [ตรรกศาสตร์และทฤษฎีเซต (DM)](/th/docs/computer_science/foundations/dm/logic-sets)

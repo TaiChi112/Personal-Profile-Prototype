@@ -1,0 +1,76 @@
+---
+title: "Database Systems (DB)"
+description: "เอกสารอ้างอิงพื้นฐานระบบฐานข้อมูล ครอบคลุม OLTP/OLAP, Relational/NoSQL, Normalization, Schema Design, Indexing & Query Performance, ACID/Isolation และฐานข้อมูลสำหรับระบบ AI"
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Bot, Database, Gauge, Layers, ShieldCheck, Table2, TerminalSquare } from 'lucide-react';
+
+<Callout title="เอกสารอ้างอิงพื้นฐาน (Model -> Schema -> Performance -> Reliability)" type="info">
+  เนื้อหาในหมวดนี้จัดโครงสร้างจากแนวคิดระบบจัดเก็บข้อมูลระดับพื้นฐาน การออกแบบ Schema การปรับจูน Query จนถึงความเชื่อถือได้ของธุรกรรมและการประยุกต์กับระบบ AI
+</Callout>
+
+## ลำดับการศึกษาที่แนะนำ
+
+```mermaid
+flowchart LR
+  A["1. Overview (OLTP/OLAP/CAP)"] --> B["2. Relational Foundations"]
+  B --> C["3. Schema Design"]
+  C --> D["4. Query Performance"]
+  D --> E["5. Reliability & ACID"]
+  E --> F["6. AI / Agentic Data Layer"]
+  F --> G["Labs & DB-Distributed Bridge"]
+```
+
+## หัวข้อทั้งหมด
+
+<Cards>
+  <Card
+    href="/th/docs/computer_science/systems/db/overview"
+    title="1. ภาพรวมฐานข้อมูล (OLTP, OLAP & CAP)"
+    icon={<Database />}
+    description="เปรียบเทียบ SQL/NoSQL, OLTP เทียบกับ OLAP และทฤษฎีบท CAP/PACELC"
+  />
+  <Card
+    href="/th/docs/computer_science/systems/db/foundations"
+    title="2. รากฐานเชิงสัมพันธ์และ Normalization"
+    icon={<Layers />}
+    description="Relational Model, Keys, Functional Dependencies และ 1NF ถึง BCNF"
+  />
+  <Card
+    href="/th/docs/computer_science/systems/db/schema-design"
+    title="3. การออกแบบ Schema และ Migration"
+    icon={<Table2 />}
+    description="Normalization เทียบกับ Denormalization, Multi-tenancy และ Zero-downtime Migration"
+  />
+  <Card
+    href="/th/docs/computer_science/systems/db/performance"
+    title="4. ประสิทธิภาพ Query และ Indexing"
+    icon={<Gauge />}
+    description="B+Tree/GIN/Composite Index, EXPLAIN ANALYZE และปัญหา N+1"
+  />
+  <Card
+    href="/th/docs/computer_science/systems/db/reliability"
+    title="5. ACID, Isolation Levels และ Reliability"
+    icon={<ShieldCheck />}
+    description="Read Phenomena, Isolation Levels, Replication และ Backup Strategy"
+  />
+  <Card
+    href="/th/docs/computer_science/systems/db/agentic-applications"
+    title="6. ฐานข้อมูลสำหรับระบบ AI และ Agentic"
+    icon={<Bot />}
+    description="Vector Search (pgvector/HNSW), Hybrid Retrieval, Audit Log และ Idempotency"
+  />
+  <Card
+    href="/th/docs/computer_science/systems/db/labs/ghost-read"
+    title="Lab: Ghost Read"
+    icon={<TerminalSquare />}
+    description="ฝึกวิเคราะห์และแก้ไขปัญหา Transaction Isolation จากสถานการณ์จำลอง"
+  />
+  <Card
+    href="/th/docs/computer_science/systems/db-distributed-bridge"
+    title="Bridge: DB x Distributed Systems"
+    icon={<ShieldCheck />}
+    description="เจาะลึก WAL, MVCC, Connection Pooling, Backpressure และ Consensus"
+  />
+</Cards>

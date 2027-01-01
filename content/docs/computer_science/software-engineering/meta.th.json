@@ -1,0 +1,10 @@
+{
+  "title": "วิศวกรรมซอฟต์แวร์ (SE)",
+  "pages": [
+    "index",
+    "se",
+    "oop",
+    "fp",
+    "design-pattern"
+  ]
+}

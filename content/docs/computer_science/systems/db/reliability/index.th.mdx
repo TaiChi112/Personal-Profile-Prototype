@@ -1,50 +1,52 @@
 ---
-title: "Database Reliability"
-description: "Strategies for data integrity, backups, and preventing data loss."
+title: "ACID, Isolation Levels และ Reliability"
+description: "อธิบายคุณสมบัติ ACID เปรียบเทียบระดับ Transaction Isolation กับ Read Phenomena (Dirty, Non-Repeatable, Phantom) รวมถึงพื้นฐาน Replication และ Backup"
 ---
 
-# Database Reliability
+import { Callout } from 'fumadocs-ui/components/callout';
 
-Database Reliability คือการสร้างความมั่นใจว่าข้อมูลจะถูกจัดเก็บอย่างปลอดภัย ไม่สูญหาย และระบบสามารถฟื้นตัวจากเหตุการณ์ไม่คาดฝันได้เสมอ (Handling failures)
+## แนวคิดหลัก (Core Concepts)
 
-## Cheat Sheet: Core Reliability Concepts
+- **ACID Guarantees:** **Atomicity** (สำเร็จทั้งหมดหรือยกเลิกทั้งหมด), **Consistency** (คง Invariant/Constraint เสมอ), **Isolation** (ธุรกรรมขนานไม่รบกวนผลลัพธ์กัน) และ **Durability** (Commit แล้วไม่สูญหายแม้ไฟดับ — อาศัย **WAL + `fsync`**)
+- **Read Phenomena:** ความผิดปกติเมื่อรัน Transaction พร้อมกัน ได้แก่ **Dirty Read**, **Non-Repeatable Read**, **Phantom Read** และ **Write Skew**
+- **MVCC (Multi-Version Concurrency Control):** PostgreSQL ใช้การเก็บหลายเวอร์ชันของแถวข้อมูล ทำให้ **Readers ไม่บล็อก Writers และ Writers ไม่บล็อก Readers**
+- **Replication & Backup:** **Replication** ช่วยเรื่อง High Availability และ Read Scaling แต่ **ไม่สามารถป้องกันความผิดพลาดเชิงตรรกะ** (เช่น `DROP TABLE`) จึงต้องมี **Point-in-Time Recovery (PITR)** และ Backup แยกอิสระเสมอ
 
-| Concept | Description |
-|---|---|
-| **Data Durability** | การรับประกันว่าเมื่อข้อมูลถูกบันทึกสำเร็จ (Commit) ข้อมูลนั้นจะคงอยู่ถาวร แม้ระบบจะล่มหรือไฟฟ้าดับ |
-| **Backups** | การทำสำเนาข้อมูลตามช่วงเวลา (Snapshot) เพื่อใช้สำหรับการกู้คืน (Recovery) เมื่อเกิดข้อผิดพลาดร้ายแรง |
-| **Replication** | การทำสำเนาข้อมูลไปยัง Database server อื่นแบบเรียลไทม์ (หรือเกือบเรียลไทม์) เพื่อเพิ่ม Availability |
-| **Handling Failures** | กระบวนการรับมือและฟื้นฟูระบบจากเหตุขัดข้อง เช่น Server crash, Network partition |
+## สถาปัตยกรรมและกลไกการทำงาน
 
-## Practical Examples
-
-### 1. Data Durability via Write-Ahead Logging (WAL)
-**Scenario**: ระบบประมวลผลการสั่งซื้อสินค้า
-**How it works**: ก่อนที่ Database จะเขียนข้อมูลลง Data file โดยตรง ระบบจะบันทึกรายละเอียดของการเปลี่ยนแปลงลงใน Write-Ahead Log (WAL) ก่อน หากเกิดไฟดับระหว่างที่กำลังบันทึกข้อมูล เมื่อระบบกลับมาทำงาน Database จะอ่าน WAL เพื่อทำซ้ำ (Redo) การกระทำที่ยังไม่เสร็จสมบูรณ์ ทำให้มั่นใจได้ว่า Data durability จะไม่ถูกทำลาย
-
-### 2. Backups Strategy (3-2-1 Rule)
-**Scenario**: การปกป้องข้อมูลระดับองค์กรจากการโจมตีหรืออุบัติเหตุ
-**Practice**: 
-- มีข้อมูล **3** Copies (1 ข้อมูลหลัก + 2 Backups)
-- จัดเก็บใน **2** Storage types ที่แตกต่างกัน (เช่น Local disk และ Cloud storage)
-- จัดเก็บ **1** Copy ไว้ใน Offsite location
-*Example*: การตั้งค่า Automated nightly backups ไปยัง Amazon S3 และมี Point-in-Time Recovery (PITR) เพื่อให้สามารถย้อนกลับไปช่วงเวลาใดก็ได้ใน 7 วันที่ผ่านมา
-
-### 3. Replication for High Availability
-**Scenario**: แอปพลิเคชันมีผู้ใช้งานทั่วประเทศ ไม่สามารถยอมรับการเกิด Downtime ได้
-**Practice**: ตั้งค่า Primary-Replica architecture
-- **Primary Node**: รับหน้าที่จัดการ Write transactions ทั้งหมด
-- **Replica Nodes**: คัดลอกข้อมูลจาก Primary อย่างต่อเนื่อง และรับหน้าที่ Read queries
-*Failure Handling*: หาก Primary node หยุดทำงาน ระบบจะทำการ Promoting หนึ่งใน Replica node ขึ้นมาเป็น Primary ทันที (Automatic Failover) เพื่อให้ระบบทำงานต่อไปได้โดยไม่มีผลกระทบต่อผู้ใช้งาน
-
-### 4. Handling Failures in Application Logic
-**Scenario**: การโอนเงินข้ามบัญชี
-**Practice**: ใช้ Database Transactions (ACID) เพื่อให้มั่นใจใน Data integrity
-```sql
-BEGIN;
-UPDATE accounts SET balance = balance - 1000 WHERE user_id = 1;
--- If the application crashes here, the entire transaction is safely rolled back.
-UPDATE accounts SET balance = balance + 1000 WHERE user_id = 2;
-COMMIT;
+```mermaid
+flowchart LR
+  Primary[("Primary DB\n(Writes + WAL)")] -->|"Streaming Replication"| Replica[("Read Replica\n(Reads / Failover)")]
+  Primary -->|"Archive WAL segments"| Backup[("Object Storage\n(PITR Backup)")]
 ```
-การจัดการ Failure ในระดับ Code ควรมีการทำ Retry Mechanism อย่างเหมาะสม และมีการ Log ข้อผิดพลาดเพื่อให้ Engineer สามารถตรวจสอบได้ทันที
+
+## ตารางเปรียบเทียบและข้อมูลอ้างอิง
+
+| Isolation Level | Dirty Read | Non-Repeatable Read | Phantom Read | หมายเหตุ |
+| :--- | :---: | :---: | :---: | :--- |
+| **Read Uncommitted** | อาจเกิด | อาจเกิด | อาจเกิด | ไม่รองรับจริงใน PostgreSQL (ทำงานเท่า Read Committed) |
+| **Read Committed** (Default PG) | ป้องกัน | อาจเกิด | อาจเกิด | ค่าเริ่มต้นที่สมดุลสำหรับเว็บแอปทั่วไป |
+| **Repeatable Read** (Default MySQL) | ป้องกัน | ป้องกัน | ป้องกัน (ใน PG) | อาจพบ `40001` Serialization failure เมื่อแก้แถวชนกัน |
+| **Serializable** | ป้องกัน | ป้องกัน | ป้องกัน | เข้มงวดสูงสุด (ต้องมี Retry loop ในฝั่งแอป) |
+
+## ข้อพิจารณาในระบบ Production
+
+<Callout type="warn" title="Read-After-Write Consistency บน Read Replica และ Backup Restore Test">
+  1. **Replication Lag:** หลังเขียนข้อมูลลง Primary แล้ว หากอ่านทันทีจาก Async Read Replica ผู้ใช้อาจยังไม่เห็นข้อมูลล่าสุด จึงควรกำหนดให้เส้นทางสำคัญอ่านจาก Primary หรือใช้ read-your-writes routing  
+  2. **Backup ที่ไม่เคยทดสอบกู้คืน:** ต้องซ้อม **Restore / PITR Drill** เป็นระยะเพื่อยืนยันค่า **RPO** (ข้อมูลสูญหายได้สูงสุดเท่าไร) และ **RTO** (เวลาที่ใช้กู้คืนระบบ)
+</Callout>
+
+## คำถามทบทวนความเข้าใจ
+
+1. **คำถาม:** **Non-Repeatable Read** และ **Phantom Read** แตกต่างกันอย่างไร
+   - **คำตอบ:** **Non-Repeatable Read** คืออ่าน **แถวเดิม** สองครั้งแล้วได้ค่าต่างกัน (ถูก UPDATE) ส่วน **Phantom Read** คือรัน **Query เดิม** สองครั้งแล้วได้จำนวนแถวเปลี่ยนไป (มี INSERT/DELETE แทรก)
+2. **คำถาม:** เหตุใด PostgreSQL จึงจัดการ Concurrency สูงได้ดีด้วย **MVCC**
+   - **คำตอบ:** เนื่องจากเก็บหลายเวอร์ชันของแถวข้อมูล ทำให้คำสั่งอ่าน (`SELECT`) มองเห็น Snapshot ที่สอดคล้องกันโดยไม่ต้องถือ Read Lock ขัดขวางคำสั่งเขียน
+3. **คำถาม:** **`RPO`** และ **`RTO`** ต่างกันอย่างไรในแผน Disaster Recovery
+   - **คำตอบ:** **`RPO` (Recovery Point Objective)** คือปริมาณข้อมูลสูญหายสูงสุดที่ยอมรับได้ (วัดเป็นเวลา เช่น 5 นาที) ส่วน **`RTO` (Recovery Time Objective)** คือระยะเวลาที่ยอมรับได้ในการกู้ระบบให้กลับมาให้บริการ
+
+## หัวข้อที่เกี่ยวข้อง
+
+- [Lab: Ghost Read](/th/docs/computer_science/systems/db/labs/ghost-read)
+- [WAL, MVCC และ Storage Engine](/th/docs/computer_science/systems/db-distributed-bridge/wal-mvcc-storage-engine)
+- [Deadlock และการกู้คืนระบบ (OS)](/th/docs/computer_science/systems/os/deadlock)

@@ -1,13 +1,49 @@
 ---
-title: "วิศวกรรมซอฟต์แวร์ (Software Engineering)"
-description: "ภาพรวมของกระบวนทัศน์และหลักการวิศวกรรมซอฟต์แวร์"
+title: "Software Engineering"
+description: "เอกสารอ้างอิงพื้นฐานวิศวกรรมซอฟต์แวร์ ครอบคลุมกระบวนการ SDLC/Testing/CI-CD, OOP และ SOLID, Functional Programming และ Design Patterns"
 ---
 
-import { Terminal, Box, FunctionSquare, Blocks } from 'lucide-react';
+import { Callout } from 'fumadocs-ui/components/callout';
+import { Boxes, Code2, GitMerge, Layers } from 'lucide-react';
+
+<Callout title="เอกสารอ้างอิงพื้นฐาน (Process -> Paradigms -> Patterns)" type="info">
+  เนื้อหาในหมวดนี้รวบรวมหลักการออกแบบซอฟต์แวร์ การเขียนโปรแกรมเชิงวัตถุและเชิงฟังก์ชัน ตลอดจนรูปแบบการออกแบบมาตรฐานที่ใช้ดูแลรักษาระบบในระยะยาว
+</Callout>
+
+## ลำดับการศึกษาที่แนะนำ
+
+```mermaid
+flowchart LR
+  A["1. Software Engineering (SDLC/Testing)"] --> B["2. OOP & SOLID"]
+  B --> C["3. Functional Programming"]
+  C --> D["4. Design Patterns (GoF)"]
+```
+
+## หัวข้อทั้งหมด
 
 <Cards>
-  <Card href="/th/docs/computer_science/software-engineering/se" title="Software Engineering (SE)" icon={<Terminal />} description="หลักการพัฒนาซอฟต์แวร์ SDLC และ Agile" />
-  <Card href="/th/docs/computer_science/software-engineering/oop" title="Object-Oriented Programming (OOP)" icon={<Box />} description="การเขียนโปรแกรมเชิงวัตถุ การสืบทอด และความหลากหลาย" />
-  <Card href="/th/docs/computer_science/software-engineering/fp" title="Functional Programming (FP)" icon={<FunctionSquare />} description="ฟังก์ชันที่ไม่มีผลข้างเคียง และข้อมูลที่ไม่สามารถเปลี่ยนแปลงได้" />
-  <Card href="/th/docs/computer_science/software-engineering/design-pattern" title="Design Patterns" icon={<Blocks />} description="รูปแบบการออกแบบและการแก้ปัญหาทางสถาปัตยกรรมซอฟต์แวร์" />
+  <Card
+    href="/th/docs/computer_science/software-engineering/se"
+    title="1. กระบวนการวิศวกรรมซอฟต์แวร์ (SE)"
+    icon={<GitMerge />}
+    description="SDLC, Testing Pyramid, CI/CD, Observability และ Technical Debt"
+  />
+  <Card
+    href="/th/docs/computer_science/software-engineering/oop"
+    title="2. OOP และหลักการ SOLID"
+    icon={<Boxes />}
+    description="Encapsulation, Polymorphism, SOLID และ Composition over Inheritance"
+  />
+  <Card
+    href="/th/docs/computer_science/software-engineering/fp"
+    title="3. Functional Programming (FP)"
+    icon={<Code2 />}
+    description="Pure Functions, Immutability, Higher-Order Functions และ Result Type"
+  />
+  <Card
+    href="/th/docs/computer_science/software-engineering/design-pattern"
+    title="4. Design Patterns (GoF)"
+    icon={<Layers />}
+    description="Creational, Structural และ Behavioral Patterns พร้อมกรณีใช้งานจริง"
+  />
 </Cards>

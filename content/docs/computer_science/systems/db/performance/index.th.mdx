@@ -1,60 +1,56 @@
 ---
-title: "Database Performance"
-description: "Query optimization, indexing, and measuring before optimizing."
+title: "ประสิทธิภาพ Query และ Indexing"
+description: "อธิบายโครงสร้าง Index (B+Tree, GIN, Composite), การวิเคราะห์แผนการทำงานด้วย EXPLAIN ANALYZE, การป้องกัน N+1 Query และหลักการ Pagination"
 ---
 
-# Database Performance
+import { Callout } from 'fumadocs-ui/components/callout';
 
-Database Performance คือการบริหารจัดการทรัพยากรเพื่อให้ระบบสามารถดึงและบันทึกข้อมูลได้อย่างรวดเร็ว รองรับปริมาณการใช้งานที่เพิ่มขึ้น โดยไม่ส่งผลกระทบต่อ User experience
+## แนวคิดหลัก (Core Concepts)
 
-## Cheat Sheet: Core Performance Concepts
+- **Index** คือโครงสร้างข้อมูลเสริมที่ช่วยเร่งความเร็วในการอ่าน (`O(log n)`) แต่มีต้นทุน **เพิ่มพื้นที่จัดเก็บและทำให้การเขียน (`INSERT`/`UPDATE`/`DELETE`) ช้าลง**
+- **Leftmost Prefix Rule (Composite Index):** Index `(a, b, c)` เร่งความเร็วให้กับเงื่อนไข `(a)`, `(a, b)` และ `(a, b, c)` ได้ แต่ไม่สามารถใช้ได้อย่างเต็มประสิทธิภาพหากกรองเฉพาะ `(b)` หรือ `(c)`
+- **`EXPLAIN (ANALYZE, BUFFERS)`:** เครื่องมือสำคัญที่สุดสำหรับตรวจสอบว่าฐานข้อมูลเลือกใช้ **`Index Scan`**, **`Index Only Scan`** หรือ **`Seq Scan`** และอ่าน Page จาก Cache/Disk กี่ครั้ง
+- **Cursor / Keyset Pagination** มีประสิทธิภาพคงที่ `O(log n)` แม้เปิดหน้าลึก ต่างจาก **`OFFSET 100000`** ที่ต้องสแกนแล้วทิ้งข้อมูลแสนแถวก่อนคืนผลลัพธ์
 
-| Concept | Description |
-|---|---|
-| **Query Optimization** | การปรับปรุงคำสั่ง SQL (หรือ ORM query) เพื่อให้ Database ทำงานน้อยที่สุดในการค้นหาผลลัพธ์ที่ต้องการ |
-| **Caching** | การจัดเก็บผลลัพธ์ของ Query ที่ใช้บ่อยหรือข้อมูลที่เปลี่ยนแปลงน้อย ไว้ในระบบที่มีความเร็วสูง (เช่น In-memory database) |
-| **Connection Pooling** | การสร้างและจัดการกลุ่มของ Database connections ไว้ล่วงหน้า เพื่อลด Overhead ในการสร้าง Connection ใหม่ทุกครั้งที่มี Request |
+## สถาปัตยกรรมและกลไกการทำงาน
 
-## Practical Examples
-
-### 1. Query Optimization with Indexing
-**Scenario**: ตาราง `users` มีข้อมูล 10 ล้านเรคคอร์ด การค้นหาผู้ใช้ด้วยอีเมลใช้เวลามากกว่า 3 วินาที
-**Practice**: การใช้คำสั่ง `EXPLAIN` หรือ `EXPLAIN ANALYZE` จะพบว่า Database กำลังทำ Sequential Scan (สแกนทุกแถว)
-*Solution*: สร้าง Index บนคอลัมน์ `email`
-```sql
-CREATE INDEX idx_users_email ON users(email);
+```mermaid
+flowchart LR
+  SQL["SQL Query"] --> Parse["Parser & Analyzer"]
+  Parse --> Plan["Query Planner\n(Cost-based Optimization)"]
+  Plan --> S1["Seq Scan (full table)"]
+  Plan --> S2["B+Tree Index Scan (selective)"]
+  Plan --> S3["Index-Only Scan (covering index)"]
 ```
-หลังจากสร้าง Index Database จะสามารถค้นหาข้อมูลผ่าน B-Tree structure ลดเวลาการค้นหาจากระดับวินาทีเหลือเพียงเสี้ยวของมิลลิวินาที (Index Scan)
 
-### 2. Caching Expensive Queries
-**Scenario**: Dashboard ของระบบต้องแสดงผลสรุปยอดขายรายวัน ซึ่งเป็น Query ที่มีการคำนวณซับซ้อน (Aggregations) และใช้เวลาทำงาน 5 วินาที
-**Practice**: แทนที่จะให้ Database คำนวณใหม่ทุกครั้งที่มีผู้ใช้เปิด Dashboard เราสามารถนำ Redis มาประยุกต์ใช้เพื่อทำ Caching
-*Workflow*:
-1. Application ตรวจสอบว่ามีข้อมูลยอดขายใน Redis หรือไม่
-2. หากมี (Cache Hit): ส่งข้อมูลให้ผู้ใช้ทันที
-3. หากไม่มี (Cache Miss): ส่ง Query ไปยัง Database, นำผลลัพธ์ที่ได้ไปจัดเก็บใน Redis (กำหนด Time-To-Live หรือ TTL เช่น 10 นาที), และส่งข้อมูลให้ผู้ใช้
-*Result*: ระบบสามารถรองรับผู้ใช้งานพร้อมกันได้จำนวนมากโดยไม่สร้างโหลดให้ Database
+## ตารางเปรียบเทียบและข้อมูลอ้างอิง
 
-### 3. Connection Pooling for High Concurrency
-**Scenario**: แอปพลิเคชันมี Traffic สูงขึ้นอย่างฉับพลัน (Spike) ทำให้ระบบแสดงข้อความ Error "Too many connections"
-**Practice**: Database ส่วนใหญ่มีข้อจำกัดในการรองรับ Concurrent connections การสร้าง Connection ใหม่มี Overhead สูงในระดับ Network และ Authentication
-*Solution*: นำ Connection Pooler (เช่น PgBouncer สำหรับ PostgreSQL) มาคั่นกลางระหว่าง Application และ Database
-- Application จะทำการเชื่อมต่อไปยัง Connection Pool
-- Connection Pool จะบริหารจัดการและหมุนเวียน (Reuse) Connection จริงที่มีต่อ Database
-- เมื่อมีการส่ง Request จำนวนมากเกินกว่าที่ตั้งไว้ Request เหล่านั้นจะถูกจัดคิวรอ (Queue) แทนที่จะทำให้ Database ทำงานหนักจนล่ม
+| ประเภท Index (PostgreSQL) | รูปแบบเงื่อนไขที่รองรับ | กรณีใช้งานหลัก |
+| :--- | :--- | :--- |
+| **B+Tree (ค่าเริ่มต้น)** | `=`, `<`, `>`, `BETWEEN`, `ORDER BY`, prefix `LIKE` | Primary Key, Foreign Key, Timestamp |
+| **GIN** | `@>`, `&&`, Full-Text (`@@`) | `JSONB`, Array, Full-Text Search |
+| **BRIN** | ช่วงข้อมูลเรียงตามเวลา | ตาราง Log/Time-series ขนาดใหญ่มาก (Index เล็กมาก) |
+| **Partial Index** | เฉพาะแถวที่ตรง `WHERE` | เช่น `WHERE status = 'pending'` |
+| **Covering Index (`INCLUDE`)** | คืนค่าได้โดยไม่กลับไปอ่าน Heap | เร่ง `Index-Only Scan` |
 
-### 4. Avoiding N+1 Query Problem
-**Scenario**: การแสดงรายการบทความพร้อมชื่อผู้เขียนผ่าน ORM
-**Practice**: การดึงข้อมูลผิดวิธีอาจทำให้เกิดคำสั่ง SQL จำนวนมาก
-*Bad Practice (N+1)*:
-```javascript
-const posts = await Post.find(); // 1 Query
-for (let post of posts) {
-  const author = await User.findById(post.authorId); // N Queries
-}
-```
-*Good Practice (Eager Loading / Joins)*:
-```javascript
-const posts = await Post.find().populate('author'); // 1 Optimized Query
-```
-การปรับ Query Shape ด้วย Join หรือ Eager loading ช่วยลดระยะเวลาที่ระบบต้องติดต่อกับ Database ได้อย่างมีนัยสำคัญ
+## ข้อพิจารณาในระบบ Production
+
+<Callout type="warn" title="N+1 Query และการห่อคอลัมน์ด้วยฟังก์ชันใน WHERE">
+  1. **N+1 Query:** การดึงรายการแม่ 1 ครั้งแล้ววนลูปยิง Query ลูก N ครั้งทำให้ Latency พุ่งตามจำนวนแถว ควรใช้ `JOIN`, `IN (...)` หรือ DataLoader เพื่อรวมเป็น batch  
+  2. **Non-Sargable Predicate:** การเขียน `WHERE LOWER(email) = $1` หรือ `WHERE DATE(created_at) = '2026-01-01'` จะทำให้ฐานข้อมูล **ไม่สามารถใช้ B+Tree Index ปกติได้** ควรใช้ช่วงเวลา (`>=` และ `<`) หรือสร้าง Expression Index
+</Callout>
+
+## คำถามทบทวนความเข้าใจ
+
+1. **คำถาม:** หากสร้าง Composite Index บน `(tenant_id, created_at)` คำสั่ง `WHERE created_at > now() - interval '7 days'` เพียงอย่างเดียวจะใช้ Index นี้ได้อย่างมีประสิทธิภาพหรือไม่
+   - **คำตอบ:** **ไม่ได้อย่างเต็มประสิทธิภาพ** เนื่องจากขัดกับ **Leftmost Prefix Rule** (ไม่ได้ระบุเงื่อนไขบน `tenant_id` ซึ่งอยู่คอลัมน์แรก)
+2. **คำถาม:** **Cursor (Keyset) Pagination** เหนือกว่า **`OFFSET` Pagination** อย่างไรสำหรับตารางขนาดใหญ่
+   - **คำตอบ:** Cursor Pagination กระโดดไปยังตำแหน่งเริ่มต้นผ่าน Index โดยตรง (`WHERE id > $cursor LIMIT 20`) ทำให้ความเร็วคงที่แม้ข้อมูลจะอยู่หน้าลึกมาก
+3. **คำถาม:** เหตุใดการสร้าง Index ให้ทุกคอลัมน์ในตารางจึงเป็นแนวทางที่ไม่เหมาะสม
+   - **คำตอบ:** เพราะทุก `INSERT`/`UPDATE`/`DELETE` ต้องอัปเดต Index ทั้งหมดด้วย ทำให้ Throughput การเขียนลดลงและสิ้นเปลืองทั้ง RAM และพื้นที่ดิสก์
+
+## หัวข้อที่เกี่ยวข้อง
+
+- [Trees, Heaps, Tries และ Union-Find (DSA)](/th/docs/computer_science/foundations/dsa/trees-heaps-graphs)
+- [Connection Pooling และ Backpressure](/th/docs/computer_science/systems/db-distributed-bridge/connection-pooling-backpressure)
+- [ACID, Isolation Levels และ Reliability](/th/docs/computer_science/systems/db/reliability)

@@ -1,37 +1,49 @@
 ---
-title: "Adapter Pattern"
-description: "Learn about the Adapter design pattern in software development."
+title: "Adapter Pattern (Structural)"
+description: "อธิบายโครงสร้างและการประยุกต์ใช้ Adapter Pattern เพื่อเชื่อมโยง interface ภายนอกที่แตกต่างกันเข้ากับสัญญามาตรฐานภายในระบบ"
 ---
 
 import { Callout } from 'fumadocs-ui/components/callout';
 
+## แนวคิดหลัก (Core Concepts)
 
-<Callout title="Warning" type="warning">
-This article is a work in progress and may contain incomplete information or inaccuracies. Please verify details from reliable sources.
-</Callout>
-## Definition
-The Adapter Pattern is a structural design pattern that allows objects with incompatible interfaces to work together. It acts as a bridge between two incompatible interfaces by wrapping one interface with another.
+- **Adapter Pattern** ทำหน้าที่เป็นตัวกลางแปลง interface ของไลบรารีหรือบริการภายนอก (Adaptee) ให้ตรงกับ interface ที่โค้ดภายในระบบคาดหวัง (Target)
+- ช่วย **ป้องกัน Vendor Lock-in** และลดผลกระทบเมื่อเปลี่ยนผู้ให้บริการ (เช่น เปลี่ยน Payment Gateway, Object Storage หรือ LLM Provider)
+- สอดคล้องกับ **Open/Closed Principle (OCP)** และ **Dependency Inversion Principle (DIP)**
+
+## สถาปัตยกรรมและกลไกการทำงาน
 
 ```mermaid
-classDiagram
-    direction LR
-    class ModernLogger {
-        <<Target>>
-        +log(message)
-    }
-    class LegacyDatabaseLogger {
-        <<Adaptee>>
-        +logOldSystem(text)
-    }
-    class LogAdapter {
-        <<Adapter>>
-        +log(message)
-    }
-    class Application {
-        <<Client>>
-    }
-    
-    ModernLogger <|-- LogAdapter
-    LogAdapter --> LegacyDatabaseLogger : "adapts"
-    Application --> ModernLogger : "uses"
+flowchart LR
+  Client["App Service"] --> Target["Target Interface\n(StorageAdapter)"]
+  Target <|.. Adapter["S3StorageAdapter"]
+  Adapter --> Legacy["External SDK\n(AWS S3 / Cloudflare R2)"]
 ```
+
+## ตารางเปรียบเทียบและข้อมูลอ้างอิง
+
+| รูปแบบใกล้เคียง | วัตถุประสงค์หลัก |
+| :--- | :--- |
+| **Adapter** | แปลง interface **ที่มีอยู่แล้ว** ให้เข้ากันได้กับสัญญาที่ต้องการ |
+| **Facade** | สร้าง interface ใหม่ที่ **เรียบง่ายกว่า** ครอบระบบย่อยหลายส่วน |
+| **Decorator** | เพิ่มพฤติกรรมใหม่ (เช่น Retry, Logging) โดย **คง interface เดิม** |
+
+## ข้อพิจารณาในระบบ Production
+
+<Callout type="info" title="Boundary Adapter สำหรับ Third-Party SDK">
+  ไม่ควรนำ type หรือ exception ของ SDK ภายนอกรั่วเข้าไปทั่ว Business Logic การสร้าง **Adapter บางๆ ที่ขอบเขตระบบ** จะช่วยให้เปลี่ยนผู้ให้บริการ เขียน mock test และจัดการ Error Mapping (เช่น `429`/`503`) ได้จากจุดเดียว
+</Callout>
+
+## คำถามทบทวนความเข้าใจ
+
+1. **คำถาม:** **Adapter** และ **Facade** แตกต่างกันอย่างไรในด้านเป้าหมายการออกแบบ
+   - **คำตอบ:** **Adapter** มุ่งแปลง interface เดิมให้ตรงกับสัญญาที่ระบบต้องการ ส่วน **Facade** มุ่งลดความซับซ้อนโดยรวมหลายระบบย่อยไว้หลังจุดเรียกเดียว
+2. **คำถาม:** การใช้ Adapter ครอบ Third-Party SDK ช่วยเรื่องการทดสอบอย่างไร
+   - **คำตอบ:** ทำให้สามารถสลับใช้ In-Memory Mock Adapter ใน Unit Test ได้โดยไม่ต้องเรียกเครือข่ายหรือบริการภายนอกจริง
+3. **คำถาม:** Adapter Pattern ช่วยลดผลกระทบจากการเปลี่ยนแปลงใดมากที่สุด
+   - **คำตอบ:** การเปลี่ยนเวอร์ชัน SDK หรือการย้ายผู้ให้บริการภายนอก โดยจำกัดการแก้ไขโค้ดไว้เฉพาะไฟล์ Adapter เท่านั้น
+
+## หัวข้อที่เกี่ยวข้อง
+
+- [Design Patterns (GoF)](/th/docs/computer_science/software-engineering/design-pattern)
+- [OOP และหลักการ SOLID](/th/docs/computer_science/software-engineering/oop)

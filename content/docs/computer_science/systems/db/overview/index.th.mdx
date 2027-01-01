@@ -1,0 +1,53 @@
+---
+title: "ภาพรวมฐานข้อมูล: OLTP, OLAP, SQL/NoSQL และ CAP"
+description: "เปรียบเทียบภาระงาน OLTP กับ OLAP จำแนกกลุ่มฐานข้อมูล Relational และ NoSQL รวมถึงข้อแลกเปลี่ยนตามทฤษฎีบท CAP และ PACELC"
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+
+## แนวคิดหลัก (Core Concepts)
+
+- **OLTP (Online Transaction Processing):** เน้นการอ่าน/เขียนแถวข้อมูลขนาดเล็กแบบเรียลไทม์ด้วยความหน่วงต่ำและความถูกต้องสูง (Row-oriented เช่น PostgreSQL, MySQL)
+- **OLAP (Online Analytical Processing):** เน้นการสืบค้นและรวมกลุ่มข้อมูลจำนวนมาก (Aggregation) เพื่อการวิเคราะห์ (Column-oriented เช่น ClickHouse, BigQuery, DuckDB)
+- **Relational vs NoSQL:** ไม่มีฐานข้อมูลใดเหมาะสมกับทุกงาน ต้องเลือกตาม **Access Pattern**, **Consistency Requirement** และ **Scale Characteristics**
+- **CAP และ PACELC:** เมื่อเกิด Network Partition (`P`) ระบบกระจายศูนย์ต้องเลือกระหว่าง **Consistency (`C`)** หรือ **Availability (`A`)** และในสภาวะปกติ (`E`) ต้องชั่งน้ำหนักระหว่าง **Latency (`L`)** กับ **Consistency (`C`)**
+
+## สถาปัตยกรรมและกลไกการทำงาน
+
+```mermaid
+flowchart LR
+  App["Application"] --> OLTP[("OLTP (Row-store)\nPostgreSQL / MySQL")]
+  OLTP -->|"CDC / ETL Pipeline"| OLAP[("OLAP (Column-store)\nClickHouse / BigQuery")]
+  App -.-> Cache[("In-Memory KV\nRedis")]
+```
+
+## ตารางเปรียบเทียบและข้อมูลอ้างอิง
+
+| ประเภทฐานข้อมูล | โมเดลข้อมูล | จุดเด่น | ตัวอย่าง |
+| :--- | :--- | :--- | :--- |
+| **Relational (RDBMS)** | ตาราง + ความสัมพันธ์ + SQL | ACID แข็งแกร่ง, Join และ Query ยืดหยุ่น | PostgreSQL, MySQL |
+| **Key-Value** | `key -> value` | ความหน่วงต่ำมาก (ระดับ sub-ms) | Redis, DynamoDB |
+| **Document** | JSON / BSON | Schema ยืดหยุ่น, เก็บ nested object | MongoDB, Firestore |
+| **Wide-Column** | Partition + Clustering key | Write Throughput สูงมากแบบกระจาย | Cassandra, ScyllaDB |
+| **Graph** | Nodes + Edges | Traverse ความสัมพันธ์หลายชั้น | Neo4j |
+| **Vector** | High-dim Embeddings | Semantic / ANN Similarity Search | pgvector, Qdrant |
+
+## ข้อพิจารณาในระบบ Production
+
+<Callout type="info" title="PostgreSQL เป็น Default ที่คุ้มค่าที่สุดก่อนแยกหลายฐานข้อมูล">
+  ในระบบขนาดเล็กถึงกลาง การเริ่มด้วย **PostgreSQL เพียงตัวเดียว** (รองรับทั้ง Relational, JSONB, Full-Text Search และ `pgvector`) ลดความซับซ้อนในการซิงก์ข้อมูลและรักษา Consistency ได้ง่ายกว่า Polyglot Persistence ควรแยกฐานข้อมูลเฉพาะเมื่อวัดพบคอขวดจริง
+</Callout>
+
+## คำถามทบทวนความเข้าใจ
+
+1. **คำถาม:** เหตุใดฐานข้อมูล **Column-Oriented (OLAP)** จึงเร็วกว่า **Row-Oriented (OLTP)** เมื่อคำนวณ `SUM(amount)` จากข้อมูล 100 ล้านแถว
+   - **คำตอบ:** เพราะอ่านเฉพาะ **คอลัมน์ `amount`** จากดิสก์โดยไม่ต้องโหลดคอลัมน์อื่นทั้งหมด และบีบอัดข้อมูลชนิดเดียวกันได้มีประสิทธิภาพสูงกว่า
+2. **คำถาม:** ตามทฤษฎีบท **CAP** หากเกิด Network Partition ระบบสามารถเลือกครบทั้ง Consistency และ Availability พร้อมกันได้หรือไม่
+   - **คำตอบ:** **ไม่ได้** ต้องเลือกระหว่างคืนค่าข้อมูลที่สอดคล้องกัน (ปฏิเสธคำขอบางส่วน = `CP`) หรือให้บริการต่อได้แต่เสี่ยงข้อมูลไม่ตรงกันชั่วคราว (`AP`)
+3. **คำถาม:** `PACELC` เพิ่มมุมมองใดจาก `CAP`
+   - **คำตอบ:** เพิ่มข้อพิจารณาในสภาวะปกติเมื่อ **ไม่มี** Network Partition (`Else`): ระบบยังต้องเลือกระหว่าง **Latency (`L`)** กับ **Consistency (`C`)**
+
+## หัวข้อที่เกี่ยวข้อง
+
+- [รากฐานเชิงสัมพันธ์และ Normalization](/th/docs/computer_science/systems/db/foundations)
+- [Distributed Consensus และ Idempotency](/th/docs/computer_science/systems/db-distributed-bridge/distributed-consensus-idempotency)

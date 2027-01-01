@@ -1,0 +1,13 @@
+{
+  "title": "ระบบฐานข้อมูล (Database Systems)",
+  "pages": [
+    "index",
+    "overview",
+    "foundations",
+    "schema-design",
+    "performance",
+    "reliability",
+    "agentic-applications",
+    "labs"
+  ]
+}

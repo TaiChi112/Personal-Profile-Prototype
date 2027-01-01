@@ -1,39 +1,52 @@
 ---
-title: Software Engineering (SE)
-description: Cheat sheet for SDLC, Agile, Scrum, and CI/CD
+title: "กระบวนการวิศวกรรมซอฟต์แวร์ (SE)"
+description: "อธิบายวงจร SDLC พีระมิดการทดสอบ (Testing Pyramid) ไปป์ไลน์ CI/CD กลยุทธ์ Deployment และเสาหลักของ Observability"
 ---
 
-# Software Engineering (SE) Cheat Sheet
+import { Callout } from 'fumadocs-ui/components/callout';
 
-เอกสารนี้รวบรวม concept สำคัญใน Software Engineering รวมถึง SDLC, Agile, Scrum, และ CI/CD
+## แนวคิดหลัก (Core Concepts)
 
-## Software Development Life Cycle (SDLC)
+- **SDLC (Software Development Life Cycle):** วงจรการพัฒนาอย่างเป็นระบบตั้งแต่ Requirements -> Design -> Implementation -> Testing -> Deployment -> Operations & Monitoring
+- **Testing Pyramid:** แบ่งสัดส่วนการทดสอบให้ **Unit Tests** มีจำนวนมากที่สุด (เร็วและราคาถูก), **Integration Tests** ปานกลาง (ตรวจรอยต่อ DB/API) และ **E2E Tests** เท่าที่จำเป็น (ตรวจเส้นทางสำคัญของผู้ใช้)
+- **CI/CD Pipeline:** ตรวจสอบคุณภาพอัตโนมัติในทุก Pull Request (Lint -> Typecheck -> Test -> Build) และปรับใช้แบบลดความเสี่ยงด้วย Rolling, Blue-Green หรือ Canary Deployment
+- **Observability (3 เสาหลัก):** **Logs** (เหตุการณ์แบบมีโครงสร้าง), **Metrics** (ตัวเลขเชิงสถิติ เช่น Latency `p99`, Error Rate) และ **Traces** (ติดตามคำขอข้ามหลายบริการ)
 
-SDLC คือ process สำหรับการสร้าง software ที่มีคุณภาพสูง ประกอบด้วย phase หลัก:
-- **Requirement Analysis**: การรวบรวมและวิเคราะห์ requirement จาก stakeholder
-- **Design**: การออกแบบ system architecture และ software design
-- **Implementation (Coding)**: การเขียน code ตาม design specification
-- **Testing**: การทดสอบ software เพื่อหา bug และตรวจสอบว่าตรงตาม requirement
-- **Deployment**: การนำ software ไปติดตั้งใน production environment
-- **Maintenance**: การดูแลและแก้ไข bug รวมถึงการอัปเดต feature ใหม่
+## สถาปัตยกรรมและกลไกการทำงาน
 
-## Agile Methodology
+```mermaid
+flowchart LR
+  Commit["Git Push / PR"] --> CI["CI: Lint + Typecheck\n+ Unit/Integration Tests"]
+  CI --> Build["Artifact / Container Build"]
+  Build --> Deploy["CD: Canary / Rolling Deploy"]
+  Deploy --> Obs["Observability: Logs, Metrics, Traces\n+ Smoke Verification"]
+```
 
-Agile คือแนวทางการพัฒนา software ที่เน้นการทำงานแบบ iterative และ incremental
-- เน้นความร่วมมือใน team และกับ stakeholder
-- ตอบสนองต่อการเปลี่ยนแปลง requirement ได้อย่างรวดเร็ว
-- ส่งมอบ working software บ่อยครั้ง
+## ตารางเปรียบเทียบและข้อมูลอ้างอิง
 
-## Scrum Framework
+| กลยุทธ์ Deployment | วิธีทำงาน | ความเสี่ยง / ต้นทุน |
+| :--- | :--- | :--- |
+| **Rolling Update** | ค่อยๆ แทนที่อินสแตนซ์เดิมทีละส่วน | ต้นทุนต่ำ, ต้องระวัง backward compatibility |
+| **Blue-Green** | เตรียมชุดใหม่เต็มขนาดแล้วสลับทราฟฟิกทันที | Rollback เร็วมาก แต่ใช้ทรัพยากร 2 เท่าชั่วคราว |
+| **Canary Release** | ปล่อยทราฟฟิกส่วนน้อย (เช่น 5%) ให้เวอร์ชันใหม่ก่อน | ลดผลกระทบผู้ใช้จริงได้ดีที่สุดเมื่อมี Metrics ครบ |
 
-Scrum คือ framework ภายใต้ Agile สำหรับจัดการ complex project
-- **Roles**: Product Owner, Scrum Master, Developers
-- **Artifacts**: Product Backlog, Sprint Backlog, Increment
-- **Events**: Sprint, Sprint Planning, Daily Scrum, Sprint Review, Sprint Retrospective
+## ข้อพิจารณาในระบบ Production
 
-## Continuous Integration / Continuous Deployment (CI/CD)
+<Callout type="warn" title="Automated Rollback และความหมายของ SLI/SLO">
+  การปล่อยโค้ดโดยขาด Smoke Verification และตัวชี้วัด **SLI/SLO** (เช่น Latency `p95`, Error Rate `< 0.5%`) ทำให้ตรวจพบปัญหาช้ากว่าผู้ใช้จริง ควรออกแบบการเปลี่ยนแปลงฐานข้อมูลแบบย้อนกลับได้ (Backward-Compatible) และมีแผน Rollback ที่ทดสอบแล้วเสมอ
+</Callout>
 
-CI/CD คือ practice สำหรับการทำ automation ใน software release process
-- **Continuous Integration (CI)**: การรวม code จาก developer หลายคนเข้า shared repository บ่อยครั้ง พร้อมการรัน automated test
-- **Continuous Delivery (CD)**: การเตรียม code ให้อยู่ในสถานะที่พร้อม deploy สู่ production เสมอ
-- **Continuous Deployment (CD)**: การ deploy code สู่ production environment โดยอัตโนมัติเมื่อผ่าน test ทั้งหมด
+## คำถามทบทวนความเข้าใจ
+
+1. **คำถาม:** เหตุใด **Unit Test** จึงควรมีจำนวนมากกว่า **E2E Test** ตาม Testing Pyramid
+   - **คำตอบ:** เพราะ Unit Test รันได้เร็วมาก เสถียร (flaky ต่ำ) และชี้จุดผิดพลาดได้แม่นยำ ส่วน E2E Test ช้าและเปราะบางกว่าจึงควรใช้เฉพาะ critical user flows
+2. **คำถาม:** ความแตกต่างระหว่าง **Logs**, **Metrics** และ **Traces** คืออะไร
+   - **คำตอบ:** **Logs** บันทึกเหตุการณ์รายจุด, **Metrics** สรุปค่าสถิติตามช่วงเวลาสำหรับแจ้งเตือน และ **Traces** เชื่อมโยงลำดับเวลาของหนึ่งคำขอข้ามหลายบริการ
+3. **คำถาม:** **Canary Deployment** ช่วยลดความเสี่ยงในการปล่อยเวอร์ชันใหม่อย่างไร
+   - **คำตอบ:** จำกัดวงผลกระทบ (Blast Radius) ให้ผู้ใช้เพียงสัดส่วนเล็กน้อยในช่วงแรก หากพบข้อผิดพลาดสามารถหยุดและย้อนกลับได้ก่อนกระทบผู้ใช้ทั้งหมด
+
+## หัวข้อที่เกี่ยวข้อง
+
+- [Lab: Spaghetti Monster](/th/docs/computer_science/software-engineering/se/labs/spaghetti-monster)
+- [OOP และหลักการ SOLID](/th/docs/computer_science/software-engineering/oop)
+- [Design Patterns (GoF)](/th/docs/computer_science/software-engineering/design-pattern)

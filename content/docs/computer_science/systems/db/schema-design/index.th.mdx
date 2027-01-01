@@ -1,0 +1,51 @@
+---
+title: "การออกแบบ Schema และ Zero-Downtime Migration"
+description: "อธิบายข้อแลกเปลี่ยนระหว่าง Normalization กับ Denormalization กลยุทธ์เลือก Primary Key, Multi-Tenancy และรูปแบบ Expand-and-Contract Migration"
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+
+## แนวคิดหลัก (Core Concepts)
+
+- **Normalization เป็นค่าเริ่มต้น** สำหรับความถูกต้องของข้อมูล ส่วน **Denormalization** ใช้เฉพาะจุดที่วัดพบปัญหาความเร็วในการอ่านจริง (และต้องยอมรับภาระการซิงก์ข้อมูลตอนเขียน)
+- **การเลือก Primary Key:** `BIGSERIAL` / `BIGINT` (ขนาดเล็ก, Index Locality ดี) เทียบกับ **`UUIDv7`** (เรียงตามเวลา, ลด B+Tree fragmentation, ไม่เดาลำดับได้ง่าย) และ `UUIDv4` (สุ่มเต็มที่ แต่อาจเกิด Index fragmentation)
+- **Multi-Tenancy:** โดยทั่วไปเริ่มด้วย **Shared Schema + `workspace_id` / `tenant_id`** พร้อม Composite Index และ Row-Level Security (RLS) เพื่อแยกข้อมูลอย่างรัดกุม
+- **Zero-Downtime Migration (Expand & Contract):** แยกการเปลี่ยนโครงสร้างตารางเป็นหลายรอบ deploy เพื่อไม่ให้โค้ดเวอร์ชันเก่าและใหม่ขัดแย้งกันระหว่าง Rolling Update
+
+## สถาปัตยกรรมและกลไกการทำงาน
+
+```mermaid
+flowchart LR
+  S1["1. Expand\nAdd new nullable col"] --> S2["2. Dual-Write\nWrite old + new cols"]
+  S2 --> S3["3. Backfill\nMigrate old rows in batches"]
+  S3 --> S4["4. Switch Read\nRead from new col"]
+  S4 --> S5["5. Contract\nDrop old col safely"]
+```
+
+## ตารางเปรียบเทียบและข้อมูลอ้างอิง
+
+| แนวทาง Primary Key | ขนาด | การกระจาย B+Tree Insert | ความเหมาะสม |
+| :--- | :---: | :--- | :--- |
+| **`BIGINT` (Sequence)** | `8 bytes` | ต่อเนื่องท้ายต้นไม้ (เร็วสุด) | ตารางภายใน, ระวัง Enumeration ภายนอก |
+| **`UUIDv7`** | `16 bytes` | **ต่อเนื่องตามเวลา** | **มาตรฐานแนะนำ** สำหรับ Distributed Public ID |
+| **`UUIDv4`** | `16 bytes` | สุ่มทั่วต้นไม้ (Page split บ่อย) | ตารางขนาดเล็ก-กลางที่เน้นความเรียบง่าย |
+
+## ข้อพิจารณาในระบบ Production
+
+<Callout type="warn" title="หลีกเลี่ยง Locking Migration บนตารางขนาดใหญ่">
+  คำสั่งเช่น `ALTER TABLE ... RENAME COLUMN` หรือ `CREATE INDEX` แบบปกติ (ไม่ใส่ `CONCURRENTLY` บน PostgreSQL) อาจถือ Lock ที่บล็อกการอ่าน/เขียนของตารางทั้งตารางจนเกิด Downtime ควรใช้ **Expand-and-Contract** และ `CREATE INDEX CONCURRENTLY` พร้อมตั้ง `lock_timeout` เสมอ
+</Callout>
+
+## คำถามทบทวนความเข้าใจ
+
+1. **คำถาม:** เหตุใด **`UUIDv7`** จึงให้ประสิทธิภาพการ Insert บน B+Tree ดีกว่า **`UUIDv4`**
+   - **คำตอบ:** เพราะ `UUIDv7` มีส่วนหัวเป็น **Timestamp** ทำให้ข้อมูลใหม่เรียงต่อท้าย B+Tree Page ล่าสุด ลดการเกิด random page split และ cache miss
+2. **คำถาม:** เหตุใดการเปลี่ยนชื่อคอลัมน์ในระบบ Production จึงไม่ควรทำใน Deploy เดียว
+   - **คำตอบ:** เพราะระหว่าง Rolling Deployment จะมีโค้ดเวอร์ชันเก่าที่ยังอ้างอิงชื่อคอลัมน์เดิมทำงานควบคู่กัน ทำให้คำขอเกิด Error ทันทีหลังเปลี่ยนชื่อ
+3. **คำถาม:** สำหรับระบบ SaaS แบบ Shared Database เหตุใดจึงควรวาง **`workspace_id` / `tenant_id`** ไว้เป็นคอลัมน์แรกของ Composite Index
+   - **คำตอบ:** เพราะเกือบทุกคำขอถูกกรองด้วย `tenant_id` ทำให้ฐานข้อมูลจำกัดขอบเขตการสแกน B+Tree เฉพาะข้อมูลของ Tenant นั้นได้ทันที
+
+## หัวข้อที่เกี่ยวข้อง
+
+- [ประสิทธิภาพ Query และ Indexing](/th/docs/computer_science/systems/db/performance)
+- [รากฐานเชิงสัมพันธ์และ Normalization](/th/docs/computer_science/systems/db/foundations)

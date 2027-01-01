@@ -1,27 +1,52 @@
 ---
-title: Object-Oriented Programming (OOP)
-description: Cheat sheet for 4 Pillars of OOP and SOLID Principles
+title: "OOP และหลักการ SOLID"
+description: "อธิบายเสาหลักทั้ง 4 ของการเขียนโปรแกรมเชิงวัตถุ หลักการออกแบบ SOLID และแนวคิด Composition over Inheritance"
 ---
 
-# Object-Oriented Programming (OOP) Cheat Sheet
+import { Callout } from 'fumadocs-ui/components/callout';
 
-การเขียนโปรแกรมเชิงวัตถุ หรือ Object-Oriented Programming (OOP) อาศัยหลักการสำคัญและ practice ที่ช่วยให้ code จัดการได้ง่ายและยืดหยุ่น
+## แนวคิดหลัก (Core Concepts)
 
-## 4 Pillars of OOP
+- **4 เสาหลักของ OOP:** **Encapsulation** (ซ่อนสถานะภายในเปิดเฉพาะ interface), **Abstraction** (ซ่อนรายละเอียดซับซ้อน), **Inheritance** (สืบทอดพฤติกรรม) และ **Polymorphism** (วัตถุต่างชนิดตอบสนองต่อ interface เดียวกันได้)
+- **SOLID Principles:** แนวทางลดการผูกมัด (Low Coupling) และเพิ่มความชัดเจนของหน้าที่ (High Cohesion) เพื่อให้โค้ดขยายและทดสอบได้ง่าย
+- **Composition over Inheritance:** นิยมประกอบความสามารถจากคอมโพเนนต์ขนาดเล็กหรือ Interface แทนการสืบทอดลำดับชั้นลึกที่เปราะบาง (**Fragile Base Class Problem**)
 
-หลักการ 4 เสาหลักของ OOP ประกอบด้วย:
+## สถาปัตยกรรมและกลไกการทำงาน
 
-1. **Encapsulation**: การซ่อน internal state ของ object และบังคับให้การเข้าถึงข้อมูลผ่าน method (เช่น getter, setter) เท่านั้น เพื่อป้องกันการแก้ไขข้อมูลโดยไม่ตั้งใจ
-2. **Abstraction**: การซ่อน implementation detail ที่ซับซ้อน และเปิดเผยเฉพาะ interface หรือ function ที่จำเป็นต่อการใช้งาน
-3. **Inheritance**: การสร้าง class ใหม่ที่สืบทอด property และ method จาก existing class ช่วยให้สามารถ reuse code ได้
-4. **Polymorphism**: ความสามารถของ object ในการถูกปฏิบัติเสมือน object ของ parent class ทำให้สามารถใช้ interface เดียวกันสำหรับ data type ต่างๆ
+```mermaid
+flowchart LR
+  Caller["Business Service"] --> Port["Interface / Contract\n(PaymentGateway)"]
+  Port <|.. Stripe["StripeAdapter"]
+  Port <|.. Mock["InMemoryMock (Tests)"]
+```
 
-## SOLID Principles
+## ตารางเปรียบเทียบและข้อมูลอ้างอิง
 
-SOLID คือ 5 design principle สำหรับ OOP เพื่อสร้าง software ที่ maintain และ scale ได้ง่าย:
+| หลักการ SOLID | ชื่อเต็ม | แนวคิดสำคัญ |
+| :---: | :--- | :--- |
+| **`S`** | **Single Responsibility (SRP)** | หนึ่งโมดูลควรมีเหตุผลในการเปลี่ยนแปลงเพียงหนึ่งด้าน |
+| **`O`** | **Open/Closed (OCP)** | เปิดรับการขยายพฤติกรรม แต่ปิดการแก้ไขโค้ดเดิมที่เสถียร |
+| **`L`** | **Liskov Substitution (LSP)** | คลาสลูกต้องแทนที่คลาสแม่ได้โดยไม่ทำลายสัญญาเดิม |
+| **`I`** | **Interface Segregation (ISP)** | แยก Interface ให้เล็กและตรงหน้าที่ ไม่บังคับ implement สิ่งที่ไม่ใช้ |
+| **`D`** | **Dependency Inversion (DIP)** | โมดูลระดับสูงควรพึ่งพา Abstraction ไม่ใช่ Implementation โดยตรง |
 
-- **Single Responsibility Principle (SRP)**: หนึ่ง class ควรมี responsibility หรือเหตุผลในการเปลี่ยนแปลงเพียงข้อเดียว
-- **Open-Closed Principle (OCP)**: Class ควร open for extension แต่ closed for modification
-- **Liskov Substitution Principle (LSP)**: Object ของ subclass ควรสามารถทดแทน object ของ superclass ได้โดยไม่ทำให้โปรแกรมทำงานผิดพลาด
-- **Interface Segregation Principle (ISP)**: Client ไม่ควรถูกบังคับให้พึ่งพา interface ที่ไม่ได้ใช้งาน ควรแยก interface ใหญ่ให้เป็น interface เล็กและเฉพาะเจาะจง
-- **Dependency Inversion Principle (DIP)**: High-level module ไม่ควร depend on low-level module ทั้งคู่ควร depend on abstraction
+## ข้อพิจารณาในระบบ Production
+
+<Callout type="warn" title="หลีกเลี่ยง Over-Abstraction และ God Object">
+  การแยก Interface ทุกคลาสตั้งแต่ยังไม่มี Implementation ที่สองทำให้โค้ดอ่านยากและเพิ่มความซับซ้อนโดยไม่จำเป็น ในทางกลับกัน การรวมทุกหน้าที่ไว้ในคลาสเดียว (**God Object**) ทำให้แก้ไขจุดหนึ่งแล้วกระทบระบบอื่นทั้งหมด ควรยึดสมดุลตามจุดเปลี่ยนแปลงจริงของโดเมน
+</Callout>
+
+## คำถามทบทวนความเข้าใจ
+
+1. **คำถาม:** เหตุใด **Composition** จึงมักปลอดภัยกว่า **Deep Inheritance** ในระบบขนาดใหญ่
+   - **คำตอบ:** เพราะลดการผูกมัดกับรายละเอียดภายในของคลาสแม่ สามารถสลับหรือทดสอบพฤติกรรมย่อยได้อย่างอิสระโดยไม่กระทบทั้งลำดับชั้น
+2. **คำถาม:** **Dependency Inversion (DIP)** ช่วยในการเขียน Unit Test อย่างไร
+   - **คำตอบ:** ทำให้สามารถฉีด (inject) mock หรือ in-memory adapter แทนฐานข้อมูลหรือ API ภายนอกจริงผ่าน interface เดียวกันได้
+3. **คำถาม:** **Interface Segregation Principle (ISP)** ช่วยแก้ปัญหาใด
+   - **คำตอบ:** ป้องกันไม่ให้คลาสที่ใช้งานจริงต้อง implement เมธอดที่ไม่เกี่ยวข้องหรือไม่รองรับจาก interface ขนาดใหญ่เกินไป
+
+## หัวข้อที่เกี่ยวข้อง
+
+- [Lab: God Object](/th/docs/computer_science/software-engineering/oop/labs/god-object)
+- [Functional Programming (FP)](/th/docs/computer_science/software-engineering/fp)
+- [Design Patterns (GoF)](/th/docs/computer_science/software-engineering/design-pattern)

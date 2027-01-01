@@ -1,0 +1,54 @@
+---
+title: "ฐานข้อมูลสำหรับระบบ AI และ Agentic Applications"
+description: "อธิบายการจัดเก็บและค้นหา Vector Embeddings (pgvector, HNSW เทียบกับ IVFFlat), Hybrid Search, การจัดเก็บ State/Memory และ Audit Logs สำหรับระบบ AI"
+---
+
+import { Callout } from 'fumadocs-ui/components/callout';
+
+## แนวคิดหลัก (Core Concepts)
+
+- **Vector Search (ANN — Approximate Nearest Neighbor):** แทนที่การค้นหาข้อความแบบตรงตัวด้วยความคล้ายคลึงเชิงความหมายผ่าน **Embeddings** (เช่น Cosine Distance `<=>`) โดยใช้ดัชนี **HNSW** หรือ **IVFFlat**
+- **Hybrid Search (BM25/FTS + Vector):** การผสาน **Keyword Search** (แม่นยำกับรหัส/ชื่อเฉพาะ) เข้ากับ **Vector Search** (เข้าใจความหมายแฝง) ด้วยเทคนิค **Reciprocal Rank Fusion (RRF)** ให้คุณภาพการค้นคืนสูงกว่าวิธีใดวิธีหนึ่งเพียงอย่างเดียว
+- **Agent State, Idempotency & Audit:** ระบบ AI Agent ที่เรียกใช้เครื่องมือ (Tool Calls) หรือ API ภายนอกจำเป็นต้องเก็บ Execution State, **Idempotency Keys** และ **Audit/Cost Ledger** (โทเคนและค่าใช้จ่าย) แบบตรวจสอบย้อนหลังได้
+- **Tenant Isolation ใน RAG:** ทุกคำสั่งค้นคืน Vector ต้องกรองตาม `workspace_id` / `user_id` เสมอเพื่อป้องกันข้อมูลข้ามผู้ใช้รั่วไหลเข้า Context ของ LLM
+
+## สถาปัตยกรรมและกลไกการทำงาน
+
+```mermaid
+flowchart LR
+  Q["User Query"] --> K["Full-Text Search (BM25 / GIN)"]
+  Q --> V["Vector Search (pgvector HNSW)"]
+  K --> RRF["Reciprocal Rank Fusion (RRF)"]
+  V --> RRF
+  RRF --> Filter["Tenant ACL Filter (workspace_id)"]
+  Filter --> LLM["LLM Context Window"]
+```
+
+## ตารางเปรียบเทียบและข้อมูลอ้างอิง
+
+| ดัชนี Vector (`pgvector`) | ความเร็วค้นหา | ความแม่นยำ (Recall) | การใช้ RAM / Build Time |
+| :--- | :---: | :---: | :--- |
+| **Exact Scan (ไม่ใช้ Index)** | ช้าเมื่อแถวมาก | `100%` | ต่ำมาก (เหมาะกับข้อมูล `< 10,000` แถว) |
+| **IVFFlat** | ปานกลาง | ปานกลาง-สูง | สร้างเร็ว, ใช้ RAM น้อยกว่า, ต้อง tune `lists`/`probes` |
+| **HNSW** | **เร็วมาก** | **สูงมาก** | ใช้ RAM สูงกว่าและสร้างช้ากว่า แต่เหมาะกับ Production RAG |
+
+## ข้อพิจารณาในระบบ Production
+
+<Callout type="warn" title="หลีกเลี่ยงการเก็บ Raw PII และควบคุม Token/Cost Ledger">
+  ตาราง Audit Log และ Trace ของระบบ AI Agent ควรเก็บเฉพาะ Metadata (เช่น `model`, `promptTokens`, `completionTokens`, `costMicroUsd`, `status`, `latencyMs`) โดย **กรองหรือ Redact ข้อมูลส่วนบุคคล (PII)** ก่อนบันทึก และควรกำหนด Retention Policy รวมถึง Index บน `(workspace_id, created_at)` เพื่อควบคุมขนาดตารางระยะยาว
+</Callout>
+
+## คำถามทบทวนความเข้าใจ
+
+1. **คำถาม:** เหตุใด **Hybrid Search (Full-Text + Vector)** จึงให้ผลลัพธ์ RAG ที่ดีกว่า Vector Search เพียงอย่างเดียว
+   - **คำตอบ:** เพราะ Vector Search เด่นด้านความหมายเชิงภาษา แต่อาจพลาดคำเฉพาะ รหัสข้อผิดพลาด หรือชื่อ SKU ขณะที่ Keyword Search ค้นหาคำตรงตัวได้แม่นยำ
+2. **คำถาม:** ระหว่าง **HNSW** และ **IVFFlat** ตัวเลือกใดเหมาะกับระบบที่ต้องการ Latency ต่ำและ Recall สูงแม้ต้องใช้ RAM มากขึ้น
+   - **คำตอบ:** **HNSW** เนื่องจากโครงสร้างกราฟหลายชั้นให้ความเร็วในการค้นหาและความแม่นยำสูงกว่าในระดับ Production
+3. **คำถาม:** ความเสี่ยงสำคัญที่สุดของระบบ Multi-Tenant RAG หากลืมกรอง `workspace_id` ก่อนส่งผลลัพธ์ให้ LLM คืออะไร
+   - **คำตอบ:** เกิดภาวะ **Cross-Tenant Data Leakage** โดยโมเดลอาจนำเอกสารที่เป็นความลับของลูกค้ารายหนึ่งไปตอบในบริบทของผู้ใช้อีกราย
+
+## หัวข้อที่เกี่ยวข้อง
+
+- [ภาพรวมฐานข้อมูล: OLTP, OLAP, SQL/NoSQL และ CAP](/th/docs/computer_science/systems/db/overview)
+- [ประสิทธิภาพ Query และ Indexing](/th/docs/computer_science/systems/db/performance)
+- [ความมั่นคงปลอดภัยของเว็บ (OWASP)](/th/docs/computer_science/systems/cysec/web-security)

@@ -1,27 +1,53 @@
 ---
-title: Functional Programming
-description: Cheat sheet for Functional Programming
+title: "Functional Programming (FP)"
+description: "อธิบายแนวคิด Pure Functions, Immutability, Higher-Order Functions, Composition และรูปแบบการจัดการข้อผิดพลาดด้วย Result/Either Type"
 ---
 
-# Functional Programming
+import { Callout } from 'fumadocs-ui/components/callout';
 
-แนวคิด Functional Programming มุ่งเน้นการเขียนโปรแกรมโดยใช้ Pure Functions และหลีกเลี่ยง Shared State หรือ Mutable Data
+## แนวคิดหลัก (Core Concepts)
 
-## Pure Functions
+- **Pure Function:** ผลลัพธ์ขึ้นอยู่กับอินพุตเท่านั้น (**Deterministic**) และ **ไม่มี Side Effect** (ไม่แก้ไขตัวแปรภายนอก, ไม่ยิงเครือข่าย/ไฟล์) ทำให้ทดสอบและรันขนานได้อย่างปลอดภัย
+- **Immutability:** หลีกเลี่ยงการแก้ไขข้อมูลเดิมโดยตรง (Mutation) แต่สร้างค่าชุดใหม่เมื่อมีการเปลี่ยนแปลง ลดบั๊กที่คาดเดายากจากการแชร์สถานะ (Shared Mutable State)
+- **Higher-Order Functions & Pipelines:** ส่งฟังก์ชันเป็นอาร์กิวเมนต์หรือคืนค่าเป็นฟังก์ชัน (`map`, `filter`, `reduce`) เพื่อประกอบตรรกะเป็นสายงานที่อ่านง่าย
+- **Explicit Error Modeling (`Result<T, E>` / Discriminated Unions):** แทนที่การโยน Exception แบบไม่ประกาศด้วย Return Type ที่บังคับให้ผู้เรียกจัดการทั้งกรณีสำเร็จและล้มเหลวตั้งแต่เวลา Compile
 
-Pure Functions คือฟังก์ชันที่มีคุณสมบัติดังนี้:
-- ให้ Output ที่เหมือนเดิมเสมอเมื่อได้รับ Input เดียวกัน (Deterministic)
-- ไม่มี Side Effects หรือการเปลี่ยนแปลง State นอกฟังก์ชัน
+## สถาปัตยกรรมและกลไกการทำงาน
 
-## Immutability
+```mermaid
+flowchart LR
+  In["Raw Input"] --> V["parse & validate\n(pure)"]
+  V -->|"Ok(data)"| T["transform\n(pure)"]
+  T --> S["persist / IO\n(isolated at boundary)"]
+  V -->|"Err(reason)"| E["typed error response"]
+```
 
-Immutability หมายถึงการที่ Data ไม่สามารถถูกเปลี่ยนแปลงได้หลังจากถูกสร้างขึ้น หากต้องการปรับเปลี่ยน Data จะต้องสร้าง Data ขึ้นมาใหม่แทนการแก้ไข Data เดิม
+## ตารางเปรียบเทียบและข้อมูลอ้างอิง
 
-## Higher-Order Functions
+| มิติ | Imperative / Mutable | Functional / Immutable |
+| :--- | :--- | :--- |
+| **การจัดการสถานะ** | แก้ไขตัวแปรเดิม (in-place mutation) | สร้างค่าชุดใหม่ (immutable snapshot) |
+| **Side Effects** | กระจายอยู่ในหลายฟังก์ชัน | แยกไปอยู่ขอบนอกของระบบ (Functional Core, Imperative Shell) |
+| **Concurrency Safety** | ต้องระวัง Data Race / Lock | ปลอดภัยกว่ามากเมื่อข้อมูลไม่เปลี่ยนแปลง |
+| **การทดสอบ** | ต้องจำลอง state หลายส่วน | เรียกฟังก์ชันแล้วตรวจอินพุต/เอาต์พุตได้ทันที |
 
-Higher-Order Functions คือฟังก์ชันที่สามารถรับฟังก์ชันอื่นเป็น Argument หรือสามารถคืนค่า Output เป็นฟังก์ชันได้ ซึ่งช่วยในการทำ Function Composition และการสร้าง Abstraction ที่มีความยืดหยุ่นสูง
+## ข้อพิจารณาในระบบ Production
 
-## Declarative vs Imperative
+<Callout type="info" title="รูปแบบ Functional Core, Imperative Shell">
+  ในแอปพลิเคชันจริงอย่าง Next.js, Go หรือ Rust ไม่จำเป็นต้องเขียนแบบ FP บริสุทธิ์ทั้งหมด แต่ควรแยก **Business Logic เป็น Pure Functions** (คำนวณราคา, ตรวจสอบเงื่อนไข, แปลงข้อมูล) และวาง **I/O / Side Effects** (DB, Redis, HTTP) ไว้ที่ชั้นขอบนอก (Route Handler / Adapter) เพื่อให้ทดสอบได้อย่างรวดเร็วและมั่นใจ
+</Callout>
 
-- **Declarative**: การเขียนโค้ดที่อธิบายว่าต้องการผลลัพธ์อะไร (What to do) เช่น การใช้ `map`, `filter`, หรือ `reduce`
-- **Imperative**: การเขียนโค้ดที่ระบุขั้นตอนการทำงานอย่างละเอียด (How to do) เช่น การใช้ `for` loop ในการเปลี่ยนแปลงตัวแปร State
+## คำถามทบทวนความเข้าใจ
+
+1. **คำถาม:** คุณสมบัติ 2 ข้อที่ทำให้ฟังก์ชันหนึ่งเป็น **Pure Function** คืออะไร
+   - **คำตอบ:** **(1) Referential Transparency** (อินพุตเดิมคืนผลลัพธ์เดิมเสมอ) และ **(2) ไม่มี Side Effects**
+2. **คำถาม:** การใช้ **Discriminated Union (`Result<T, E>`)** มีข้อได้เปรียบอย่างไรเมื่อเทียบกับการ `throw` Exception ทั่วไปใน TypeScript
+   - **คำตอบ:** ทำให้ระบบ Type บังคับให้ผู้เรียกต้องจัดการกรณีผิดพลาดอย่างชัดเจนที่เวลา Compile ลดความเสี่ยงของ Unhandled Runtime Error
+3. **คำถาม:** แนวคิด **Immutability** ช่วยลดปัญหาในระบบ Multi-Threaded หรือ React State Management ได้อย่างไร
+   - **คำตอบ:** ป้องกันการแก้ไขข้อมูลซ้อนทับโดยไม่ตั้งใจ และช่วยให้ตรวจจับการเปลี่ยนแปลงด้วย Reference Equality (`===`) ได้ใน `O(1)`
+
+## หัวข้อที่เกี่ยวข้อง
+
+- [Lab: Mutating State](/th/docs/computer_science/software-engineering/fp/labs/mutating-state)
+- [OOP และหลักการ SOLID](/th/docs/computer_science/software-engineering/oop)
+- [Concurrency และ Synchronization (OS)](/th/docs/computer_science/systems/os/concurrency)
